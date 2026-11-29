@@ -18,7 +18,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     const { id, groupId } = await params;
     const auth = await requireApiUser();
     if (!auth.ok) return auth.response;
-    const gate = await requireSubmissionWriteAccess(auth.user, id);
+    const gate = await requireSubmissionWriteAccess(auth.user, id, ["courses"]);
     if (!gate.ok) return NextResponse.json({ error: gate.message }, { status: gate.status });
     const existing = await findGroup(id, groupId);
     if (!existing) return NextResponse.json({ error: "That elective group isn't on this draft." }, { status: 404 });
@@ -57,7 +57,7 @@ export async function DELETE(request: Request, { params }: RouteParams) {
     const { id, groupId } = await params;
     const auth = await requireApiUser();
     if (!auth.ok) return auth.response;
-    const gate = await requireSubmissionWriteAccess(auth.user, id);
+    const gate = await requireSubmissionWriteAccess(auth.user, id, ["courses"]);
     if (!gate.ok) return NextResponse.json({ error: gate.message }, { status: gate.status });
     const existing = await findGroup(id, groupId);
     if (!existing) return NextResponse.json({ error: "That elective group isn't on this draft." }, { status: 404 });

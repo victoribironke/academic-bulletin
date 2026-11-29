@@ -77,6 +77,11 @@ export function phaseHeading(phase: number): string {
 /** The button that sends a programme back to its department (Q6). */
 export const REQUEST_REVISION_LABEL = "Request revision";
 
+/** R4: at Departmental Revision, DAP sends it back again. */
+export function requestRevisionLabel(currentPhase: number): string {
+  return currentPhase === 4 ? "Request revision again" : REQUEST_REVISION_LABEL;
+}
+
 /** D5: the department takes a submitted programme back before the Dean opens it. */
 export const RECALL_LABEL = "Recall from the Dean";
 
@@ -85,6 +90,9 @@ export const RECALL_LABEL = "Recall from the Dean";
  * "Approve for Senate", rather than "Approve phase".
  */
 export function approveActionLabel(currentPhase: number): string {
+  // R4: vetting and revision both end in Consolidation.
+  if (currentPhase === 3) return "Approve to Consolidation";
+  if (currentPhase === 4) return "Verify to Consolidation";
   if (currentPhase === 5) return "Approve for Senate";
   if (currentPhase === 6) return "Record Senate approval";
   if (currentPhase >= TOTAL_PHASES) return "Close the bulletin";

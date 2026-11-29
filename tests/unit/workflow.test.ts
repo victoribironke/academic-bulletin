@@ -79,7 +79,8 @@ describe("submission workflow", () => {
         currentPhase: 4,
         currentStatus: "CORRECTIONS_REQUIRED",
       }),
-    ).toEqual({ ok: true, phase: 5, status: "IN_REVIEW" });
+      // R4: a revision is resubmitted to Academic Planning at Departmental Revision.
+    ).toEqual({ ok: true, phase: 4, status: "IN_REVIEW" });
   });
 
   it("assigns the first three hand-offs to Department, School, then Academic Planning", () => {
@@ -103,7 +104,8 @@ describe("submission workflow", () => {
         currentPhase: 3,
         currentStatus: "IN_REVIEW",
       }),
-    ).toEqual(["APPROVE", "RETURN", "REJECT"]);
+      // R4 (N1): vetting ends in Approve to Consolidation or Request revision.
+    ).toEqual(["APPROVE", "REJECT"]);
   });
 
   it("does not expose another stage's actions to a role", () => {
@@ -174,10 +176,19 @@ describe("submission workflow", () => {
       }),
     ).toEqual({ ok: true, phase: 3, status: "CORRECTIONS_REQUIRED" });
 
+    // R4 (N2): Academic Planning's Request revision goes to Departmental Revision.
     expect(
       resolveWorkflowTransition({
         action: "REJECT",
         currentPhase: 4,
+        currentStatus: "IN_REVIEW",
+        remarks: "Major corrections required",
+      }),
+    ).toEqual({ ok: true, phase: 4, status: "CORRECTIONS_REQUIRED" });
+    expect(
+      resolveWorkflowTransition({
+        action: "REJECT",
+        currentPhase: 7,
         currentStatus: "IN_REVIEW",
         remarks: "Major corrections required",
       }),

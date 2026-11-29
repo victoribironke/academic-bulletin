@@ -38,7 +38,9 @@ import { refuseIfArchived } from "@/lib/cycles/archive";
 import { formatDateTime } from "@/lib/dates/format";
 import { REQUEST_REVISION_LABEL } from "@/lib/submissions/phases";
 import { NOT_SIGNED_IN, NO_ACCESS, couldNot } from "@/lib/messages";
-import { RevisionError, returnWithRevisionItems } from "@/lib/submissions/revision-items";
+import { RevisionError, requestRevisionWithItems, returnWithRevisionItems } from "@/lib/submissions/revision-items";
+import { assignOnArrival, buildCheckReport, checklistDone, loadChecklist } from "@/lib/vetting/vetting";
+import { REVISION_PHASE, VETTING_PHASE, requestsRevisionToPhase4 } from "@/lib/submissions/workflow";
 import { SCHOOL_BOARD_PHASE, describeSchoolBoardRecord, readSchoolBoardRecord, type SchoolBoardRecord } from "@/lib/submissions/school-board";
 import { calendarNow } from "@/lib/clock";
 
@@ -145,6 +147,26 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           items: body.revisionItems,
           remarks,
           override: body.override,
+        });
+        return NextResponse.json({ returned });
+      } catch (error) {
+        if (error instanceof RevisionError) {
+          return NextResponse.json({ error: error.message, ...(error.code && { code: error.code }) }, { status: error.status });
+        }
+        throw error;
+      }
+    }
+
+    // N2: Academic Planning's "Request revision" (Phases 3 to 5) carries
+    // revision items and the check report (N1), and goes to Departmental
+    // Revision with a countdown to the end of that phase.
+    if (action === "REJECT" && requestsRevisionToPhase4(submission.currentPhase)) {
+      try {
+        const returned = await requestRevisionWithItems(user, id, {
+          items: body.revisionItems,
+          remarks,
+          override: body.override,
+          checkReport: await buildCheckReport(id),
         });
         return NextResponse.json({ returned });
       } catch (error) {
@@ -301,6 +323,38 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       }
       schoolBoard = read.record;
     }
+    // N1: Approve (or Verify) to Consolidation needs the vetting checklist
+    // complete; N2: at Departmental Revision every item DAP asked for must be
+    // verified. The check report is kept with the decision.
+    let checkReport: Awaited<ReturnType<typeof buildCheckReport>> | null = null;
+    if (action === "APPROVE" && (fromPhase === VETTING_PHASE || fromPhase === REVISION_PHASE)) {
+      const { checklist } = await loadChecklist(id);
+      const done = checklistDone(checklist);
+      if (!done.complete) {
+        return NextResponse.json(
+          { error: `Finish the vetting checklist first (${done.done} of ${done.total} done).`, code: "CHECKLIST_INCOMPLETE" },
+          { status: 409 },
+        );
+      }
+      if (fromPhase === REVISION_PHASE) {
+        const lastRequest = await prisma.phaseTransition.findFirst({
+          where: { submissionId: id, action: "REJECT", toPhase: REVISION_PHASE },
+          orderBy: { transitionedAt: "desc" },
+          select: { id: true },
+        });
+        const unverified = lastRequest
+          ? await prisma.comment.count({ where: { submissionId: id, type: "REVISION", transitionId: lastRequest.id, verifiedAt: null } })
+          : 0;
+        if (unverified > 0) {
+          return NextResponse.json(
+            { error: `Verify every revision item first: ${unverified} ${unverified === 1 ? "is" : "are"} not verified yet.`, code: "ITEMS_NOT_VERIFIED" },
+            { status: 409 },
+          );
+        }
+      }
+      checkReport = await buildCheckReport(id);
+    }
+
     if (action === "SUBMIT") {
       const gate = await requireSubmissionWriteAccess(user, id);
       if (!gate.ok) {
@@ -375,6 +429,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           contentHash: await bulletinContentHash(tx, id),
           ...(graceOverride && { graceOverride }),
           ...(phaseOverride && { phaseOverride }),
+          ...(checkReport && { checkReport }),
           performedById: user.id,
         },
         include: {
@@ -406,6 +461,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           },
         },
       });
+      // N1: a programme arriving at vetting goes to its school's DAP officer.
+      if (newPhase === VETTING_PHASE && fromPhase < VETTING_PHASE) await assignOnArrival(tx, id);
       await recordActivity(
         {
           actorId: user.id,

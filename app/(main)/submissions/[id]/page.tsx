@@ -68,6 +68,7 @@ import {
 import {
   RECALL_LABEL,
   REQUEST_REVISION_LABEL,
+  requestRevisionLabel,
   TOTAL_PHASES,
   approveActionLabel,
   phaseHeading,
@@ -105,6 +106,8 @@ import {
 import { RevisionItemsList } from "@/components/submissions/revision-items-list";
 import { SchoolBoardFields, type UploadedMinutes } from "@/components/submissions/school-board-fields";
 import { LateReturnControl } from "@/components/submissions/late-return-control";
+import { ChangesSinceReturn } from "@/components/submissions/changes-since-return";
+import { VettingPanel } from "@/components/vetting/vetting-panel";
 import { CopySection } from "@/components/submissions/copy-section";
 import { COPYABLE_SECTIONS } from "@/lib/submissions/copy-section";
 import { SaveStatus } from "@/components/shared/save-status";
@@ -202,6 +205,10 @@ interface Submission {
     schoolBoard?: boolean;
     /** D7: a return here carries revision items; closed after DCP2 unless DAP allows it. */
     returnRules?: { turnaroundDays: number; due: string; closed: string | null; lateReturnAllowed: boolean } | null;
+    /** N2: Academic Planning's Request revision carries items, due at the end of Departmental Revision. */
+    requestRules?: { due: string } | null;
+    /** N1: the vetting checklist is shown while in vetting or revision. */
+    vetting?: boolean;
   };
   /** D7: when Academic Planning allowed a return after DCP2. */
   lateReturnAllowedAt?: string | null;
@@ -221,6 +228,10 @@ interface Comment {
   /** D7 revision items: the field and the turnaround's end. */
   field?: string | null;
   dueAt?: string | null;
+  /** N2: the send-back it came with, and the reviewer's verification or reopening note. */
+  transitionId?: string | null;
+  verifiedAt?: string | null;
+  reviewNote?: string | null;
   createdAt: string;
   author: {
     firstName: string;
@@ -685,8 +696,11 @@ export default function SubmissionDetailPage({
   const canReturn = workflowActions.includes("RETURN");
   const schoolBoardApproval = Boolean(submission?.workflow?.schoolBoard);
   const returnRules = submission?.workflow?.returnRules ?? null;
-  // D7: a return from School Board Harmonisation carries revision items.
-  const returningWithItems = reviewAction === "RETURN" && Boolean(returnRules);
+  const requestRules = submission?.workflow?.requestRules ?? null;
+  // D7 and N2: a Dean's return, and Academic Planning's Request revision,
+  // carry revision items.
+  const returningWithItems =
+    (reviewAction === "RETURN" && Boolean(returnRules)) || (reviewAction === "REJECT" && Boolean(requestRules));
   const canReject = workflowActions.includes("REJECT");
   // D5: the department can take it back until the Dean opens it.
   const canRecall = workflowActions.includes("RECALL");
@@ -695,7 +709,9 @@ export default function SubmissionDetailPage({
       ? "Submit to School"
       : submission?.currentPhase === 2
         ? "Resubmit to DAP Vetting"
-        : "Resubmit revision";
+        : submission?.currentPhase === 4
+          ? "Resubmit to Academic Planning"
+          : "Resubmit revision";
   // Q6: buttons say what they do.
   const returnActionLabel =
     submission?.currentPhase === 2
@@ -1079,7 +1095,9 @@ export default function SubmissionDetailPage({
       }
     }
 
-    const withItems = action === "RETURN" && Boolean(submission.workflow?.returnRules);
+    const withItems =
+      (action === "RETURN" && Boolean(submission.workflow?.returnRules)) ||
+      (action === "REJECT" && Boolean(submission.workflow?.requestRules));
     if ((action === "REJECT" || action === "RETURN") && !withItems && !remarks?.trim()) return;
 
     setIsTransitioning(true);
@@ -1259,6 +1277,26 @@ export default function SubmissionDetailPage({
     }
   };
 
+  // N2: mark a revision item fixed, or (the reviewer) verify or reopen it.
+  const handleRevisionAction = async (itemId: string, action: "fixed" | "verify" | "reopen", note?: string) => {
+    try {
+      const response = await fetch(`/api/submissions/${id}/revision-items/${itemId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, note }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        toast.error("Couldn't update the item", { description: body.error ?? "Please try again." });
+        return;
+      }
+      toast.success(action === "fixed" ? "Marked fixed." : action === "verify" ? "Verified." : "Reopened; the department sees your note.");
+      fetchSubmission();
+    } catch (err) {
+      console.error("Failed to update a revision item:", err);
+    }
+  };
+
   const handleResolveComment = async (
     commentId: string,
     currentStatus: string,
@@ -1383,7 +1421,10 @@ export default function SubmissionDetailPage({
   // D6: the School Board meetings behind the Dean's approvals, latest first.
   const schoolBoardRecords = (submission.phaseTransitions ?? []).filter((t) => t.action === "APPROVE" && t.fromPhase === 2 && t.meetingDate);
   // D7: the Dean's revision items still open.
-  const revisionComments = submission.comments.filter((comment) => comment.type === "REVISION");
+  // D7 and N2: the items of the latest send-back (the Dean's or Academic Planning's).
+  const revisionComments = submission.comments.filter(
+    (comment) => comment.type === "REVISION" && (!latestSendBack || !comment.transitionId || comment.transitionId === latestSendBack.id),
+  );
   const isAcademicPlanning = currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN";
   const phaseOverrideField = phaseOverride ? (
     <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
@@ -1540,9 +1581,30 @@ export default function SubmissionDetailPage({
       <RevisionItemsList
         items={revisionComments}
         canMarkDone={canEdit}
-        onMarkDone={(commentId) => void handleResolveComment(commentId, "OPEN")}
+        canVerify={submission.status === "IN_REVIEW" && canApprove}
+        onAction={(itemId, action, note) => void handleRevisionAction(itemId, action, note)}
         onOpenSection={setActiveSection}
       />
+
+      {/* N2: at Departmental Revision only the flagged sections can change. */}
+      {submission.currentPhase === 4 && submission.status === "CORRECTIONS_REQUIRED" && canEdit && revisionComments.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          At Departmental Revision only the flagged sections can change:{" "}
+          {[...new Set(revisionComments.map((comment) => sections.find((section) => section.key === comment.section)?.title ?? comment.section))].join(", ")}.
+        </p>
+      )}
+
+      {/* N3: what changed since the return, item by item. */}
+      {latestSendBack && (submission.status === "IN_REVIEW" || submission.status === "CORRECTIONS_REQUIRED") && (
+        <ChangesSinceReturn
+          submissionId={submission.id}
+          refreshKey={`${submission.status}:${submission.phaseTransitions?.length ?? 0}:${lastSavedAt?.getTime() ?? 0}`}
+          heading={submission.status === "IN_REVIEW" ? "What changed since the return" : "Your changes since the return"}
+        />
+      )}
+
+      {/* N1: the vetting checklist, while in vetting or revision. */}
+      {isAcademicPlanning && submission.workflow?.vetting && <VettingPanel submissionId={submission.id} />}
 
       {/* Read-only banner for departmental users outside their assignment. */}
       {["HOD", "PROGRAMME_COORDINATOR"].includes(currentUser?.role || "") &&
@@ -1660,7 +1722,7 @@ export default function SubmissionDetailPage({
                       onClick={() => openReview("REJECT")}
                     >
                       <XCircle className="mr-2 h-4 w-4" />
-                      {REQUEST_REVISION_LABEL}
+                      {requestRevisionLabel(submission.currentPhase)}
                     </Button>
                   )}
                   {canApprove && (
@@ -2716,16 +2778,18 @@ export default function SubmissionDetailPage({
               {reviewAction === "APPROVE"
                 ? approveActionLabel(submission.currentPhase)
                 : reviewAction === "REJECT"
-                  ? REQUEST_REVISION_LABEL
+                  ? requestRevisionLabel(submission.currentPhase)
                   : returnActionLabel}
             </DialogTitle>
             <DialogDescription>
               {reviewAction === "APPROVE"
                 ? submission.currentPhase >= TOTAL_PHASES - 1
                   ? "This gives the bulletin its final approval. The department will be emailed."
-                  : `The bulletin moves on to ${phaseHeading(submission.currentPhase + 1)}.`
+                  : `The bulletin moves on to ${phaseHeading(submission.currentPhase === 3 || submission.currentPhase === 4 ? 5 : submission.currentPhase + 1)}.`
                 : reviewAction === "REJECT"
-                  ? "The bulletin goes back to the department marked Revision requested. They'll be emailed your remarks."
+                  ? requestRules
+                    ? `The programme goes to Departmental Revision. The Head of Department fixes the items by ${requestRules.due}, with a countdown, and the Dean is copied.`
+                    : "The bulletin goes back to the department marked Revision requested. They'll be emailed your remarks."
                   : "The bulletin goes back one phase with your remarks, and the department is emailed."}
             </DialogDescription>
           </DialogHeader>
@@ -2795,7 +2859,15 @@ export default function SubmissionDetailPage({
               today={new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date())}
             />
           )}
-          {returningWithItems && returnRules && (
+          {returningWithItems && reviewAction === "REJECT" && requestRules && (
+            <>
+              <RevisionItemsEditor idPrefix="request" items={revisionItems} onChange={setRevisionItems} disabled={isTransitioning} />
+              <p className="text-xs text-muted-foreground">
+                Due {requestRules.due}, the end of Departmental Revision. The check report and your vetting checklist are kept with this decision.
+              </p>
+            </>
+          )}
+          {returningWithItems && reviewAction === "RETURN" && returnRules && (
             returnRules.closed ? (
               <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
                 {returnRules.closed}
@@ -2854,7 +2926,7 @@ export default function SubmissionDetailPage({
               disabled={
                 isTransitioning ||
                 (reviewAction !== "APPROVE" && !returningWithItems && !reviewRemarks.trim()) ||
-                (returningWithItems && (Boolean(returnRules?.closed) || !revisionItemsReady(revisionItems))) ||
+                (returningWithItems && ((reviewAction === "RETURN" && Boolean(returnRules?.closed)) || !revisionItemsReady(revisionItems))) ||
                 (reviewAction === "APPROVE" && schoolBoardApproval && !meetingDate) ||
                 (reviewAction === "APPROVE" &&
                   Boolean(requiredEvidence) &&

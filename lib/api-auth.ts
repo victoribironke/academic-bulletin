@@ -316,6 +316,8 @@ export async function canWriteSubmission(
 export async function requireSubmissionWriteAccess(
   user: ApiUser | null,
   submissionId: string,
+  /** N2: the draft sections the change touches, refused outside the flagged ones at Departmental Revision. */
+  sections: string[] = [],
 ): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
   if (!user) {
     return { ok: false, status: 401, message: NOT_SIGNED_IN };
@@ -330,6 +332,11 @@ export async function requireSubmissionWriteAccess(
       status: 403,
       message: "You cannot edit this submission",
     };
+  }
+  if (sections.length > 0) {
+    const { revisionScopeBlock } = await import("@/lib/submissions/revision-scope");
+    const blocked = await revisionScopeBlock(submissionId, sections);
+    if (blocked) return { ok: false, status: 409, message: blocked };
   }
   return { ok: true };
 }

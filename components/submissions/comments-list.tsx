@@ -42,7 +42,22 @@ type DecisionNote = {
   /** D6: the School Board meeting behind a Dean's approval. */
   meetingDate?: string | null;
   reference?: string | null;
+  /** N1: the checks and vetting checklist kept with a DAP decision. */
+  checkReport?: {
+    officer?: string | null;
+    checks?: { mustFix: number; toCheck: number; accepted: number };
+    checklist?: Record<string, { status: string | null; note: string }>;
+  } | null;
 };
+
+const CHECKLIST_LABELS: Record<string, string> = {
+  policy: "Academic Policy",
+  grace: "GRACE",
+  curriculum: "National curriculum",
+  local: "Local arrangements",
+  benchmarking: "Benchmarking",
+};
+const CHECKLIST_WORDS: Record<string, string> = { OK: "OK", CONCERN: "concern", NA: "n/a" };
 
 const TYPE_COLOURS: Record<string, string> = {
   SUGGESTION: "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
@@ -56,7 +71,7 @@ const ACTION_WORDS: Record<string, string> = {
   SUBMIT: "Submitted",
   APPROVE: "Approved",
   RETURN: "Returned",
-  REJECT: "Sent back",
+  REJECT: "Revision requested",
   RECALL: "Recalled",
 };
 
@@ -91,7 +106,7 @@ export function CommentsList({
     .filter((comment) => author === ALL || name(comment.author) === author)
     .sort((a, b) => (a.status === b.status ? b.createdAt.localeCompare(a.createdAt) : a.status === "OPEN" ? -1 : 1));
   const openAll = comments.filter((comment) => comment.status === "OPEN").length;
-  const notes = decisions.filter((item) => item.remarks?.trim() || item.meetingDate);
+  const notes = decisions.filter((item) => item.remarks?.trim() || item.meetingDate || item.checkReport);
 
   return (
     <div className="space-y-3">
@@ -213,6 +228,17 @@ export function CommentsList({
                   </p>
                 )}
                 {item.remarks?.trim() && <p className="mt-1">{item.remarks}</p>}
+                {item.checkReport?.checks && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Check report: {item.checkReport.checks.mustFix} to fix, {item.checkReport.checks.toCheck} to check, {item.checkReport.checks.accepted} accepted with a reason
+                    {item.checkReport.officer ? `; vetted by ${item.checkReport.officer}` : ""}
+                    {item.checkReport.checklist
+                      ? `. Checklist: ${Object.entries(item.checkReport.checklist)
+                          .map(([key, entry]) => `${CHECKLIST_LABELS[key] ?? key} ${entry.status ? CHECKLIST_WORDS[entry.status] ?? entry.status : "not checked"}`)
+                          .join(", ")}.`
+                      : ""}
+                  </p>
+                )}
               </li>
             ))}
           </ul>

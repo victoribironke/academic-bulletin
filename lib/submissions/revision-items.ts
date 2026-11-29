@@ -28,6 +28,7 @@ import { SECTION_TITLES } from "@/lib/submissions/section-titles";
 import { bulletinContentHash, linkStateChangeToLedger } from "@/lib/submissions/ledger";
 import { loadPhaseOwners } from "@/lib/submissions/phase-owners";
 import { getWorkflowAccess, readOverrideReason } from "@/lib/submissions/workflow";
+import { takeSnapshot } from "@/lib/submissions/snapshots";
 
 /** Default turnaround for the Head of Department, in working days. */
 export const REVISION_TURNAROUND_WORKING_DAYS = 3;
@@ -133,16 +134,35 @@ export async function returnRulesFor(submission: { lateReturnAllowedAt: Date | n
 
 type Actor = { id: string; role: UserRole };
 
+/** N2: DAP's revision items are due at the end of Departmental Revision (Friday, April 16, 2027). */
+export const REVISION_FALLBACK_WORKING_DAYS = 10;
+
+export function departmentalRevisionDue(now: Date, calendar: CycleCalendar | null) {
+  const phase = calendar?.phases.find((row) => row.phase === 4);
+  if (phase?.dueAt && deadlineInstant(phase.dueAt, calendar?.dueTime).getTime() > now.getTime()) {
+    return { dueDate: phase.dueAt, dueAt: deadlineInstant(phase.dueAt, calendar?.dueTime) };
+  }
+  return turnaroundDue(now, calendar, REVISION_FALLBACK_WORKING_DAYS);
+}
+
+type SendBackMode = "DEAN_RETURN" | "DAP_REVISION";
+
 /**
- * Returns a programme waiting at School Board Harmonisation to its department
- * with revision items. Used by the single Request revision button and by the
- * Dean's bulk return (L1), so both follow the same rules and leave the same
- * record.
+ * Sends a programme back with revision items, each tied to a section and a
+ * field:
+ * - DEAN_RETURN (D7): from School Board Harmonisation to the department, with
+ *   a 3-working-day turnaround; after DCP2 only with DAP's permission.
+ * - DAP_REVISION (N2): Academic Planning's "Request revision" from Phases 3
+ *   to 5 to Departmental Revision, due at the end of that phase, with the
+ *   check report kept on the decision (N1).
+ * Either way the text as it stands is kept (N3), so the reviewer later sees
+ * only what changed. The Dean's bulk return (L1) uses the same.
  */
-export async function returnWithRevisionItems(
+async function sendBackWithItems(
   user: Actor,
   submissionId: string,
-  input: { items: unknown; remarks?: unknown; override?: unknown },
+  mode: SendBackMode,
+  input: { items: unknown; remarks?: unknown; override?: unknown; checkReport?: Prisma.InputJsonValue | null },
 ) {
   const submission = await prisma.submission.findUnique({
     where: { id: submissionId },
@@ -157,18 +177,23 @@ export async function returnWithRevisionItems(
   });
   if (!submission) throw new RevisionError("That programme wasn't found.", 404);
   if (submission.cycle?.archivedAt) throw new RevisionError("This programme belongs to an archived cycle, so it can't change.", 409);
-  if (submission.currentPhase !== 2 || submission.status !== "IN_REVIEW") {
+  const fromPhase = submission.currentPhase;
+  if (mode === "DEAN_RETURN" && (fromPhase !== 2 || submission.status !== "IN_REVIEW")) {
     throw new RevisionError(`${submission.programme.name} isn't waiting at School Board Harmonisation.`, 409);
   }
+  if (mode === "DAP_REVISION" && (fromPhase < 3 || fromPhase > 5 || submission.status !== "IN_REVIEW")) {
+    throw new RevisionError(`${submission.programme.name} isn't waiting for Academic Planning.`, 409);
+  }
+  const action = mode === "DEAN_RETURN" ? "RETURN" : "REJECT";
 
   const access = getWorkflowAccess({
     role: user.role,
     userId: user.id,
-    currentPhase: submission.currentPhase,
+    currentPhase: fromPhase,
     currentStatus: submission.status as SubmissionStatus,
     owners: await loadPhaseOwners(),
   });
-  if (!access.actions.includes("RETURN")) {
+  if (!access.actions.includes(action)) {
     throw new RevisionError("This action is not available to your role at the current phase.", 403);
   }
   let phaseOverride: { reason: string; role: string } | null = null;
@@ -182,9 +207,12 @@ export async function returnWithRevisionItems(
   const remarks = typeof input.remarks === "string" ? input.remarks.trim().slice(0, REVISION_ITEM_LIMITS.remarks) : "";
 
   const [calendar, now] = await Promise.all([loadActiveCycleCalendar(), calendarNow()]);
-  const closed = lateReturnBlock({ now, calendar, lateReturnAllowedAt: submission.lateReturnAllowedAt });
-  if (closed) throw new RevisionError(closed, 409, "LAST_RETURN_DAY_PASSED");
-  const { dueDate, dueAt } = turnaroundDue(now, calendar);
+  if (mode === "DEAN_RETURN") {
+    const closed = lateReturnBlock({ now, calendar, lateReturnAllowedAt: submission.lateReturnAllowedAt });
+    if (closed) throw new RevisionError(closed, 409, "LAST_RETURN_DAY_PASSED");
+  }
+  const { dueDate, dueAt } = mode === "DEAN_RETURN" ? turnaroundDue(now, calendar) : departmentalRevisionDue(now, calendar);
+  const toPhase = mode === "DEAN_RETURN" ? 1 : 4;
   const summary =
     remarks ||
     items.map((item) => `${SECTION_TITLES[item.section]}, ${item.field}: ${item.note}`).join("\n").slice(0, REVISION_ITEM_LIMITS.remarks);
@@ -193,13 +221,14 @@ export async function returnWithRevisionItems(
     const transition = await tx.phaseTransition.create({
       data: {
         submissionId,
-        fromPhase: 2,
-        toPhase: 1,
-        action: "RETURN",
+        fromPhase,
+        toPhase,
+        action,
         remarks: summary,
         actorRole: user.role,
         contentHash: await bulletinContentHash(tx, submissionId),
         ...(phaseOverride && { phaseOverride }),
+        ...(input.checkReport && { checkReport: input.checkReport }),
         performedById: user.id,
       },
     });
@@ -207,19 +236,17 @@ export async function returnWithRevisionItems(
     await tx.submission.update({
       where: { id: submissionId },
       data: {
-        currentPhase: 1,
+        currentPhase: toPhase,
         status: "CORRECTIONS_REQUIRED",
         // A late return uses up DAP's permission.
-        lateReturnAllowedAt: null,
-        lateReturnAllowedById: null,
-        lateReturnReason: null,
+        ...(mode === "DEAN_RETURN" && { lateReturnAllowedAt: null, lateReturnAllowedById: null, lateReturnReason: null }),
       },
     });
     await tx.comment.createMany({
       data: items.map((item) => ({
         submissionId,
         authorId: user.id,
-        phase: 2,
+        phase: fromPhase,
         type: "REVISION" as const,
         section: item.section,
         field: item.field,
@@ -228,22 +255,25 @@ export async function returnWithRevisionItems(
         transitionId: transition.id,
       })),
     });
+    // N3: the text as it stands, to compare the resubmission with.
+    await takeSnapshot(tx, submissionId, transition.id);
+    const verb = mode === "DEAN_RETURN" ? "Returned" : "Requested revision of";
     await recordActivity(
       {
         actorId: user.id,
-        action: "SUBMISSION_RETURN",
+        action: `SUBMISSION_${action}`,
         entityType: "SUBMISSION",
         entityId: submissionId,
         description: [
-          `Returned ${submission.programme.name} to the department with ${items.length} revision item${items.length === 1 ? "" : "s"}, due ${formatLongDate(dueDate)}.`,
-          phaseOverride ? `Phase override: acted on Phase 2, which the ${phaseOverride.role.replaceAll("_", " ").toLowerCase()} role does not own. Reason: ${phaseOverride.reason}` : "",
+          `${verb} ${submission.programme.name} with ${items.length} revision item${items.length === 1 ? "" : "s"}, due ${formatLongDate(dueDate)}.`,
+          phaseOverride ? `Phase override: acted on Phase ${fromPhase}, which the ${phaseOverride.role.replaceAll("_", " ").toLowerCase()} role does not own. Reason: ${phaseOverride.reason}` : "",
         ]
           .filter(Boolean)
           .join(" "),
         metadata: {
           transitionId: transition.id,
-          fromPhase: 2,
-          toPhase: 1,
+          fromPhase,
+          toPhase,
           status: "CORRECTIONS_REQUIRED",
           revisionItems: items.length,
           dueDate,
@@ -255,6 +285,27 @@ export async function returnWithRevisionItems(
     );
     return { transitionId: transition.id, items: items.length, dueDate, programme: submission.programme.name };
   });
+}
+
+/** N2: what the page needs to offer Academic Planning's "Request revision". */
+export async function requestRulesFor() {
+  const [calendar, now] = await Promise.all([loadActiveCycleCalendar(), calendarNow()]);
+  const { dueDate } = departmentalRevisionDue(now, calendar);
+  return { dueDate, due: formatLongDate(dueDate) };
+}
+
+/** D7: the Dean returns a programme from School Board Harmonisation. */
+export function returnWithRevisionItems(user: Actor, submissionId: string, input: { items: unknown; remarks?: unknown; override?: unknown }) {
+  return sendBackWithItems(user, submissionId, "DEAN_RETURN", input);
+}
+
+/** N2: Academic Planning requests revision (Phases 3 to 5 to Departmental Revision). */
+export function requestRevisionWithItems(
+  user: Actor,
+  submissionId: string,
+  input: { items: unknown; remarks?: unknown; override?: unknown; checkReport?: Prisma.InputJsonValue | null },
+) {
+  return sendBackWithItems(user, submissionId, "DAP_REVISION", input);
 }
 
 /** Open revision items, soonest due first, for a Head's desk or a page. */

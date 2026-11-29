@@ -21,7 +21,24 @@ const SCHOOL_BOARD_RECORD = {
   meetingDate: new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date()),
   reference: "SB/TEST/01",
 };
-const schoolBoardFor = (action: string) => (action === "APPROVE" ? SCHOOL_BOARD_RECORD : {});
+const schoolBoardFor = (action: string) =>
+  action === "APPROVE" ? SCHOOL_BOARD_RECORD : action === "REJECT" || action === "RETURN" ? { revisionItems: REVISION_ITEMS } : {};
+// D7 and N2: a send-back to the department carries revision items; other
+// phases ignore them.
+const REVISION_ITEMS = [{ section: "overview", field: "Mission", note: "Please revise the mission statement." }];
+// N1: Approve to Consolidation needs the vetting checklist complete.
+const VETTED_CHECKLIST = Object.fromEntries(
+  ["policy", "grace", "curriculum", "local", "benchmarking"].map((key) => [key, { status: "OK", note: "" }]),
+);
+const vet = (submissionId: string) =>
+  prisma.vettingReview.upsert({
+    where: { submissionId },
+    create: { submissionId, checklist: VETTED_CHECKLIST },
+    update: { checklist: VETTED_CHECKLIST },
+  });
+// N2: Verify to Consolidation needs every item of the request verified.
+const verifyItems = (submissionId: string) =>
+  prisma.comment.updateMany({ where: { submissionId, type: "REVISION" }, data: { status: "RESOLVED", verifiedAt: new Date() } });
 
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
@@ -1123,6 +1140,7 @@ describe("route authorization", () => {
           body: JSON.stringify({
             action: "REJECT",
             remarks: "Correct the learning outcomes",
+            revisionItems: [{ section: "descriptions", field: "Learning outcomes", note: "Correct the learning outcomes." }],
             performedById: ids.hod,
             toPhase: 11,
           }),
@@ -1132,20 +1150,23 @@ describe("route authorization", () => {
     );
 
     expect(response.status).toBe(200);
-    const payload = await response.json();
-    expect(payload.submission).toMatchObject({
-      currentPhase: 1,
-      status: "CORRECTIONS_REQUIRED",
-    });
-    expect(payload.transition).toMatchObject({
-      performedById: ids.admin,
-      toPhase: 1,
-    });
+    // R4 (N2): Request revision goes to Departmental Revision, whatever the page sends.
+    expect(
+      await prisma.submission.findUniqueOrThrow({ where: { id: ids.submission }, select: { currentPhase: true, status: true } }),
+    ).toEqual({ currentPhase: 4, status: "CORRECTIONS_REQUIRED" });
+    expect(
+      await prisma.phaseTransition.findFirst({
+        where: { submissionId: ids.submission, action: "REJECT" },
+        orderBy: { transitionedAt: "desc" },
+        select: { performedById: true, toPhase: true },
+      }),
+    ).toEqual({ performedById: ids.admin, toPhase: 4 });
 
     await prisma.submission.update({
       where: { id: ids.submission },
       data: { status: "DRAFT", currentPhase: 1 },
     });
+    await prisma.comment.deleteMany({ where: { submissionId: ids.submission, type: "REVISION" } });
   });
 
   it("hands work from Department to School to Academic Planning without duplicate approval", async () => {
@@ -1201,51 +1222,41 @@ describe("route authorization", () => {
       // Once it reaches Academic Planning, the Dean's stage is complete.
       expect((await transition(ids.dean, "APPROVE")).status).toBe(403);
 
-      const returnedToSchool = await transition(
-        ids.admin,
-        "RETURN",
-        "Please confirm the School-level details.",
-      );
-      expect(returnedToSchool.status).toBe(200);
-      expect((await returnedToSchool.json()).submission).toMatchObject({
-        currentPhase: 2,
+      // R4 (N1): vetting ends in Approve to Consolidation or Request
+      // revision; it can't go back to the School, and approving needs the
+      // vetting checklist complete.
+      expect((await transition(ids.admin, "RETURN", "Please confirm the School-level details.")).status).toBe(403);
+      expect(await (await transition(ids.admin, "APPROVE")).json()).toMatchObject({ code: "CHECKLIST_INCOMPLETE" });
+      await vet(submissionId);
+
+      // N2: Request revision goes to Departmental Revision, where the
+      // department makes the changes and resubmits.
+      const requested = await transition(ids.admin, "REJECT", "Please revise the mission.");
+      expect(requested.status).toBe(200);
+      expect(await prisma.submission.findUniqueOrThrow({ where: { id: submissionId }, select: { currentPhase: true, status: true } })).toEqual({
+        currentPhase: 4,
         status: "CORRECTIONS_REQUIRED",
       });
       authState.userId = ids.hod;
-      expect(await canWriteSubmission((await getApiUser())!, submissionId)).toBe(
-        false,
-      );
-      authState.userId = ids.dean;
-      expect(await canWriteSubmission((await getApiUser())!, submissionId)).toBe(
-        true,
-      );
-
-      expect((await transition(ids.hod, "SUBMIT")).status).toBe(403);
-      const schoolResubmit = await transition(ids.dean, "SUBMIT");
-      expect(schoolResubmit.status).toBe(200);
-      expect((await schoolResubmit.json()).submission).toMatchObject({
-        currentPhase: 3,
-        status: "IN_REVIEW",
-      });
-
-      const academicPlanningApproval = await transition(ids.admin, "APPROVE");
-      expect(academicPlanningApproval.status).toBe(200);
-      expect((await academicPlanningApproval.json()).submission).toMatchObject({
-        currentPhase: 4,
-        status: "IN_REVIEW",
-      });
-
-      const returnedWithinAcademicPlanning = await transition(
-        ids.admin,
-        "RETURN",
-        "Update the consolidation notes.",
-      );
-      expect(returnedWithinAcademicPlanning.status).toBe(200);
+      expect(await canWriteSubmission((await getApiUser())!, submissionId)).toBe(true);
       authState.userId = ids.admin;
-      expect(await canWriteSubmission((await getApiUser())!, submissionId)).toBe(
-        true,
-      );
-      expect((await transition(ids.admin, "SUBMIT")).status).toBe(200);
+      expect(await canWriteSubmission((await getApiUser())!, submissionId)).toBe(false);
+      expect((await transition(ids.dean, "SUBMIT")).status).toBe(403);
+      // An open revision item keeps Submit closed (V13) until it is marked fixed.
+      expect((await transition(ids.hod, "SUBMIT")).status).toBe(409);
+      await prisma.comment.updateMany({ where: { submissionId, type: "REVISION" }, data: { status: "RESOLVED" } });
+      const resubmitted = await transition(ids.hod, "SUBMIT");
+      expect(resubmitted.status).toBe(200);
+      expect((await resubmitted.json()).submission).toMatchObject({ currentPhase: 4, status: "IN_REVIEW" });
+
+      // Verify to Consolidation, once every item is verified.
+      expect(await (await transition(ids.admin, "APPROVE")).json()).toMatchObject({ code: "ITEMS_NOT_VERIFIED" });
+      await verifyItems(submissionId);
+      const verified = await transition(ids.admin, "APPROVE");
+      expect(verified.status).toBe(200);
+      expect((await verified.json()).submission).toMatchObject({ currentPhase: 5, status: "IN_REVIEW" });
+      const report = await prisma.phaseTransition.findFirst({ where: { submissionId, fromPhase: 4, action: "APPROVE" }, select: { checkReport: true } });
+      expect(report?.checkReport).toMatchObject({ checks: { mustFix: expect.any(Number) }, checklist: { policy: { status: "OK" } } });
     } finally {
       await prisma.activityLog.deleteMany({ where: { entityId: submissionId } });
       await prisma.submission.deleteMany({ where: { id: submissionId } });
@@ -1518,6 +1529,7 @@ describe("route authorization", () => {
         where: { submissionId },
         data: { philosophyGracePass: true },
       });
+      await vet(submissionId);
       const clean = await transition(ids.admin, "APPROVE");
       expect(clean.status).toBe(200);
       const cleanLedger = await prisma.phaseTransition.findFirstOrThrow({
@@ -2784,13 +2796,16 @@ describe("server-side refusals", () => {
       expect(incomplete.status).toBe(409);
       expect(await incomplete.json()).toMatchObject({ code: "CHECKS_OPEN" });
       await prepareDraftForSubmit(submission.id);
+      // N1: and the vetting checklist complete; then it goes to Consolidation.
+      expect(await (await transition(submission.id, "APPROVE")).json()).toMatchObject({ code: "CHECKLIST_INCOMPLETE" });
+      await vet(submission.id);
       expect((await transition(submission.id, "APPROVE")).status).toBe(200);
       expect(
         await prisma.submission.findUniqueOrThrow({
           where: { id: submission.id },
           select: { currentPhase: true },
         }),
-      ).toEqual({ currentPhase: 4 });
+      ).toEqual({ currentPhase: 5 });
     } finally {
       await removeSubmission(submission);
     }
@@ -3157,29 +3172,30 @@ describe("phase owners and separation of duties", () => {
   it("lets no single person clear two gates in a row", async () => {
     await createDraft(ids.programmeA);
     await prepareDraftForSubmit(submissionId);
+    await vet(submissionId);
 
     expect((await act(ids.hod, "SUBMIT")).status).toBe(200);
     expect((await act(ids.dean, "APPROVE")).status).toBe(200);
+    // R4 (N1): Approve to Consolidation goes from vetting straight to Phase 5.
     expect((await act(ids.admin, "APPROVE")).status).toBe(200);
-    expect(await phase()).toBe(4);
+    expect(await phase()).toBe(5);
 
-    // The admin who cleared Phase 3 can't also clear Phase 4, and the page
+    // The admin who cleared Phase 3 can't also clear Phase 5, and the page
     // is told why instead of being offered the button.
     expect(await act(ids.admin, "APPROVE")).toMatchObject({
       status: 403,
       body: { code: "SEPARATION_OF_DUTIES" },
     });
     expect((await workflowFor(ids.admin)).workflow).toMatchObject({
-      actions: ["RETURN", "REJECT"],
+      actions: ["REJECT"],
       clearedPreviousGate: true,
     });
     expect((await workflowFor(secondAdmin)).workflow).toMatchObject({
-      actions: ["APPROVE", "RETURN", "REJECT"],
+      actions: ["APPROVE", "REJECT"],
       clearedPreviousGate: false,
     });
 
     // The Super Admin override is bound by the same rule.
-    expect((await act(secondAdmin, "APPROVE")).status).toBe(200);
     expect((await act(ids.super, "APPROVE")).status).toBe(200);
     expect(await phase()).toBe(6);
     expect((await act(ids.super, "APPROVE", { reference: "SEN/2027/14" })).status).toBe(403);
@@ -3205,7 +3221,7 @@ describe("phase owners and separation of duties", () => {
     expect(await phase()).toBe(7);
 
     // Refusals wrote nothing: one transition per gate that was actually cleared.
-    expect(await prisma.phaseTransition.count({ where: { submissionId } })).toBe(6);
+    expect(await prisma.phaseTransition.count({ where: { submissionId } })).toBe(5);
   });
 
   it("follows the phase-owner table, including owners named by user", async () => {
@@ -3308,13 +3324,15 @@ describe("workflow ledger", () => {
   it("writes one row per state change, with the actor's role and the text version", async () => {
     expect((await act(ids.hod, "SUBMIT")).status).toBe(200);
     expect((await act(ids.dean, "APPROVE")).status).toBe(200);
-    expect((await act(ids.admin, "RETURN", "Clarify the mission.")).status).toBe(200);
-    // The School revises the text before sending it on again.
+    // R4 (N2): Academic Planning requests revision of the mission.
+    expect((await act(ids.admin, "REJECT", "Clarify the mission.")).status).toBe(200);
+    // The department revises the text, marks the item fixed and resubmits.
     await prisma.submissionContent.update({
       where: { submissionId },
       data: { mission: "To form graduates of character and service." },
     });
-    expect((await act(ids.dean, "SUBMIT")).status).toBe(200);
+    await prisma.comment.updateMany({ where: { submissionId, type: "REVISION" }, data: { status: "RESOLVED" } });
+    expect((await act(ids.hod, "SUBMIT")).status).toBe(200);
     // A refused action leaves no row.
     expect((await act(ids.dean, "APPROVE")).status).toBe(403);
 
@@ -3339,8 +3357,8 @@ describe("workflow ledger", () => {
     }))).toEqual([
       { action: "SUBMIT", fromPhase: 1, toPhase: 2, actorRole: "HOD" },
       { action: "APPROVE", fromPhase: 2, toPhase: 3, actorRole: "DEAN" },
-      { action: "RETURN", fromPhase: 3, toPhase: 2, actorRole: "ADMIN" },
-      { action: "SUBMIT", fromPhase: 2, toPhase: 3, actorRole: "DEAN" },
+      { action: "REJECT", fromPhase: 3, toPhase: 4, actorRole: "ADMIN" },
+      { action: "SUBMIT", fromPhase: 4, toPhase: 4, actorRole: "HOD" },
     ]);
 
     // The text version only changes when the text does.
@@ -5205,7 +5223,9 @@ describe("Priority 1 proof on a fresh draft", () => {
     const course = await prisma.course.findFirstOrThrow({ where: { submissionId: draftId, code: "RDY 101" } });
 
     expect((await act(ids.dean, "APPROVE")).status).toBe(200); // 2 -> 3
-    expect((await act(ids.admin, "APPROVE")).status).toBe(200); // 3 -> 4
+    // R4 (N1): with the vetting checklist complete, Approve to Consolidation.
+    await vet(draftId);
+    expect((await act(ids.admin, "APPROVE")).status).toBe(200); // 3 -> 5
 
     // The audit's "one actor cleared five phases": refused at the second gate.
     const again = await act(ids.admin, "APPROVE");
@@ -5225,18 +5245,17 @@ describe("Priority 1 proof on a fresh draft", () => {
       data: { graceStatus: "COMPLIANT", gracePass: true },
     });
 
-    expect((await act(ids.super, "APPROVE")).status).toBe(200); // 4 -> 5
-    expect((await act(ids.admin, "APPROVE")).status).toBe(200); // 5 -> 6
+    expect((await act(ids.super, "APPROVE")).status).toBe(200); // 5 -> 6
 
     // Senate (Phase 6) closes only with its minute reference.
-    const noMinute = await act(ids.super, "APPROVE", { reference: undefined });
+    const noMinute = await act(ids.admin, "APPROVE", { reference: undefined });
     expect(noMinute.status).toBe(400);
     expect(await noMinute.json()).toMatchObject({ code: "EVIDENCE_REQUIRED" });
-    expect((await act(ids.super, "APPROVE", { reference: "SEN/2026/11/07" })).status).toBe(200); // 6 -> 7
+    expect((await act(ids.admin, "APPROVE", { reference: "SEN/2026/11/07" })).status).toBe(200); // 6 -> 7
 
-    expect((await act(ids.admin, "APPROVE")).status).toBe(200); // 7 -> 8
-    expect((await act(ids.super, "APPROVE")).status).toBe(200); // 8 -> 9
-    expect((await act(ids.admin, "APPROVE")).status).toBe(200); // 9 -> 10
+    expect((await act(ids.super, "APPROVE")).status).toBe(200); // 7 -> 8
+    expect((await act(ids.admin, "APPROVE")).status).toBe(200); // 8 -> 9
+    expect((await act(ids.super, "APPROVE")).status).toBe(200); // 9 -> 10
     expect(await state()).toEqual({ currentPhase: 10, status: "APPROVED" });
   });
 
@@ -5245,10 +5264,17 @@ describe("Priority 1 proof on a fresh draft", () => {
       where: { submissionId: draftId },
       orderBy: { transitionedAt: "asc" },
     });
-    // Submit plus eight approvals; refusals wrote nothing.
-    expect(ledger.map((row) => [row.fromPhase, row.toPhase])).toEqual(
-      Array.from({ length: 9 }, (_, index) => [index + 1, index + 2]),
-    );
+    // Submit plus seven approvals (vetting goes straight to Consolidation, R4); refusals wrote nothing.
+    expect(ledger.map((row) => [row.fromPhase, row.toPhase])).toEqual([
+      [1, 2],
+      [2, 3],
+      [3, 5],
+      [5, 6],
+      [6, 7],
+      [7, 8],
+      [8, 9],
+      [9, 10],
+    ]);
     for (const [index, row] of ledger.entries()) {
       expect(row.actorRole, `row ${index}`).not.toBeNull();
       expect(row.contentHash, `row ${index}`).toMatch(/^[0-9a-f]{64}$/);
@@ -5271,7 +5297,7 @@ describe("Priority 1 proof on a fresh draft", () => {
     await expect(
       prisma.submission.update({ where: { id: draftId }, data: { currentPhase: 1, status: "DRAFT" } }),
     ).rejects.toThrow(/phase_transitions row/);
-    expect(await ledgerRows()).toBe(9);
+    expect(await ledgerRows()).toBe(8);
     expect(await state()).toEqual({ currentPhase: 10, status: "APPROVED" });
   });
 });

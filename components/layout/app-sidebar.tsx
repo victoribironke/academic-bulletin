@@ -30,6 +30,7 @@ import {
   School,
   SearchX,
   GitPullRequestArrow,
+  ListChecks,
 } from "lucide-react";
 import {
   Sidebar,
@@ -112,6 +113,13 @@ const NAV_GROUPS: NavGroup[] = [
         title: "Control Tower",
         href: "/control-tower",
         icon: RadioTower,
+        roles: ["ADMIN", "SUPER_ADMIN"],
+      },
+      // N1: programmes waiting for vetting, and those in revision.
+      {
+        title: "Vetting Queue",
+        href: "/vetting",
+        icon: ListChecks,
         roles: ["ADMIN", "SUPER_ADMIN"],
       },
       {

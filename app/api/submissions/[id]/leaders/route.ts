@@ -64,7 +64,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     const { id } = await params;
     const auth = await requireApiUser();
     if (!auth.ok) return auth.response;
-    const gate = await requireSubmissionWriteAccess(auth.user, id);
+    const gate = await requireSubmissionWriteAccess(auth.user, id, ["deans_hods"]);
     if (!gate.ok) return NextResponse.json({ error: gate.message }, { status: gate.status });
 
     const body = (await request.json().catch(() => ({}))) as { role?: unknown; title?: unknown; name?: unknown; imageUrl?: unknown };

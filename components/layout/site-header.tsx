@@ -43,6 +43,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   agent: "Reminder Agent",
   school: "My School",
   "control-tower": "Control Tower",
+  vetting: "Vetting Queue",
   "search-misses": "Failed Searches",
   "registry-changes": "Registry Changes",
   coordinators: "Programme Coordinators",

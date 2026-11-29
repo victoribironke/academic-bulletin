@@ -130,6 +130,7 @@ export async function PATCH(
     const gate = await requireSubmissionWriteAccess(
       user,
       existing.submissionId,
+      ["courses"],
     );
     if (!gate.ok) {
       return NextResponse.json(

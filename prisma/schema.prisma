@@ -424,6 +424,7 @@ model User {
   registryRequestsMade    RegistryChangeRequest[]  @relation("RegistryChangeRequester")
   registryRequestsDecided RegistryChangeRequest[]  @relation("RegistryChangeDecider")
   registryVersionsMade    MasterCourseVersion[]    @relation("RegistryVersionAuthor")
+  vettingQueue            Submission[]             @relation("VettingOfficer")
 
   @@map("users")
 }
@@ -563,6 +564,9 @@ model Submission {
   lateReturnAllowedAt        DateTime?
   lateReturnAllowedById      String?
   lateReturnReason           String?
+  /// N1: the DAP officer vetting it (Phases 3 and 4), and since when.
+  vettingOfficerId           String?
+  vettingAssignedAt          DateTime?
   createdAt                  DateTime         @default(now())
   updatedAt                  DateTime         @updatedAt
 
@@ -586,6 +590,9 @@ model Submission {
   checkAcceptances       CheckAcceptance[]
   electiveGroups         ElectiveGroup[]
   courseAssignments      CourseAssignment[]
+  vettingOfficer         User?                   @relation("VettingOfficer", fields: [vettingOfficerId], references: [id], onDelete: SetNull)
+  vettingReview          VettingReview?
+  snapshots              SubmissionSnapshot[]
 
   @@unique([programmeId, cycleId])
   @@map("submissions")
@@ -916,6 +923,8 @@ model PhaseTransition {
   // reference is in reference), and the minutes, if uploaded
   meetingDate    DateTime? @db.Date
   minutesFileKey String?
+  // N1: the checks and the vetting checklist as they stood when DAP decided
+  checkReport    Json?
 
   // Foreign Keys
   submissionId  String
@@ -979,6 +988,11 @@ model Comment {
   field        String?
   dueAt        DateTime?
   transitionId String?
+  /// N2: a revision item the department fixed (status RESOLVED) is verified
+  /// by the reviewer, or reopened with a note.
+  verifiedAt   DateTime?
+  verifiedById String?
+  reviewNote   String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -1338,4 +1352,37 @@ model WeeklySummary {
   sent       Int
 
   @@map("weekly_summaries")
+}
+
+/// N1: DAP's vetting checklist for a programme: policy, GRACE, national
+/// curriculum, notes on local arrangements and benchmarking, each OK,
+/// a concern or not applicable, with a note.
+model VettingReview {
+  id           String   @id @default(cuid())
+  submissionId String   @unique
+  checklist    Json
+  notes        String?
+  updatedById  String?
+  updatedAt    DateTime @updatedAt
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@map("vetting_reviews")
+}
+
+/// N3: the programme's text as it stood when it was sent back, so the
+/// reviewer sees only what changed on resubmission, item by item.
+model SubmissionSnapshot {
+  id           String   @id @default(cuid())
+  submissionId String
+  transitionId String?
+  /// RETURNED (sent back for revision)
+  kind         String
+  content      Json
+  takenAt      DateTime @default(now())
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId, takenAt])
+  @@map("submission_snapshots")
 }

@@ -44,7 +44,7 @@ export async function POST(request: Request, { params }: RouteParams) {
     const { id } = await params;
     const auth = await requireApiUser();
     if (!auth.ok) return auth.response;
-    const gate = await requireSubmissionWriteAccess(auth.user, id);
+    const gate = await requireSubmissionWriteAccess(auth.user, id, ["courses"]);
     if (!gate.ok) return NextResponse.json({ error: gate.message }, { status: gate.status });
 
     const fields = readGroupFields(await request.json().catch(() => ({})), { requireAll: true });

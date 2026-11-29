@@ -97,7 +97,12 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
           ? { programme: { departmentId: user.departmentId } }
           : { id: "none" };
     const drafts = await prisma.submission.findMany({
-      where: { cycleId: cycle.id, currentPhase: 1, status: { in: ["DRAFT", "CORRECTIONS_REQUIRED"] }, ...scope },
+      // N2: and Departmental Revision (Phase 4), while the department fixes DAP's items.
+      where: {
+        cycleId: cycle.id,
+        OR: [{ currentPhase: 1, status: { in: ["DRAFT", "CORRECTIONS_REQUIRED"] } }, { currentPhase: 4, status: "CORRECTIONS_REQUIRED" }],
+        ...scope,
+      },
       select: {
         id: true,
         status: true,
@@ -121,7 +126,7 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
             description: { select: { courseContent: true, learningOutcomes: true, graceStatus: true } },
           },
         },
-        comments: { where: { status: "OPEN" }, select: { createdAt: true, type: true, dueAt: true }, orderBy: { createdAt: "asc" } },
+        comments: { where: { status: "OPEN" }, select: { createdAt: true, type: true, dueAt: true, phase: true }, orderBy: { createdAt: "asc" } },
         phaseTransitions: lastTransition,
       },
     });
@@ -144,7 +149,7 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
             kind: "REVISION_REQUESTED",
             programme,
             text: revisions.length
-              ? `${revisions.length} revision item${revisions.length === 1 ? "" : "s"} from the Dean${due ? `, due ${formatLongDate(dateKeyAt(due))}${due.getTime() < now.getTime() ? " (overdue)" : ""}` : ""}`
+              ? `${revisions.length} revision item${revisions.length === 1 ? "" : "s"} from ${revisions.some((comment) => comment.phase >= 3) ? "Academic Planning" : "the Dean"}${due ? `, due ${formatLongDate(dateKeyAt(due))}${due.getTime() < now.getTime() ? " (overdue)" : ""}` : ""}`
               : `Revision requested${remarks ? `: ${remarks.length > 90 ? `${remarks.slice(0, 89)}…` : remarks}` : ""}`,
             href: revisions.length ? `${href}?comments=revision` : href,
             since: last?.transitionedAt ?? null,
@@ -216,9 +221,13 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
   if (user.role === "ADMIN" || user.role === "SUPER_ADMIN") {
     const scope: Prisma.SubmissionWhereInput =
       user.role === "ADMIN" && user.schoolId ? { programme: { department: { schoolId: user.schoolId } } } : {};
+    // N1: an officer's queue is the programmes given to them (and their
+    // school's ones nobody has yet); a Super Administrator sees all.
+    const queue: Prisma.SubmissionWhereInput =
+      user.role === "SUPER_ADMIN" ? {} : { OR: [{ vettingOfficerId: user.id }, { vettingOfficerId: null, ...scope }] };
     const drafts = await prisma.submission.findMany({
-      where: { cycleId: cycle.id, currentPhase: { gte: 3 }, status: "IN_REVIEW", ...scope },
-      select: { id: true, currentPhase: true, programme: { select: { name: true } }, phaseTransitions: lastTransition },
+      where: { cycleId: cycle.id, currentPhase: { gte: 3 }, status: "IN_REVIEW", ...queue },
+      select: { id: true, currentPhase: true, vettingOfficerId: true, programme: { select: { name: true } }, phaseTransitions: lastTransition },
     });
     return orderWaiting([
       ...drafts.map((draft) =>
@@ -226,7 +235,12 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
           key: `${draft.id}:vetting`,
           kind: "VETTING",
           programme: draft.programme.name,
-          text: `At ${PHASE_NAMES[draft.currentPhase]}`,
+          text:
+            draft.currentPhase === 3
+              ? `Waiting for vetting${draft.vettingOfficerId === user.id ? " (in your queue)" : ""}`
+              : draft.currentPhase === 4
+                ? "Resubmitted: verify the revision"
+                : `At ${PHASE_NAMES[draft.currentPhase]}`,
           href: `/submissions/${draft.id}`,
           since: draft.phaseTransitions[0]?.transitionedAt ?? null,
         }),

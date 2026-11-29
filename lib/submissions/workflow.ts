@@ -10,6 +10,27 @@ export type SubmissionAction = "SUBMIT" | "APPROVE" | "REJECT" | "RETURN" | "REC
  */
 export const RECALL_PHASE = 2;
 
+/**
+ * R4: Academic Planning Vetting (Phase 3) ends in "Approve to Consolidation"
+ * (Phase 5) or "Request revision" (Phase 4). Departmental Revision (Phase 4)
+ * is the department's while it fixes the flagged items (Revision requested)
+ * and Academic Planning's once resubmitted: "Verify to Consolidation", or
+ * "Request revision again" (work order N1, N2, Appendix B).
+ */
+export const VETTING_PHASE = 3;
+export const REVISION_PHASE = 4;
+export const CONSOLIDATION_PHASE = 5;
+
+/** Phases whose "Request revision" sends the programme to Departmental Revision. */
+export function requestsRevisionToPhase4(phase: number): boolean {
+  return phase >= VETTING_PHASE && phase <= CONSOLIDATION_PHASE;
+}
+
+/** Whose desk Departmental Revision is now: the department's, or Academic Planning's. */
+export function revisionDeskPhase(status: SubmissionStatus): number {
+  return status === "IN_REVIEW" ? VETTING_PHASE : 1;
+}
+
 export type WorkflowTransition =
   | { ok: true; phase: number; status: SubmissionStatus }
   | { ok: false; statusCode: 400 | 409; message: string };
@@ -124,6 +145,18 @@ export function getWorkflowAccess({
     return { actions: ["RECALL"], viaOverride: false };
   }
 
+  // R4: Departmental Revision belongs to the department while it fixes the
+  // items, and to Academic Planning once it is resubmitted.
+  if (currentPhase === REVISION_PHASE) {
+    const deskPhase = revisionDeskPhase(currentStatus);
+    const deskOwner = isPhaseOwner({ role, userId }, deskPhase, owners);
+    const override = !deskOwner && role === "SUPER_ADMIN";
+    if (!deskOwner && !override) return none;
+    if (currentStatus === "CORRECTIONS_REQUIRED") return { actions: ["SUBMIT"], viaOverride: override };
+    if (currentStatus === "IN_REVIEW") return { actions: ["APPROVE", "REJECT"], viaOverride: override };
+    return none;
+  }
+
   const isSuperAdmin = role === "SUPER_ADMIN";
   const owner = isPhaseOwner({ role, userId }, currentPhase, owners);
   const viaOverride = !owner && canOverridePhase(role, currentPhase);
@@ -136,7 +169,15 @@ export function getWorkflowAccess({
     // Review starts at Phase 2, and only Academic Planning's phases can send
     // a bulletin all the way back to the department.
     if (currentPhase < 2 && !isSuperAdmin) return none;
-    actions = currentPhase >= 3 ? ["APPROVE", "RETURN", "REJECT"] : ["APPROVE", "RETURN"];
+    // R4: vetting, and Consolidation, end in Approve or Request revision
+    // (Appendix B); a plain return would land in Departmental Revision
+    // without revision items.
+    actions =
+      currentPhase === VETTING_PHASE || currentPhase === CONSOLIDATION_PHASE
+        ? ["APPROVE", "REJECT"]
+        : currentPhase >= 3
+          ? ["APPROVE", "RETURN", "REJECT"]
+          : ["APPROVE", "RETURN"];
   }
   return actions.length > 0 ? { actions, viaOverride } : none;
 }
@@ -188,7 +229,9 @@ export function canEditSubmissionAtStage({
 }: WorkflowState): boolean {
   if (!["DRAFT", "CORRECTIONS_REQUIRED"].includes(currentStatus)) return false;
   if (role === "SUPER_ADMIN") return true;
-  return isPhaseOwner({ role, userId }, currentPhase, owners);
+  // R4: in Departmental Revision the department makes the changes.
+  const deskPhase = currentPhase === REVISION_PHASE ? revisionDeskPhase(currentStatus) : currentPhase;
+  return isPhaseOwner({ role, userId }, deskPhase, owners);
 }
 
 /**
@@ -232,6 +275,8 @@ export function resolveWorkflowTransition(input: {
           "Only drafts or submissions requiring corrections can be submitted.",
       };
     }
+    // R4: the department resubmits its revision to Academic Planning.
+    if (currentPhase === REVISION_PHASE) return { ok: true, phase: REVISION_PHASE, status: "IN_REVIEW" };
     const phase = Math.min(currentPhase + 1, TOTAL_PHASES);
     return {
       ok: true,
@@ -276,6 +321,10 @@ export function resolveWorkflowTransition(input: {
   }
 
   if (action === "APPROVE") {
+    // R4: Approve (or Verify) to Consolidation from vetting or revision.
+    if (currentPhase === VETTING_PHASE || currentPhase === REVISION_PHASE) {
+      return { ok: true, phase: CONSOLIDATION_PHASE, status: "IN_REVIEW" };
+    }
     const phase = Math.min(currentPhase + 1, TOTAL_PHASES);
     return {
       ok: true,
@@ -285,6 +334,8 @@ export function resolveWorkflowTransition(input: {
   }
 
   if (action === "REJECT") {
+    // R4: Academic Planning's "Request revision" goes to Departmental Revision.
+    if (requestsRevisionToPhase4(currentPhase)) return { ok: true, phase: REVISION_PHASE, status: "CORRECTIONS_REQUIRED" };
     return { ok: true, phase: 1, status: "CORRECTIONS_REQUIRED" };
   }
 

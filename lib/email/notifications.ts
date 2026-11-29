@@ -191,6 +191,7 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
           id: true,
           status: true,
           programmeId: true,
+          vettingOfficerId: true,
           programme: {
             select: {
               name: true,
@@ -211,10 +212,11 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
     `${t.performedBy.firstName} ${t.performedBy.lastName}`;
 
   // Deans: Department -> School hand-offs and work returned to the School.
+  // N2: the Dean is copied when Academic Planning requests revision.
   const schoolActions = transitions.filter(
     (t) =>
-      t.toPhase === 2 &&
-      (t.action === "SUBMIT" || t.action === "RETURN"),
+      (t.toPhase === 2 && (t.action === "SUBMIT" || t.action === "RETURN")) ||
+      (t.action === "REJECT" && t.fromPhase >= 3 && t.toPhase === 4),
   );
   if (schoolActions.length > 0) {
     const schoolIds = [
@@ -235,15 +237,18 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
           dean.id !== t.performedById,
       );
       const returned = t.action === "RETURN";
+      const copied = t.action === "REJECT";
       const item: DigestItem = {
         title: t.submission.programme.name,
         lines: [
-          returned
-            ? `Returned to the School by ${actorName(t)} on ${formatDate(t.transitionedAt)}`
-            : `${t.submission.programme.department.name} · submitted by ${actorName(t)} on ${formatDate(t.transitionedAt)}`,
+          copied
+            ? `For your information: Academic Planning (${actorName(t)}) requested revision on ${formatDate(t.transitionedAt)}; the Head of Department has the items`
+            : returned
+              ? `Returned to the School by ${actorName(t)} on ${formatDate(t.transitionedAt)}`
+              : `${t.submission.programme.department.name} · submitted by ${actorName(t)} on ${formatDate(t.transitionedAt)}`,
         ],
         remarks: t.remarks,
-        needsAction: true,
+        needsAction: !copied,
         link: submissionLink(t.submission.id),
       };
       for (const dean of recipients) {
@@ -254,16 +259,19 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
     }
 
     for (const { email, items } of byDean.values()) {
+      const forReview = items.some((item) => item.needsAction);
       const content = renderDigest({
-        heading: "Bulletins awaiting School Board review",
-        intro: "These bulletins now require action from the School:",
+        heading: forReview ? "Bulletins awaiting School Board review" : "Updates on your school's bulletins",
+        intro: forReview
+          ? "These bulletins now require action from the School:"
+          : "Academic Planning asked these programmes for changes; you are copied. Nothing is needed from you.",
         items,
         link: `${site}/submissions`,
         linkLabel: "Open School submissions",
       });
       const ok = await sendEmail({
         to: [email],
-        subject: `Daily summary: ${items.length} item${items.length === 1 ? "" : "s"} for School Board review`,
+        subject: forReview ? `Daily summary: ${items.length} item${items.length === 1 ? "" : "s"} for School Board review` : "Daily summary: revision requested on your school's bulletins",
         ...content,
       });
       if (ok) result.deanEmails++;
@@ -291,9 +299,18 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
       }),
     ]);
 
+    // N1: a programme in an officer's vetting queue goes to that officer (and
+    // DAP leadership); one nobody has yet goes to everyone in Academic Planning.
+    const superAdmins = new Set(
+      (await prisma.user.findMany({ where: { role: "SUPER_ADMIN", isActive: true }, select: { id: true } })).map((person) => person.id),
+    );
     for (const admin of admins) {
       const items: DigestItem[] = academicPlanningActions
         .filter((t) => t.performedById !== admin.id)
+        .filter((t) => {
+          const officer = t.submission.vettingOfficerId;
+          return !officer || officer === admin.id || superAdmins.has(admin.id);
+        })
         .map((t) => ({
           title: t.submission.programme.name,
           lines: [

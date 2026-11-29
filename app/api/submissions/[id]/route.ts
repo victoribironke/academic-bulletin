@@ -1,5 +1,8 @@
 import { SCHOOL_BOARD_PHASE } from "@/lib/submissions/school-board";
-import { returnRulesFor } from "@/lib/submissions/revision-items";
+import { requestRulesFor, returnRulesFor } from "@/lib/submissions/revision-items";
+import { requestsRevisionToPhase4 } from "@/lib/submissions/workflow";
+import { inVetting } from "@/lib/vetting/vetting";
+import { sectionsOfContent } from "@/lib/submissions/revision-scope";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { CONFLICT_FIELDS, editConflicts } from "@/lib/submissions/edit-conflicts";
@@ -212,6 +215,10 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       schoolBoard: atSchoolBoard && base.actions.includes("APPROVE"),
       // D7: a Dean's return carries revision items and a turnaround.
       returnRules: atSchoolBoard && base.actions.includes("RETURN") ? await returnRulesFor(submission) : null,
+      // N2: Academic Planning's "Request revision" carries items, due at the end of Departmental Revision.
+      requestRules: base.actions.includes("REJECT") && requestsRevisionToPhase4(submission.currentPhase) ? await requestRulesFor() : null,
+      // N1: the vetting checklist is shown while the programme is in vetting or revision.
+      vetting: inVetting(submission.currentPhase, submission.status),
     };
 
     return NextResponse.json({ ...submission, workflow });
@@ -245,7 +252,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
     // Server-side ownership check
     const user = await getApiUser();
-    const gate = await requireSubmissionWriteAccess(user, id);
+    // N2: at Departmental Revision only the flagged sections may change.
+    const gate = await requireSubmissionWriteAccess(user, id, sectionsOfContent(content));
     if (!gate.ok) {
       return NextResponse.json(
         { error: gate.message },

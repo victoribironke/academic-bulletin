@@ -204,7 +204,7 @@ export async function POST(request: Request) {
     }
 
     const user = await getApiUser();
-    const gate = await requireSubmissionWriteAccess(user, submissionId);
+    const gate = await requireSubmissionWriteAccess(user, submissionId, ["courses"]);
     if (!gate.ok) {
       return NextResponse.json(
         { error: gate.message },

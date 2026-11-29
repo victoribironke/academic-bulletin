@@ -111,7 +111,7 @@ export async function PUT(
         return NextResponse.json({ error: "This course isn't with you to edit now." }, { status: 403 });
       }
     } else {
-      const gate = await requireSubmissionWriteAccess(user, course.submissionId);
+      const gate = await requireSubmissionWriteAccess(user, course.submissionId, ["descriptions"]);
       if (!gate.ok) {
         return NextResponse.json(
           { error: gate.message },
