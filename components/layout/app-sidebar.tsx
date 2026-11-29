@@ -26,6 +26,10 @@ import {
   BookMarked,
   ClipboardList,
   UsersRound,
+  RadioTower,
+  School,
+  SearchX,
+  GitPullRequestArrow,
 } from "lucide-react";
 import {
   Sidebar,
@@ -96,6 +100,26 @@ const NAV_GROUPS: NavGroup[] = [
         matches: ["/submissions"],
         limitedRoles: ["COMMITTEE_MEMBER"],
       },
+      // L1: every programme in the Dean's school, and the school-wide checks.
+      {
+        title: "My School",
+        href: "/school",
+        icon: School,
+        roles: ["DEAN"],
+      },
+      // L2: Academic Planning's view of the whole cycle.
+      {
+        title: "Control Tower",
+        href: "/control-tower",
+        icon: RadioTower,
+        roles: ["ADMIN", "SUPER_ADMIN"],
+      },
+      {
+        title: "Schools",
+        href: "/school",
+        icon: School,
+        roles: ["ADMIN", "SUPER_ADMIN"],
+      },
       {
         title: "Bulletins",
         href: "/bulletins",
@@ -134,6 +158,13 @@ const NAV_GROUPS: NavGroup[] = [
         permission: "view:schools",
       },
       // B6: the courses a department teaches for the university (W16).
+      // B12: after sign-off, Registry changes go through a request DAP approves.
+      {
+        title: "Registry Changes",
+        href: "/registry-changes",
+        icon: GitPullRequestArrow,
+        roles: ["HOD", "ADMIN", "SUPER_ADMIN"],
+      },
       {
         title: "Courses We Own",
         href: "/courses-we-own",
@@ -205,6 +236,13 @@ const NAV_GROUPS: NavGroup[] = [
         title: "DAP Questions",
         href: "/dap-questions",
         icon: MessageCircleQuestion,
+        roles: ["ADMIN", "SUPER_ADMIN"],
+      },
+      // K7: searches that found nothing, so DAP can add synonyms.
+      {
+        title: "Failed Searches",
+        href: "/search-misses",
+        icon: SearchX,
         roles: ["ADMIN", "SUPER_ADMIN"],
       },
       {

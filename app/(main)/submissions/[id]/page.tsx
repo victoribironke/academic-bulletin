@@ -96,6 +96,15 @@ import { ReadinessPanel } from "@/components/submissions/readiness-panel";
 import { GraduationNumbers } from "@/components/submissions/graduation-numbers";
 import { LeaderDetails } from "@/components/submissions/leader-details";
 import { CommentsList } from "@/components/submissions/comments-list";
+import {
+  RevisionItemsEditor,
+  blankRevisionItem,
+  revisionItemsReady,
+  type RevisionItemDraft,
+} from "@/components/submissions/revision-items-editor";
+import { RevisionItemsList } from "@/components/submissions/revision-items-list";
+import { SchoolBoardFields, type UploadedMinutes } from "@/components/submissions/school-board-fields";
+import { LateReturnControl } from "@/components/submissions/late-return-control";
 import { CopySection } from "@/components/submissions/copy-section";
 import { COPYABLE_SECTIONS } from "@/lib/submissions/copy-section";
 import { SaveStatus } from "@/components/shared/save-status";
@@ -187,7 +196,15 @@ interface Submission {
   comments: Comment[];
   phaseTransitions: PhaseTransition[];
   /** What the signed-in person may do now, worked out by the server. */
-  workflow?: SubmissionWorkflow & { canEdit: boolean };
+  workflow?: SubmissionWorkflow & {
+    canEdit: boolean;
+    /** D6: approving here records the School Board meeting. */
+    schoolBoard?: boolean;
+    /** D7: a return here carries revision items; closed after DCP2 unless DAP allows it. */
+    returnRules?: { turnaroundDays: number; due: string; closed: string | null; lateReturnAllowed: boolean } | null;
+  };
+  /** D7: when Academic Planning allowed a return after DCP2. */
+  lateReturnAllowedAt?: string | null;
   /** Task A2: set when the draft's cycle is in the Archive. */
   cycle?: { name: string; isTest: boolean; archivedAt: string | null } | null;
   /** D5: when the Dean first opened it at School Board Harmonisation. */
@@ -199,8 +216,11 @@ interface Comment {
   content: string;
   section: string | null;
   phase: number;
-  type: "SUGGESTION" | "ISSUE" | "QUESTION" | "APPROVAL";
+  type: "SUGGESTION" | "ISSUE" | "QUESTION" | "APPROVAL" | "REVISION";
   status: "OPEN" | "RESOLVED";
+  /** D7 revision items: the field and the turnaround's end. */
+  field?: string | null;
+  dueAt?: string | null;
   createdAt: string;
   author: {
     firstName: string;
@@ -218,6 +238,10 @@ interface PhaseTransition {
   transitionedAt: string;
   /** D4: set when someone acted on a phase they do not own. */
   phaseOverride?: { reason: string; role: string } | null;
+  /** D6: the School Board meeting behind a Dean's approval. */
+  reference?: string | null;
+  meetingDate?: string | null;
+  minutesFileKey?: string | null;
   performedBy: {
     firstName: string;
     lastName: string;
@@ -559,6 +583,11 @@ export default function SubmissionDetailPage({
   const [reviewRemarks, setReviewRemarks] = useState("");
   // Evidence some phases need to close, e.g. the Senate minute reference
   const [reviewReference, setReviewReference] = useState("");
+  // D6: the School Board meeting date and minutes behind a Dean's approval
+  const [meetingDate, setMeetingDate] = useState("");
+  const [minutes, setMinutes] = useState<UploadedMinutes | null>(null);
+  // D7: the revision items a Dean returns a programme with
+  const [revisionItems, setRevisionItems] = useState<RevisionItemDraft[]>([blankRevisionItem()]);
   // Approving past GRACE results that haven't passed (allowed roles only)
   const [graceOverrideOn, setGraceOverrideOn] = useState(false);
   const [graceOverrideReason, setGraceOverrideReason] = useState("");
@@ -654,6 +683,10 @@ export default function SubmissionDetailPage({
   const submitClosed = submission?.workflow?.submitClosed ?? null;
   const canApprove = workflowActions.includes("APPROVE");
   const canReturn = workflowActions.includes("RETURN");
+  const schoolBoardApproval = Boolean(submission?.workflow?.schoolBoard);
+  const returnRules = submission?.workflow?.returnRules ?? null;
+  // D7: a return from School Board Harmonisation carries revision items.
+  const returningWithItems = reviewAction === "RETURN" && Boolean(returnRules);
   const canReject = workflowActions.includes("REJECT");
   // D5: the department can take it back until the Dean opens it.
   const canRecall = workflowActions.includes("RECALL");
@@ -1046,7 +1079,8 @@ export default function SubmissionDetailPage({
       }
     }
 
-    if ((action === "REJECT" || action === "RETURN") && !remarks?.trim()) return;
+    const withItems = action === "RETURN" && Boolean(submission.workflow?.returnRules);
+    if ((action === "REJECT" || action === "RETURN") && !withItems && !remarks?.trim()) return;
 
     setIsTransitioning(true);
     try {
@@ -1058,6 +1092,12 @@ export default function SubmissionDetailPage({
           remarks,
           ...(action === "APPROVE" &&
             requiredEvidence && { reference: reviewReference.trim() }),
+          ...(action === "APPROVE" &&
+            submission.workflow?.schoolBoard && {
+              meetingDate,
+              minutesFileKey: minutes?.key ?? null,
+            }),
+          ...(withItems && { revisionItems }),
           ...(action === "APPROVE" &&
             graceGate?.blocked &&
             approvingWithOverride && {
@@ -1077,13 +1117,18 @@ export default function SubmissionDetailPage({
                 : "Revision resubmitted",
           APPROVE: `Done: ${approveActionLabel(submission.currentPhase).replace(/^Approve/, "approved")}`,
           REJECT: "Revision requested from the department",
-          RETURN: "Returned to the previous phase for changes",
+          RETURN: withItems
+            ? `Returned to the department with ${revisionItems.length} revision item${revisionItems.length === 1 ? "" : "s"}`
+            : "Returned to the previous phase for changes",
           RECALL: "Recalled from the Dean. It's a draft again; submit it when it's ready.",
         };
         toast.success(messages[action] || "Action completed");
         setReviewAction(null);
         setReviewRemarks("");
         setReviewReference("");
+        setMeetingDate("");
+        setMinutes(null);
+        setRevisionItems([blankRevisionItem()]);
         setGraceOverrideOn(false);
         setGraceOverrideReason("");
         fetchSubmission();
@@ -1112,6 +1157,9 @@ export default function SubmissionDetailPage({
   const openReview = (action: "APPROVE" | "REJECT" | "RETURN") => {
     setReviewRemarks("");
     setReviewReference("");
+    setMeetingDate("");
+    setMinutes(null);
+    setRevisionItems([blankRevisionItem(activeSection)]);
     setGraceOverrideOn(false);
     setGraceOverrideReason("");
     setPhaseOverrideReason("");
@@ -1332,6 +1380,11 @@ export default function SubmissionDetailPage({
         new Date(b.transitionedAt).getTime() - new Date(a.transitionedAt).getTime(),
     )[0];
   const overrides = (submission.phaseTransitions ?? []).filter((t) => t.phaseOverride);
+  // D6: the School Board meetings behind the Dean's approvals, latest first.
+  const schoolBoardRecords = (submission.phaseTransitions ?? []).filter((t) => t.action === "APPROVE" && t.fromPhase === 2 && t.meetingDate);
+  // D7: the Dean's revision items still open.
+  const revisionComments = submission.comments.filter((comment) => comment.type === "REVISION");
+  const isAcademicPlanning = currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN";
   const phaseOverrideField = phaseOverride ? (
     <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
       <Label htmlFor="phase-override-reason">
@@ -1388,6 +1441,35 @@ export default function SubmissionDetailPage({
       />
 
       <PhaseTracker currentPhase={submission.currentPhase} status={submission.status} />
+      {/* D6: the School Board approval on record. */}
+      {schoolBoardRecords.length > 0 && (
+        <ul className="space-y-1 text-sm text-muted-foreground" aria-label="School Board approvals">
+          {schoolBoardRecords.map((record) => (
+            <li key={record.id}>
+              Approved by the School Board: meeting of{" "}
+              {new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date(record.meetingDate!))}
+              {record.reference ? `, minute ${record.reference}` : ""} ({record.performedBy.firstName} {record.performedBy.lastName}, {formatDate(record.transitionedAt)})
+              {record.minutesFileKey && (
+                <>
+                  {" · "}
+                  <a className="text-primary underline-offset-2 hover:underline" href={`/api/submissions/${submission.id}/school-board-minutes?transition=${record.id}`} target="_blank" rel="noreferrer">
+                    Minutes (PDF)
+                  </a>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* D7: Academic Planning allows a Dean's return after DCP2. */}
+      {isAcademicPlanning && returnRules && (
+        <LateReturnControl
+          submissionId={submission.id}
+          allowedAt={returnRules.lateReturnAllowed ? (submission.lateReturnAllowedAt ?? null) : null}
+          closedMessage={returnRules.closed}
+          onChanged={fetchSubmission}
+        />
+      )}
       {/* C3: this programme's deadline, next to the phase steps. */}
       <ProgrammeCountdown submissionId={submission.id} />
 
@@ -1442,7 +1524,7 @@ export default function SubmissionDetailPage({
               {latestSendBack.performedBy.lastName} on{" "}
               {formatDate(latestSendBack.transitionedAt)}
             </p>
-            {latestSendBack.remarks && (
+            {latestSendBack.remarks && !revisionComments.some((comment) => comment.status === "OPEN") && (
               <p className="mt-1 whitespace-pre-wrap">{latestSendBack.remarks}</p>
             )}
             {canSubmit && (
@@ -1453,6 +1535,14 @@ export default function SubmissionDetailPage({
           </AlertDescription>
         </Alert>
       )}
+
+      {/* D7: the Dean's revision items, with the turnaround countdown. */}
+      <RevisionItemsList
+        items={revisionComments}
+        canMarkDone={canEdit}
+        onMarkDone={(commentId) => void handleResolveComment(commentId, "OPEN")}
+        onOpenSection={setActiveSection}
+      />
 
       {/* Read-only banner for departmental users outside their assignment. */}
       {["HOD", "PROGRAMME_COORDINATOR"].includes(currentUser?.role || "") &&
@@ -2695,6 +2785,30 @@ export default function SubmissionDetailPage({
               )}
             </div>
           )}
+          {reviewAction === "APPROVE" && schoolBoardApproval && (
+            <SchoolBoardFields
+              submissionId={submission.id}
+              meetingDate={meetingDate}
+              onMeetingDate={setMeetingDate}
+              minutes={minutes}
+              onMinutes={setMinutes}
+              today={new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date())}
+            />
+          )}
+          {returningWithItems && returnRules && (
+            returnRules.closed ? (
+              <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+                {returnRules.closed}
+              </p>
+            ) : (
+              <>
+                <RevisionItemsEditor idPrefix="return" items={revisionItems} onChange={setRevisionItems} disabled={isTransitioning} />
+                <p className="text-xs text-muted-foreground">
+                  The Head of Department has {returnRules.turnaroundDays} working days, until {returnRules.due}, and sees a countdown.
+                </p>
+              </>
+            )
+          )}
           {reviewAction === "APPROVE" && requiredEvidence && (
             <div className="space-y-2">
               <Label htmlFor="review-reference">{requiredEvidence} *</Label>
@@ -2710,7 +2824,7 @@ export default function SubmissionDetailPage({
           {phaseOverride && phaseOverrideField}
           <div className="space-y-2">
             <Label htmlFor="review-remarks">
-              {reviewAction === "APPROVE" ? "Remarks (optional)" : "What needs to change?"}
+              {reviewAction === "APPROVE" || returningWithItems ? "Remarks (optional)" : "What needs to change?"}
             </Label>
             <Textarea
               id="review-remarks"
@@ -2739,7 +2853,9 @@ export default function SubmissionDetailPage({
               }
               disabled={
                 isTransitioning ||
-                (reviewAction !== "APPROVE" && !reviewRemarks.trim()) ||
+                (reviewAction !== "APPROVE" && !returningWithItems && !reviewRemarks.trim()) ||
+                (returningWithItems && (Boolean(returnRules?.closed) || !revisionItemsReady(revisionItems))) ||
+                (reviewAction === "APPROVE" && schoolBoardApproval && !meetingDate) ||
                 (reviewAction === "APPROVE" &&
                   Boolean(requiredEvidence) &&
                   !reviewReference.trim()) ||

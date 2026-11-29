@@ -38,6 +38,9 @@ import { refuseIfArchived } from "@/lib/cycles/archive";
 import { formatDateTime } from "@/lib/dates/format";
 import { REQUEST_REVISION_LABEL } from "@/lib/submissions/phases";
 import { NOT_SIGNED_IN, NO_ACCESS, couldNot } from "@/lib/messages";
+import { RevisionError, returnWithRevisionItems } from "@/lib/submissions/revision-items";
+import { SCHOOL_BOARD_PHASE, describeSchoolBoardRecord, readSchoolBoardRecord, type SchoolBoardRecord } from "@/lib/submissions/school-board";
+import { calendarNow } from "@/lib/clock";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -133,6 +136,25 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
     }
 
+    // D7: a return from School Board Harmonisation carries revision items,
+    // each tied to a section and field, with the Head's turnaround; after
+    // DCP2 only with DAP's permission. The Dean's bulk return uses the same.
+    if (action === "RETURN" && submission.currentPhase === SCHOOL_BOARD_PHASE) {
+      try {
+        const returned = await returnWithRevisionItems(user, id, {
+          items: body.revisionItems,
+          remarks,
+          override: body.override,
+        });
+        return NextResponse.json({ returned });
+      } catch (error) {
+        if (error instanceof RevisionError) {
+          return NextResponse.json({ error: error.message, ...(error.code && { code: error.code }) }, { status: error.status });
+        }
+        throw error;
+      }
+    }
+
     // D5: a recall works only until the Dean opens the programme.
     if (action === "RECALL" && submission.openedByDeanAt) {
       return NextResponse.json(
@@ -196,7 +218,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       action === "APPROVE" ? PHASE_REQUIRED_EVIDENCE[fromPhase] : undefined;
     const reference =
       typeof body.reference === "string" ? body.reference.trim() : "";
-    if (requiredEvidence && (!reference || reference.length > 200)) {
+    if (requiredEvidence && fromPhase !== SCHOOL_BOARD_PHASE && (!reference || reference.length > 200)) {
       return NextResponse.json(
         {
           error: `Enter the ${requiredEvidence} (up to 200 characters) to approve this phase.`,
@@ -208,6 +230,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     // No bulletin is approved on with a failing or out-of-date GRACE result,
     // unless an allowed role overrides it with a reason (kept in the ledger).
+    let schoolBoard: SchoolBoardRecord | null = null;
     let graceOverride: GraceOverrideRecord | null = null;
     let checksOverride: { reason: string; open: string[] } | null = null;
     if (action === "APPROVE") {
@@ -269,6 +292,15 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       }
     }
 
+    // D6: a Dean's approval records the School Board meeting date and minute
+    // reference; the minutes themselves are optional.
+    if (action === "APPROVE" && fromPhase === SCHOOL_BOARD_PHASE) {
+      const read = readSchoolBoardRecord(body ?? {}, id, await calendarNow());
+      if (!read.ok) {
+        return NextResponse.json({ error: read.message, code: "SCHOOL_BOARD_RECORD_REQUIRED" }, { status: 400 });
+      }
+      schoolBoard = read.record;
+    }
     if (action === "SUBMIT") {
       const gate = await requireSubmissionWriteAccess(user, id);
       if (!gate.ok) {
@@ -334,7 +366,11 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           toPhase: newPhase,
           action,
           remarks,
-          reference: requiredEvidence ? reference : null,
+          reference: schoolBoard ? schoolBoard.reference : requiredEvidence ? reference : null,
+          ...(schoolBoard && {
+            meetingDate: new Date(`${schoolBoard.meetingDate}T00:00:00.000Z`),
+            minutesFileKey: schoolBoard.minutesFileKey,
+          }),
           actorRole: user.role,
           contentHash: await bulletinContentHash(tx, id),
           ...(graceOverride && { graceOverride }),
@@ -385,6 +421,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
             checksOverride
               ? `Approved past ${checksOverride.open.length} open check${checksOverride.open.length === 1 ? "" : "s"} (override): ${checksOverride.reason}`
               : "",
+            schoolBoard ? describeSchoolBoardRecord(schoolBoard) ?? "" : "",
             phaseOverride
               ? `Phase override: acted on Phase ${fromPhase}, which the ${phaseOverride.role.replaceAll("_", " ").toLowerCase()} role does not own. Reason: ${phaseOverride.reason}`
               : "",
@@ -397,7 +434,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
             toPhase: newPhase,
             status: newStatus,
             ...(remarks?.trim() && { remarks: remarks.trim() }),
-            ...(requiredEvidence && { reference }),
+            ...(requiredEvidence && { reference: schoolBoard ? schoolBoard.reference : reference }),
+            ...(schoolBoard && { schoolBoard }),
             ...(graceOverride && { graceOverride }),
             ...(checksOverride && { checksOverride, flagged: true }),
             ...(phaseOverride && { phaseOverride, flagged: true }),

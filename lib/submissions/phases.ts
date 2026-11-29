@@ -51,6 +51,8 @@ export const PHASE_SHORT_NAMES: Record<number, string> = Object.fromEntries(
  * reference is stored on the transition that closes the phase.
  */
 export const PHASE_REQUIRED_EVIDENCE: Record<number, string> = {
+  // D6: with the School Board meeting date (and, optionally, the minutes).
+  2: "School Board minute reference",
   6: "Senate minute reference",
 };
 

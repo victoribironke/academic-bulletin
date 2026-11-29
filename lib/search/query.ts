@@ -36,6 +36,26 @@ async function unitAliases(): Promise<Record<string, string>> {
   return aliasCache.aliases;
 }
 
+let synonymCache: { at: number; groups: string[][] } | null = null;
+
+/** K7: the synonyms DAP added from the failed-searches page (cached for 5 minutes). */
+async function dapSynonyms(): Promise<string[][]> {
+  if (synonymCache && Date.now() - synonymCache.at < 5 * 60_000) return synonymCache.groups;
+  try {
+    const rows = await prisma.searchSynonym.findMany({ select: { words: true } });
+    synonymCache = { at: Date.now(), groups: rows.map((row) => row.words).filter((words) => words.length >= 2) };
+  } catch {
+    // Before the table exists, search works with the settings file's synonyms.
+    synonymCache = { at: Date.now(), groups: [] };
+  }
+  return synonymCache.groups;
+}
+
+/** Forget the cached synonyms, after DAP adds or removes one. */
+export function clearSynonymCache() {
+  synonymCache = null;
+}
+
 export async function searchEverything(role: string, rawQuery: string): Promise<{ groups: SearchGroup[]; tookMs: number }> {
   const started = performance.now();
   const query = rawQuery.trim().replace(/\s+/g, " ").slice(0, 100);
@@ -46,7 +66,7 @@ export async function searchEverything(role: string, rawQuery: string): Promise<
   const looksLikeCode = /^[A-Za-z]{2,5}([\s-]*[A-Za-z]{0,5})?[\s-]*\d{0,3}[A-Za-z]?$/.test(query) && !query.includes("  ");
   const prefix = looksLikeCode ? compactCode(query) : "";
   if (looksLikeCode) exactKeys.push(compactCode(query));
-  const tsQuery = tsQueryOf(query);
+  const tsQuery = tsQueryOf(query, await dapSynonyms());
   const folded = foldText(query);
   const useTypos = folded.length >= SEARCH_SETTINGS.limits.minTypoLength;
   const perGroup = SEARCH_SETTINGS.limits.perGroup;

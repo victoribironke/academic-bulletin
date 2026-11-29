@@ -12,6 +12,7 @@ import {
   isValidCourseCode,
 } from "@/lib/validation/name-format";
 import { requireApiUser } from "@/lib/api-auth";
+import { registryLockedResponse } from "@/lib/courses/registry-changes";
 import { recordActivity } from "@/lib/activity-log";
 import { findSameCodeCourse, sameCodeMessage } from "@/lib/courses/code-key";
 import { pageResult, parsePagination } from "@/lib/pagination";
@@ -221,6 +222,9 @@ export async function POST(request: Request) {
   try {
     const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
+    // B12: after sign-off, a new course is added by approved request.
+    const locked = await registryLockedResponse();
+    if (locked) return locked;
 
     const body = await request.json();
     const {

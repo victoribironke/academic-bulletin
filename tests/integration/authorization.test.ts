@@ -14,6 +14,14 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 // Helpers send this one; the "phase overrides (D4)" tests check the refusals.
 const SUPER_ADMIN_OVERRIDE = { reason: "Test: Super Administrator acting outside their own phase." };
 const overrideFor = (userId: string) => (userId === "test-super" ? { override: SUPER_ADMIN_OVERRIDE } : {});
+// D6: an approval at School Board Harmonisation records the meeting date and
+// minute reference. Helpers send one with every Approve (other phases ignore
+// the date, and a test's own reference wins); the D6 tests check refusals.
+const SCHOOL_BOARD_RECORD = {
+  meetingDate: new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date()),
+  reference: "SB/TEST/01",
+};
+const schoolBoardFor = (action: string) => (action === "APPROVE" ? SCHOOL_BOARD_RECORD : {});
 
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
@@ -1165,7 +1173,7 @@ describe("route authorization", () => {
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action, remarks, ...overrideFor(userId) }),
+            body: JSON.stringify({ action, ...schoolBoardFor(action), remarks, ...overrideFor(userId) }),
           },
         ),
         { params: Promise.resolve({ id: submissionId }) },
@@ -1403,7 +1411,7 @@ describe("route authorization", () => {
         new NextRequest(`http://localhost/api/submissions/${submissionId}/transition`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action, ...overrideFor(userId), ...extra }),
+          body: JSON.stringify({ action, ...schoolBoardFor(action), ...overrideFor(userId), ...extra }),
         }),
         { params: Promise.resolve({ id: submissionId }) },
       );
@@ -2567,7 +2575,7 @@ describe("server-side refusals", () => {
   const routeParams = (id: string) => ({ params: Promise.resolve({ id }) });
   const transition = (id: string, action: string, remarks?: string) =>
     transitionSubmission(
-      request(`/api/submissions/${id}/transition`, "POST", { action, remarks }),
+      request(`/api/submissions/${id}/transition`, "POST", { action, ...schoolBoardFor(action), remarks }),
       routeParams(id),
     );
   // Each test gets its own cycle: a programme has one submission per cycle.
@@ -3113,7 +3121,7 @@ describe("phase owners and separation of duties", () => {
       new NextRequest(`http://localhost/api/submissions/${submissionId}/transition`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, ...overrideFor(userId), ...extra }),
+        body: JSON.stringify({ action, ...schoolBoardFor(action), ...overrideFor(userId), ...extra }),
       }),
       { params: Promise.resolve({ id: submissionId }) },
     );
@@ -3180,7 +3188,8 @@ describe("phase owners and separation of duties", () => {
     expect((await workflowFor(ids.admin)).workflow.requiredEvidence).toBe(
       "Senate minute reference",
     );
-    expect(await act(ids.admin, "APPROVE")).toMatchObject({
+    // (The helpers send a School Board minute reference by default; none here.)
+    expect(await act(ids.admin, "APPROVE", { reference: undefined })).toMatchObject({
       status: 400,
       body: { code: "EVIDENCE_REQUIRED" },
     });
@@ -3290,7 +3299,7 @@ describe("workflow ledger", () => {
       new NextRequest(`http://localhost/api/submissions/${submissionId}/transition`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, remarks, ...overrideFor(userId) }),
+        body: JSON.stringify({ action, ...schoolBoardFor(action), remarks, ...overrideFor(userId) }),
       }),
       { params: Promise.resolve({ id: submissionId }) },
     );
@@ -4982,7 +4991,7 @@ describe("Priority 1 proof on a fresh draft", () => {
       new NextRequest(`http://localhost/api/submissions/${id}/transition`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, ...overrideFor(userId), ...extra }),
+        body: JSON.stringify({ action, ...schoolBoardFor(action), ...overrideFor(userId), ...extra }),
       }),
       { params: Promise.resolve({ id }) },
     );
@@ -5220,7 +5229,7 @@ describe("Priority 1 proof on a fresh draft", () => {
     expect((await act(ids.admin, "APPROVE")).status).toBe(200); // 5 -> 6
 
     // Senate (Phase 6) closes only with its minute reference.
-    const noMinute = await act(ids.super, "APPROVE");
+    const noMinute = await act(ids.super, "APPROVE", { reference: undefined });
     expect(noMinute.status).toBe(400);
     expect(await noMinute.json()).toMatchObject({ code: "EVIDENCE_REQUIRED" });
     expect((await act(ids.super, "APPROVE", { reference: "SEN/2026/11/07" })).status).toBe(200); // 6 -> 7
@@ -5294,7 +5303,7 @@ describe("phase overrides (D4)", () => {
       new NextRequest(`http://localhost/api/submissions/${submissionId}/transition`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, ...extra }),
+        body: JSON.stringify({ action, ...schoolBoardFor(action), ...extra }),
       }),
       { params: Promise.resolve({ id: submissionId }) },
     );
@@ -7031,7 +7040,7 @@ describe("readiness checks and firm gates (F1 to F3)", () => {
       new NextRequest(`http://localhost/api/submissions/${submissionId}/transition`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, ...overrideFor(userId), ...extra }),
+        body: JSON.stringify({ action, ...schoolBoardFor(action), ...overrideFor(userId), ...extra }),
       }),
       context,
     );

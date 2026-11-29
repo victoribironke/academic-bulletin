@@ -8,7 +8,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODEL } from "@/lib/site-config";
 
 let client: Anthropic | null = null;
-function getClient(): Anthropic | null {
+/** The Anthropic client, or null when no API key is set. */
+export function getClient(): Anthropic | null {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return null;
   if (!client) client = new Anthropic({ apiKey, maxRetries: 1, timeout: 60_000 });

@@ -47,6 +47,9 @@ enum CommentType {
   ISSUE
   QUESTION
   APPROVAL
+  /// D7: an item the Dean returned the programme with, tied to a section and
+  /// field, with a turnaround (dueAt) for the Head of Department.
+  REVISION
 }
 
 enum CommentStatus {
@@ -418,6 +421,9 @@ model User {
   phaseOwnerships         PhaseOwner[]
   lecturerAssignments     CourseAssignment[]       @relation("LecturerAssignments")
   graceExemptions         GraceExemption[]         @relation("GraceExemptions")
+  registryRequestsMade    RegistryChangeRequest[]  @relation("RegistryChangeRequester")
+  registryRequestsDecided RegistryChangeRequest[]  @relation("RegistryChangeDecider")
+  registryVersionsMade    MasterCourseVersion[]    @relation("RegistryVersionAuthor")
 
   @@map("users")
 }
@@ -501,28 +507,32 @@ model Staff {
 // ============================================================================
 
 model ReviewCycle {
-  id                String    @id @default(cuid())
-  name              String // e.g., "2025/2026 Bulletin Review"
-  description       String?
-  isActive          Boolean   @default(true)
-  startedAt         DateTime  @default(now())
-  closedAt          DateTime?
+  id                    String    @id @default(cuid())
+  name                  String // e.g., "2025/2026 Bulletin Review"
+  description           String?
+  isActive              Boolean   @default(true)
+  startedAt             DateTime  @default(now())
+  closedAt              DateTime?
   /// "Submit to School" stays off before this moment (task F0); empty means no limit.
-  submissionsOpenAt DateTime?
+  submissionsOpenAt     DateTime?
   /// Calendar settings (task C1, work order section 4.6).
-  bulletinPeriod    String?
-  timezone          String    @default("Africa/Lagos")
-  defaultDueTime    String    @default("23:59")
-  workingWeek       String[]  @default(["MON", "TUE", "WED", "THU", "FRI"])
+  bulletinPeriod        String?
+  timezone              String    @default("Africa/Lagos")
+  defaultDueTime        String    @default("23:59")
+  workingWeek           String[]  @default(["MON", "TUE", "WED", "THU", "FRI"])
   /// { weekdays: "18:00-08:00", sabbath: "Friday 18:00 to Saturday 19:00" }
-  quietHours        Json?
+  quietHours            Json?
   /// Task A2 (DEC5): an archived cycle keeps its drafts, comments, photos and
   /// log entries where they are, read-only, and is left out of every
   /// dashboard, count and default view until it is restored.
-  isTest            Boolean   @default(false)
-  archivedAt        DateTime?
-  archivedById      String?
-  createdById       String
+  isTest                Boolean   @default(false)
+  archivedAt            DateTime?
+  archivedById          String?
+  /// B12: when DAP signed off the Registry (task B9). From then on Registry
+  /// changes go through a change request DAP approves.
+  registrySignedOffAt   DateTime?
+  registrySignedOffById String?
+  createdById           String
 
   createdBy    User               @relation(fields: [createdById], references: [id])
   submissions  Submission[]
@@ -549,6 +559,10 @@ model Submission {
   /// When the Dean first opened it at School Board Harmonisation; until then
   /// the department can recall it (task D5). Cleared on each submission.
   openedByDeanAt             DateTime?
+  /// D7: after DCP2 the Dean can return the programme only while DAP allows it.
+  lateReturnAllowedAt        DateTime?
+  lateReturnAllowedById      String?
+  lateReturnReason           String?
   createdAt                  DateTime         @default(now())
   updatedAt                  DateTime         @updatedAt
 
@@ -742,6 +756,12 @@ model CourseDescription {
   graceStatus           GraceStatus @default(PENDING)
   graceContentHash      String?
   graceCheckedAt        DateTime?
+  /// F5 (rule V9): whether the description fits the course title, by AI, for
+  /// the title and text whose fingerprint is titleFitHash. A suggestion only.
+  titleFit              Boolean?
+  titleFitNote          String?
+  titleFitHash          String?
+  titleFitCheckedAt     DateTime?
   createdAt             DateTime    @default(now())
   updatedAt             DateTime    @updatedAt
 
@@ -892,6 +912,10 @@ model PhaseTransition {
   // Set when someone acted on a phase they do not own (task D4): the reason
   // given and the role they acted in. Flagged on the programme and in the log.
   phaseOverride  Json?
+  // D6: the School Board meeting behind a Dean's approval (the minute
+  // reference is in reference), and the minutes, if uploaded
+  meetingDate    DateTime? @db.Date
+  minutesFileKey String?
 
   // Foreign Keys
   submissionId  String
@@ -943,15 +967,20 @@ model PhaseOwner {
 // ============================================================================
 
 model Comment {
-  id         String        @id @default(cuid())
-  content    String
-  section    String? // Which section the comment refers to
-  phase      Int // Phase at which the comment was made
-  type       CommentType   @default(SUGGESTION)
-  status     CommentStatus @default(OPEN)
-  resolvedAt DateTime?
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+  id           String        @id @default(cuid())
+  content      String
+  section      String? // Which section the comment refers to
+  phase        Int // Phase at which the comment was made
+  type         CommentType   @default(SUGGESTION)
+  status       CommentStatus @default(OPEN)
+  resolvedAt   DateTime?
+  /// D7 revision items: the field within the section, the turnaround's end,
+  /// and the return (phase transition) that raised it.
+  field        String?
+  dueAt        DateTime?
+  transitionId String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   // Foreign Keys
   submissionId String
@@ -961,6 +990,7 @@ model Comment {
   submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   author     User       @relation(fields: [authorId], references: [id], onDelete: Restrict)
 
+  @@index([submissionId, type, status])
   @@map("comments")
 }
 
@@ -999,6 +1029,10 @@ model MasterCourse {
 
   // Which programmes use this course
   programmeLinks ProgrammeCourse[]
+
+  // B12: change requests after sign-off, and the course's history by cycle
+  changeRequests RegistryChangeRequest[]
+  versions       MasterCourseVersion[]
 
   // Submission courses that reference this master
   submissionCourses Course[]
@@ -1206,4 +1240,102 @@ model CheckAcceptance {
 
   @@unique([submissionId, checkKey])
   @@map("check_acceptances")
+}
+
+/// B12: after the Registry is signed off, a change to a course goes through a
+/// request that DAP approves. A change to a shared course reaches every
+/// programme that uses it, and the affected Heads of Department are told.
+model RegistryChangeRequest {
+  id             String    @id @default(cuid())
+  /// EDIT a course, or ADD a new one (masterCourseId empty until approved)
+  kind           String
+  masterCourseId String?
+  /// The proposed values, e.g. { "title": "...", "units": 3 }; for ADD, the whole course
+  changes        Json
+  reason         String
+  /// OPEN, APPROVED or DECLINED
+  status         String    @default("OPEN")
+  response       String?
+  /// Heads of Department told when it was applied
+  headsTold      Int?
+  requestedById  String
+  requestedAt    DateTime  @default(now())
+  decidedById    String?
+  decidedAt      DateTime?
+
+  masterCourse MasterCourse? @relation(fields: [masterCourseId], references: [id], onDelete: SetNull)
+  requestedBy  User          @relation("RegistryChangeRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedBy    User?         @relation("RegistryChangeDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([status, requestedAt])
+  @@index([masterCourseId])
+  @@map("registry_change_requests")
+}
+
+/// B12: the Registry keeps a version for each cycle: every change after
+/// sign-off records the course before and after, with the cycle it fell in.
+model MasterCourseVersion {
+  id              String   @id @default(cuid())
+  masterCourseId  String
+  cycleId         String?
+  changeRequestId String?
+  before          Json?
+  after           Json
+  changedById     String?
+  changedAt       DateTime @default(now())
+
+  masterCourse MasterCourse @relation(fields: [masterCourseId], references: [id], onDelete: Cascade)
+  changedBy    User?        @relation("RegistryVersionAuthor", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([masterCourseId, changedAt])
+  @@index([cycleId])
+  @@map("master_course_versions")
+}
+
+/// K7: searches that found nothing, without who searched, so DAP can add
+/// synonyms. One row per query as typed (folded), counted.
+model SearchMiss {
+  id          String    @id @default(cuid())
+  query       String    @unique
+  count       Int       @default(1)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  /// DAP dealt with it (added a synonym, or it needs nothing)
+  handledAt   DateTime?
+
+  @@index([handledAt, lastSeenAt])
+  @@map("search_misses")
+}
+
+/// K7: synonyms DAP adds from the failed-searches page, used with the ones in
+/// config/search.config.json.
+model SearchSynonym {
+  id          String   @id @default(cuid())
+  words       String[]
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@map("search_synonyms")
+}
+
+/// Small settings DAP changes on screen and that must stay out of the code,
+/// e.g. who gets the weekly summary (L2).
+model AppSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("app_settings")
+}
+
+/// L2: one weekly summary for the AVP per week, sent on the Monday.
+model WeeklySummary {
+  id         String   @id @default(cuid())
+  weekOf     DateTime @unique @db.Date
+  sentAt     DateTime @default(now())
+  recipients Int
+  sent       Int
+
+  @@map("weekly_summaries")
 }

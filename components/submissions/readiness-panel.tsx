@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { TitleFitCheck } from "@/components/submissions/title-fit-check";
 import { Textarea } from "@/components/ui/textarea";
 import { TRY_AGAIN } from "@/lib/messages";
 
@@ -190,6 +191,8 @@ export function ReadinessPanel({
               </div>
             );
           })}
+          {/* F5: whether each description fits its title (V9), on request. */}
+          <TitleFitCheck submissionId={submissionId} onChecked={reload} />
           {accepted.length > 0 && (
             <details className="text-sm">
               <summary className="cursor-pointer text-muted-foreground">Accepted with a reason ({accepted.length})</summary>

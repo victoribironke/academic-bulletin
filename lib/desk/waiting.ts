@@ -18,6 +18,7 @@ import { GENERAL_EDUCATION_WHERE, MINIMUM_OUTCOMES } from "@/lib/courses/courses
 import { OFFERED_COURSE } from "@/lib/courses/course-owners";
 import { isGeneralEducationFamily } from "@/lib/courses/general-education";
 import { normalizeLearningOutcomes } from "@/lib/courses/grace-compliance";
+import { dateKeyAt, formatLongDate } from "@/lib/calendar/dates";
 
 export type WaitingKind =
   | "REVISION_REQUESTED"
@@ -120,7 +121,7 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
             description: { select: { courseContent: true, learningOutcomes: true, graceStatus: true } },
           },
         },
-        comments: { where: { status: "OPEN" }, select: { createdAt: true }, orderBy: { createdAt: "asc" } },
+        comments: { where: { status: "OPEN" }, select: { createdAt: true, type: true, dueAt: true }, orderBy: { createdAt: "asc" } },
         phaseTransitions: lastTransition,
       },
     });
@@ -130,29 +131,35 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
     for (const draft of drafts) {
       const programme = draft.programme.name;
       const href = `/submissions/${draft.id}`;
-      if (draft.status === "CORRECTIONS_REQUIRED") {
+      // D7: the Dean's revision items, with the turnaround's end.
+      const revisions = draft.comments.filter((comment) => comment.type === "REVISION");
+      const comments = draft.comments.filter((comment) => comment.type !== "REVISION");
+      if (draft.status === "CORRECTIONS_REQUIRED" || revisions.length > 0) {
         const last = draft.phaseTransitions[0];
         const remarks = last?.remarks?.trim();
+        const due = revisions.map((comment) => comment.dueAt).filter((value): value is Date => Boolean(value)).sort((a, b) => a.getTime() - b.getTime())[0];
         items.push(
           item({
             key: `${draft.id}:revision`,
             kind: "REVISION_REQUESTED",
             programme,
-            text: `Revision requested${remarks ? `: ${remarks.length > 90 ? `${remarks.slice(0, 89)}…` : remarks}` : ""}`,
-            href,
+            text: revisions.length
+              ? `${revisions.length} revision item${revisions.length === 1 ? "" : "s"} from the Dean${due ? `, due ${formatLongDate(dateKeyAt(due))}${due.getTime() < now.getTime() ? " (overdue)" : ""}` : ""}`
+              : `Revision requested${remarks ? `: ${remarks.length > 90 ? `${remarks.slice(0, 89)}…` : remarks}` : ""}`,
+            href: revisions.length ? `${href}?comments=revision` : href,
             since: last?.transitionedAt ?? null,
           }),
         );
       }
-      if (draft.comments.length > 0) {
+      if (comments.length > 0) {
         items.push(
           item({
             key: `${draft.id}:comments`,
             kind: "OPEN_COMMENTS",
             programme,
-            text: `${draft.comments.length} open ${draft.comments.length === 1 ? "comment" : "comments"} to answer`,
+            text: `${comments.length} open ${comments.length === 1 ? "comment" : "comments"} to answer`,
             href,
-            since: draft.comments[0].createdAt,
+            since: comments[0].createdAt,
           }),
         );
       }

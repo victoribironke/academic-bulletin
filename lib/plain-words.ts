@@ -35,6 +35,7 @@ export const COMMENT_TYPE_LABELS: Record<CommentType, string> = {
   ISSUE: "Issue",
   QUESTION: "Question",
   APPROVAL: "Approval",
+  REVISION: "Revision item",
 };
 
 /** A registry upload row that breaks the General Education ownership rule. */

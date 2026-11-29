@@ -1,0 +1,275 @@
+/**
+ * Task D7: a Dean's return creates revision items, each tied to a section and
+ * field, with a turnaround for the Head of Department (3 working days by
+ * default) shown as a small countdown. After DCP2 (Friday, February 19, 2027)
+ * a Dean can return a programme only while DAP allows it, so every regular
+ * turnaround ends by Wednesday, February 24, 2027.
+ *
+ * Revision items are comments of type REVISION: they show in the comments
+ * view, count as open comments (V13) until the Head marks each one done, and
+ * mark their section in the draft's list.
+ */
+import type { Prisma, SubmissionStatus, UserRole } from "@prisma/client";
+import prisma from "@/lib/prisma";
+import { recordActivity } from "@/lib/activity-log";
+import { calendarNow } from "@/lib/clock";
+import { loadActiveCycleCalendar, type CycleCalendar } from "@/lib/calendar/desk";
+import {
+  type DateKey,
+  type WorkingCalendar,
+  DEFAULT_WORKING_WEEK,
+  addDays,
+  dateKeyAt,
+  deadlineInstant,
+  formatLongDate,
+  isWorkingDay,
+} from "@/lib/calendar/dates";
+import { SECTION_TITLES } from "@/lib/submissions/section-titles";
+import { bulletinContentHash, linkStateChangeToLedger } from "@/lib/submissions/ledger";
+import { loadPhaseOwners } from "@/lib/submissions/phase-owners";
+import { getWorkflowAccess, readOverrideReason } from "@/lib/submissions/workflow";
+
+/** Default turnaround for the Head of Department, in working days. */
+export const REVISION_TURNAROUND_WORKING_DAYS = 3;
+/** The Dean's last day to send a programme back (section 4.3). */
+export const LAST_RETURN_CHECKPOINT = "DCP2";
+export const REVISION_ITEM_LIMITS = { maxItems: 30, field: 120, noteMin: 5, noteMax: 1000, remarks: 2000 } as const;
+/** How long DAP's permission for a late return lasts. */
+export const LATE_RETURN_WINDOW_DAYS = 7;
+export const LATE_RETURN_REASON_LENGTH = { min: 20, max: 500 } as const;
+
+export type RevisionItemInput = { section: string; field: string; note: string };
+
+export class RevisionError extends Error {
+  constructor(
+    message: string,
+    readonly status: number = 400,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Reads and checks the items sent with a return; throws RevisionError. */
+export function readRevisionItems(value: unknown): RevisionItemInput[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new RevisionError("Add at least one revision item: the section, the field and what should change.", 400, "REVISION_ITEMS_REQUIRED");
+  }
+  if (value.length > REVISION_ITEM_LIMITS.maxItems) {
+    throw new RevisionError(`Send at most ${REVISION_ITEM_LIMITS.maxItems} revision items at once.`);
+  }
+  return value.map((raw, index) => {
+    const item = (raw ?? {}) as Record<string, unknown>;
+    const section = typeof item.section === "string" ? item.section.trim() : "";
+    const field = typeof item.field === "string" ? item.field.replace(/\s+/g, " ").trim() : "";
+    const note = typeof item.note === "string" ? item.note.trim() : "";
+    const which = `Revision item ${index + 1}`;
+    if (!(section in SECTION_TITLES)) throw new RevisionError(`${which}: choose the section it is about.`);
+    if (!field) throw new RevisionError(`${which}: name the field, for example "Mission" or "COS 201 learning outcomes".`);
+    if (field.length > REVISION_ITEM_LIMITS.field) throw new RevisionError(`${which}: keep the field name under ${REVISION_ITEM_LIMITS.field} characters.`);
+    if (note.length < REVISION_ITEM_LIMITS.noteMin) throw new RevisionError(`${which}: say what should change.`);
+    if (note.length > REVISION_ITEM_LIMITS.noteMax) throw new RevisionError(`${which}: keep it under ${REVISION_ITEM_LIMITS.noteMax} characters.`);
+    return { section, field, note };
+  });
+}
+
+const WEEKDAYS_ONLY: WorkingCalendar = { workingWeek: DEFAULT_WORKING_WEEK, holidays: [], breaks: [] };
+
+/** The working day `days` working days after `from` (not counting `from` itself). */
+export function addWorkingDays(from: DateKey, days: number, calendar: WorkingCalendar): DateKey {
+  let key = from;
+  let counted = 0;
+  for (let guard = 0; counted < days && guard < 400; guard += 1) {
+    key = addDays(key, 1);
+    if (isWorkingDay(key, calendar)) counted += 1;
+  }
+  return key;
+}
+
+/** When a turnaround that starts now ends: the end of the due day, in Lagos. */
+export function turnaroundDue(now: Date, calendar: CycleCalendar | null, days = REVISION_TURNAROUND_WORKING_DAYS) {
+  const dueDate = addWorkingDays(dateKeyAt(now), days, calendar?.calendar ?? WEEKDAYS_ONLY);
+  return { dueDate, dueAt: deadlineInstant(dueDate, calendar?.dueTime) };
+}
+
+/** DCP2's date in the active cycle, when the calendar has it. */
+export function lastReturnDate(calendar: CycleCalendar | null): DateKey | null {
+  return calendar?.checkpoints.find((checkpoint) => checkpoint.code === LAST_RETURN_CHECKPOINT)?.dueAt ?? null;
+}
+
+/** True while DAP's permission for a late return still holds. */
+export function lateReturnAllowed(allowedAt: Date | null | undefined, now: Date): boolean {
+  return Boolean(allowedAt && now.getTime() - allowedAt.getTime() <= LATE_RETURN_WINDOW_DAYS * 86_400_000);
+}
+
+/**
+ * Whether a return at School Board Harmonisation is closed now: past the end
+ * of DCP2 and without DAP's permission. Returns the message to show, or null.
+ */
+export function lateReturnBlock(input: {
+  now: Date;
+  calendar: CycleCalendar | null;
+  lateReturnAllowedAt: Date | null | undefined;
+}): string | null {
+  const last = lastReturnDate(input.calendar);
+  if (!last) return null;
+  if (input.now.getTime() <= deadlineInstant(last, input.calendar?.dueTime).getTime()) return null;
+  if (lateReturnAllowed(input.lateReturnAllowedAt, input.now)) return null;
+  return `${formatLongDate(last)} (DCP2) was the last day to send a programme back to its Head of Department. Ask Academic Planning to allow a late return if this one must go back.`;
+}
+
+/** What the page needs to offer a Dean's return now. */
+export async function returnRulesFor(submission: { lateReturnAllowedAt: Date | null }) {
+  const [calendar, now] = await Promise.all([loadActiveCycleCalendar(), calendarNow()]);
+  const { dueDate } = turnaroundDue(now, calendar);
+  return {
+    turnaroundDays: REVISION_TURNAROUND_WORKING_DAYS,
+    dueDate,
+    due: formatLongDate(dueDate),
+    closed: lateReturnBlock({ now, calendar, lateReturnAllowedAt: submission.lateReturnAllowedAt }),
+    lateReturnAllowed: lateReturnAllowed(submission.lateReturnAllowedAt, now),
+  };
+}
+
+type Actor = { id: string; role: UserRole };
+
+/**
+ * Returns a programme waiting at School Board Harmonisation to its department
+ * with revision items. Used by the single Request revision button and by the
+ * Dean's bulk return (L1), so both follow the same rules and leave the same
+ * record.
+ */
+export async function returnWithRevisionItems(
+  user: Actor,
+  submissionId: string,
+  input: { items: unknown; remarks?: unknown; override?: unknown },
+) {
+  const submission = await prisma.submission.findUnique({
+    where: { id: submissionId },
+    select: {
+      id: true,
+      currentPhase: true,
+      status: true,
+      lateReturnAllowedAt: true,
+      programme: { select: { name: true } },
+      cycle: { select: { archivedAt: true } },
+    },
+  });
+  if (!submission) throw new RevisionError("That programme wasn't found.", 404);
+  if (submission.cycle?.archivedAt) throw new RevisionError("This programme belongs to an archived cycle, so it can't change.", 409);
+  if (submission.currentPhase !== 2 || submission.status !== "IN_REVIEW") {
+    throw new RevisionError(`${submission.programme.name} isn't waiting at School Board Harmonisation.`, 409);
+  }
+
+  const access = getWorkflowAccess({
+    role: user.role,
+    userId: user.id,
+    currentPhase: submission.currentPhase,
+    currentStatus: submission.status as SubmissionStatus,
+    owners: await loadPhaseOwners(),
+  });
+  if (!access.actions.includes("RETURN")) {
+    throw new RevisionError("This action is not available to your role at the current phase.", 403);
+  }
+  let phaseOverride: { reason: string; role: string } | null = null;
+  if (access.viaOverride) {
+    const override = readOverrideReason(input.override);
+    if (!override.ok) throw new RevisionError(override.message, 403, "OVERRIDE_REASON_REQUIRED");
+    phaseOverride = { reason: override.reason, role: user.role };
+  }
+
+  const items = readRevisionItems(input.items);
+  const remarks = typeof input.remarks === "string" ? input.remarks.trim().slice(0, REVISION_ITEM_LIMITS.remarks) : "";
+
+  const [calendar, now] = await Promise.all([loadActiveCycleCalendar(), calendarNow()]);
+  const closed = lateReturnBlock({ now, calendar, lateReturnAllowedAt: submission.lateReturnAllowedAt });
+  if (closed) throw new RevisionError(closed, 409, "LAST_RETURN_DAY_PASSED");
+  const { dueDate, dueAt } = turnaroundDue(now, calendar);
+  const summary =
+    remarks ||
+    items.map((item) => `${SECTION_TITLES[item.section]}, ${item.field}: ${item.note}`).join("\n").slice(0, REVISION_ITEM_LIMITS.remarks);
+
+  return prisma.$transaction(async (tx) => {
+    const transition = await tx.phaseTransition.create({
+      data: {
+        submissionId,
+        fromPhase: 2,
+        toPhase: 1,
+        action: "RETURN",
+        remarks: summary,
+        actorRole: user.role,
+        contentHash: await bulletinContentHash(tx, submissionId),
+        ...(phaseOverride && { phaseOverride }),
+        performedById: user.id,
+      },
+    });
+    await linkStateChangeToLedger(tx, transition.id);
+    await tx.submission.update({
+      where: { id: submissionId },
+      data: {
+        currentPhase: 1,
+        status: "CORRECTIONS_REQUIRED",
+        // A late return uses up DAP's permission.
+        lateReturnAllowedAt: null,
+        lateReturnAllowedById: null,
+        lateReturnReason: null,
+      },
+    });
+    await tx.comment.createMany({
+      data: items.map((item) => ({
+        submissionId,
+        authorId: user.id,
+        phase: 2,
+        type: "REVISION" as const,
+        section: item.section,
+        field: item.field,
+        content: item.note,
+        dueAt,
+        transitionId: transition.id,
+      })),
+    });
+    await recordActivity(
+      {
+        actorId: user.id,
+        action: "SUBMISSION_RETURN",
+        entityType: "SUBMISSION",
+        entityId: submissionId,
+        description: [
+          `Returned ${submission.programme.name} to the department with ${items.length} revision item${items.length === 1 ? "" : "s"}, due ${formatLongDate(dueDate)}.`,
+          phaseOverride ? `Phase override: acted on Phase 2, which the ${phaseOverride.role.replaceAll("_", " ").toLowerCase()} role does not own. Reason: ${phaseOverride.reason}` : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        metadata: {
+          transitionId: transition.id,
+          fromPhase: 2,
+          toPhase: 1,
+          status: "CORRECTIONS_REQUIRED",
+          revisionItems: items.length,
+          dueDate,
+          ...(remarks && { remarks }),
+          ...(phaseOverride && { phaseOverride, flagged: true }),
+        } as Prisma.InputJsonValue,
+      },
+      tx,
+    );
+    return { transitionId: transition.id, items: items.length, dueDate, programme: submission.programme.name };
+  });
+}
+
+/** Open revision items, soonest due first, for a Head's desk or a page. */
+export async function openRevisionItems(where: Prisma.CommentWhereInput) {
+  return prisma.comment.findMany({
+    where: { ...where, type: "REVISION", status: "OPEN" },
+    orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
+    select: {
+      id: true,
+      section: true,
+      field: true,
+      content: true,
+      dueAt: true,
+      submissionId: true,
+      submission: { select: { programme: { select: { name: true } } } },
+    },
+  });
+}

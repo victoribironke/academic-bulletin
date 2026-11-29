@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/api-auth";
 import { getFile, isValidFileKey } from "@/lib/storage";
 import { couldNot } from "@/lib/messages";
+import { isMinutesKey } from "@/lib/submissions/school-board";
 
 interface RouteParams {
   params: Promise<{ key: string[] }>;
@@ -16,7 +17,8 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
   if (!auth.ok) return auth.response;
 
   const key = (await params).key.join("/");
-  if (!isValidFileKey(key)) {
+  // D6: School Board minutes are read only through their programme.
+  if (!isValidFileKey(key) || isMinutesKey(key)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 

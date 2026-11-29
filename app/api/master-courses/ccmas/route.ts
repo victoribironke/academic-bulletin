@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireApiUser } from "@/lib/api-auth";
+import { registryLockedResponse } from "@/lib/courses/registry-changes";
 import {
   getCcmasCatalogueSummary,
   syncCcmasCatalogue,
@@ -32,6 +33,9 @@ export async function POST() {
   try {
     const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
+    // B12: after sign-off, the Registry changes by approved request only.
+    const locked = await registryLockedResponse();
+    if (locked) return locked;
 
     const result = await syncCcmasCatalogue(auth.user.id);
     return NextResponse.json(result);

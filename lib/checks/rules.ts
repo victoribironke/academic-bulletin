@@ -50,7 +50,12 @@ export type DraftCourse = {
   inRegistry: boolean;
   generalEducation: boolean;
   owned: boolean;
-  description: { learningOutcomes: string[]; courseContent: string } | null;
+  description: {
+    learningOutcomes: string[];
+    courseContent: string;
+    /** F5 (V9): whether the AI found the text fits the title, for the text as it is now. */
+    titleFit?: { fits: boolean; note: string | null } | null;
+  } | null;
   /** W2: contact hours a semester, when the Head has entered them. */
   lectureHours?: number | null;
   practicalHours?: number | null;
@@ -65,7 +70,8 @@ export type DraftData = {
   content: Record<string, unknown> | null;
   courses: DraftCourse[];
   staff: { type: string; academicRank: string; highestQualification: string | null; customJobTitle: string | null; name?: string }[];
-  openComments: { section: string | null }[];
+  /** D7: a REVISION comment is a revision item the Dean returned it with. */
+  openComments: { section: string | null; type?: string | null }[];
   courseListConfirmed: boolean;
   graceBlocked: string[];
   approvedLoadExceptions?: { level: number; semester: number }[];
@@ -91,7 +97,8 @@ function levelsOf(data: DraftData): number[] {
   return programmeLevels(data.programme.duration, data.courses.map((course) => course.level));
 }
 
-function similarity(a: string, b: string): number {
+/** Share of the shorter text's words the other text also has (V8, V10; L1's school-wide checks). */
+export function similarity(a: string, b: string): number {
   const left = new Set(words(a).map((word) => word.toLowerCase()));
   const right = new Set(words(b).map((word) => word.toLowerCase()));
   if (left.size === 0 || right.size === 0) return 0;
@@ -232,6 +239,20 @@ export function runRules(data: DraftData): Finding[] {
     }
   }
 
+  // V9 (F5): each course description fits its title, by the AI's reading.
+  // A suggestion: the Head accepts it with a reason or changes the text.
+  for (const course of courses) {
+    const fit = course.description?.titleFit;
+    if (course.generalEducation || !fit || fit.fits) continue;
+    add({
+      rule: "V9",
+      level: "CHECK",
+      section: "descriptions",
+      key: `V9:${course.code}`,
+      message: `${course.code}'s description may not fit its title "${course.title}"${fit.note ? `: ${fit.note.replace(/\.$/, "")}` : ""}. Check it, or accept it with a reason.`,
+    });
+  }
+
   // V10: Mission and Vision aren't copies of each other or of the Philosophy.
   const statements: [string, unknown][] = [["Mission", content.mission], ["Vision", content.vision], ["Philosophy", content.philosophy]];
   for (let i = 0; i < statements.length; i += 1) {
@@ -262,16 +283,26 @@ export function runRules(data: DraftData): Finding[] {
     add({ rule: "V12", level: "MUST", section: "descriptions", key: "V12", message: `These courses haven't passed GRACE yet: ${list(data.graceBlocked)}.`, items: data.graceBlocked });
   }
 
-  // V13: no open comments.
-  const bySection = new Map<string, number>();
-  for (const comment of data.openComments) bySection.set(comment.section ?? "overview", (bySection.get(comment.section ?? "overview") ?? 0) + 1);
-  for (const [section, count] of bySection) {
+  // V13: no open comments, and (D7) no open revision items from the Dean.
+  const bySection = new Map<string, { comments: number; revisions: number }>();
+  for (const comment of data.openComments) {
+    const section = comment.section ?? "overview";
+    const counts = bySection.get(section) ?? { comments: 0, revisions: 0 };
+    if (comment.type === "REVISION") counts.revisions += 1;
+    else counts.comments += 1;
+    bySection.set(section, counts);
+  }
+  for (const [section, { comments, revisions }] of bySection) {
+    const parts = [
+      revisions ? `${revisions} revision item${revisions === 1 ? "" : "s"} from the Dean to make and mark done` : "",
+      comments ? `${comments} open comment${comments === 1 ? "" : "s"} to answer and resolve` : "",
+    ].filter(Boolean);
     add({
       rule: "V13",
       level: "MUST",
       section: (section as SectionKey) ?? "overview",
       key: `V13:${section}`,
-      message: `${count} open comment${count === 1 ? "" : "s"} to answer and resolve.`,
+      message: `${parts.join("; ")}.`.replace(/^./, (letter) => letter.toUpperCase()),
     });
   }
 

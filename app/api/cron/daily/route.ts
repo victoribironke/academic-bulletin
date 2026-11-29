@@ -9,6 +9,8 @@ import { runAgent } from "@/lib/agent/run";
 import { isNotSwitchedOn } from "@/lib/courses/course-list";
 import { dailyWorkDue } from "@/lib/agent/rules";
 import { NOT_SIGNED_IN } from "@/lib/messages";
+import { tellHeadsAboutRegistryChanges } from "@/lib/courses/registry-changes";
+import { sendWeeklySummary } from "@/lib/oversight/weekly-summary";
 
 // Sending one summary email per recipient can take a little while.
 export const maxDuration = 60;
@@ -98,6 +100,21 @@ export async function GET(request: NextRequest) {
     console.error("Daily digest failed:", error);
   }
 
+  // B12: the Heads of Department whose programmes use a course that changed
+  // in the Registry. L2: on Mondays, the weekly summary for the AVP.
+  let registry: Record<string, unknown> = { ok: false };
+  try {
+    registry = { ok: true, ...(await tellHeadsAboutRegistryChanges()) };
+  } catch (error) {
+    console.error("Telling Heads about Registry changes failed:", error);
+  }
+  let weekly: Record<string, unknown> = { ok: false };
+  try {
+    weekly = { ok: true, ...(await sendWeeklySummary(now)) };
+  } catch (error) {
+    console.error("The weekly summary failed:", error);
+  }
+
   // K1: rebuild the search table in full once a day (searches refresh what
   // changed in between). Not counted against "ok": search can wait a day.
   let search: Record<string, unknown> = { ok: false };
@@ -131,7 +148,7 @@ export async function GET(request: NextRequest) {
 
   const ok = keepAlive.ok && digest.ok === true && grace.ok === true && invitations.ok === true;
   return NextResponse.json(
-    { ok, keepAlive, invitations, digest, grace, search, agent, at: new Date().toISOString() },
+    { ok, keepAlive, invitations, digest, registry, weekly, grace, search, agent, at: new Date().toISOString() },
     { status: ok ? 200 : 500 },
   );
 }

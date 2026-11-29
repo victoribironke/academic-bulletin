@@ -6,6 +6,7 @@
  * this one list.
  */
 import prisma from "@/lib/prisma";
+import { titleFitHash } from "@/lib/checks/title-fit";
 import { courseCodeKey } from "@/lib/courses/code-key";
 import { COURSE_OWNER_SELECT, PROGRAMME_PLACE_SELECT, isOwnedElsewhere, programmePlace } from "@/lib/courses/shared-courses";
 import { confirmedCourseLists } from "@/lib/courses/course-list";
@@ -78,10 +79,10 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
           practicalHours: true,
           electiveGroupId: true,
           masterCourse: { select: COURSE_OWNER_SELECT },
-          description: { select: { learningOutcomes: true, courseContent: true } },
+          description: { select: { learningOutcomes: true, courseContent: true, titleFit: true, titleFitNote: true, titleFitHash: true } },
         },
       },
-      comments: { where: { status: "OPEN" }, select: { section: true } },
+      comments: { where: { status: "OPEN" }, select: { section: true, type: true } },
       electiveGroups: { select: { id: true, name: true, chooseUnits: true } },
       courseAssignments: { select: { status: true, course: { select: { code: true } } } },
     },
@@ -126,7 +127,18 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
         generalEducation: isGeneralEducationCourse(course),
         // W4: the same test as the Course Structure screen's credit summary.
         owned: !isOwnedElsewhere(course, place),
-        description: course.description ? { learningOutcomes: outcomes, courseContent: course.description.courseContent ?? "" } : null,
+        description: course.description
+          ? {
+              learningOutcomes: outcomes,
+              courseContent: course.description.courseContent ?? "",
+              // F5 (V9): the AI's answer, only while it is for the title and text as they are now.
+              titleFit:
+                course.description.titleFit !== null &&
+                course.description.titleFitHash === titleFitHash(course.title, course.description.courseContent)
+                  ? { fits: course.description.titleFit, note: course.description.titleFitNote }
+                  : null,
+            }
+          : null,
         lectureHours: course.lectureHours,
         practicalHours: course.practicalHours,
         electiveGroupId: course.electiveGroupId,
@@ -155,9 +167,9 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
 }
 
 /** Every check for one draft, with the accepted "Please check" findings marked. */
-export async function runChecks(submissionId: string): Promise<CheckResult[]> {
+export async function runChecks(submissionId: string, preloaded?: DraftData): Promise<CheckResult[]> {
   const [data, legacy, acceptances] = await Promise.all([
-    loadDraftData(submissionId),
+    preloaded ?? loadDraftData(submissionId),
     legacyReadinessIssues(submissionId),
     prisma.checkAcceptance.findMany({
       where: { submissionId },

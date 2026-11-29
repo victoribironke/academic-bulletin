@@ -1,3 +1,5 @@
+import { SCHOOL_BOARD_PHASE } from "@/lib/submissions/school-board";
+import { returnRulesFor } from "@/lib/submissions/revision-items";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { CONFLICT_FIELDS, editConflicts } from "@/lib/submissions/edit-conflicts";
@@ -201,9 +203,15 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
     // What this person may do now, worked out from the phase owners, so the
     // page shows exactly the actions the transition route will accept.
+    const base = await getSubmissionWorkflow(auth.user, submission);
+    const atSchoolBoard = submission.currentPhase === SCHOOL_BOARD_PHASE;
     const workflow = {
-      ...(await getSubmissionWorkflow(auth.user, submission)),
+      ...base,
       canEdit: await canWriteSubmission(auth.user, id),
+      // D6: a Dean's approval records the School Board meeting.
+      schoolBoard: atSchoolBoard && base.actions.includes("APPROVE"),
+      // D7: a Dean's return carries revision items and a turnaround.
+      returnRules: atSchoolBoard && base.actions.includes("RETURN") ? await returnRulesFor(submission) : null,
     };
 
     return NextResponse.json({ ...submission, workflow });

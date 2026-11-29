@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/api-auth";
+import { registryLockedResponse } from "@/lib/courses/registry-changes";
 import { applyRegistryUpload, planRegistryUpload, preloadAfterUpload } from "@/lib/imports/registry-upload";
 import { couldNot } from "@/lib/messages";
 
@@ -9,6 +10,9 @@ export async function POST(request: Request) {
   try {
     const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
+    // B12: after sign-off, the Registry changes by approved request only.
+    const locked = await registryLockedResponse();
+    if (locked) return locked;
 
     const body = await request.json();
     const rows = Array.isArray(body.rows) ? body.rows : [];

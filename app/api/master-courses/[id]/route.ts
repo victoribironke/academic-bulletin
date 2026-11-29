@@ -22,6 +22,7 @@ import {
   requireDeleteConfirmation,
 } from "@/lib/archive";
 import { NO_ACCESS, couldNot } from "@/lib/messages";
+import { registryLockedResponse } from "@/lib/courses/registry-changes";
 
 // Valid enum values
 const VALID_COURSE_TYPES = [
@@ -113,6 +114,10 @@ export async function PATCH(
       discoverable,
       prerequisiteIds,
     } = body;
+
+    // B12: after sign-off, the Registry's facts change only by approved request.
+    const locked = await registryLockedResponse(Object.keys(body ?? {}).filter((key) => body[key] !== undefined));
+    if (locked) return locked;
 
     // Check if course exists
     const existing = await prisma.masterCourse.findUnique({ where: { id } });
@@ -318,6 +323,8 @@ export async function DELETE(
     if (!auth.ok) return auth.response;
 
     const { id } = await params;
+    const locked = await registryLockedResponse();
+    if (locked) return locked;
     const course = await prisma.masterCourse.findUnique({
       where: { id },
       include: { prerequisites: { select: { id: true } } },

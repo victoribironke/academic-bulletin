@@ -8,6 +8,7 @@
  * callers check isNotSwitchedOn and the pages hide the button.
  */
 import prisma from "@/lib/prisma";
+import { SECTION_TITLES } from "@/lib/submissions/section-titles";
 import { recordActivity } from "@/lib/activity-log";
 import { loadActiveCycleCalendar } from "@/lib/calendar/desk";
 import {
@@ -28,16 +29,7 @@ export const ASK_DAP_NOT_SWITCHED_ON = "Ask DAP isn't switched on yet on this si
 export const QUESTION_LENGTH = { min: 10, max: 2000 } as const;
 
 /** The draft sections a question can be about (the page's left-hand list). */
-export const SECTION_TITLES: Record<string, string> = {
-  deans_hods: "Deans & HODs",
-  staff: "Staff Directory",
-  overview: "Programme Overview",
-  admission: "Admission Requirements",
-  graduation: "Graduation Requirements",
-  courses: "Course Structure",
-  descriptions: "Course Details",
-  regulations: "Regulations & Changes",
-};
+export { SECTION_TITLES };
 
 /** The end of the next working day after `asked` (one working day to answer). */
 export function answerDueBy(asked: Date, calendar: WorkingCalendar): Date {

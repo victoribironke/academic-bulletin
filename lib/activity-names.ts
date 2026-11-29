@@ -16,6 +16,7 @@ const ENTITY_LABELS: Record<string, string> = {
   STAFF: "Staff",
   POLICY: "Academic Policy",
   SYSTEM: "System",
+  SEARCH: "Search",
 };
 
 /** "Review cycle", "Registry course", or the type in words. */

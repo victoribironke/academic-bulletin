@@ -41,11 +41,15 @@ const SEGMENT_LABELS: Record<string, string> = {
   "course-requests": "Course Requests",
   "dap-questions": "DAP Questions",
   agent: "Reminder Agent",
+  school: "My School",
+  "control-tower": "Control Tower",
+  "search-misses": "Failed Searches",
+  "registry-changes": "Registry Changes",
   coordinators: "Programme Coordinators",
 };
 
 /** DAP sees every owner's list there, under another name (B6). */
-const ADMINISTRATOR_LABELS: Record<string, string> = { "courses-we-own": "Course Owners" };
+const ADMINISTRATOR_LABELS: Record<string, string> = { "courses-we-own": "Course Owners", school: "Schools" };
 
 type Crumb = { label: string; href: string };
 

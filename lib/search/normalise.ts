@@ -39,11 +39,14 @@ export function unitCodeFor(query: string, aliases: Record<string, string> = {})
   return null;
 }
 
-/** The query and its synonyms, each as folded words. */
-export function alternativesOf(query: string): string[][] {
+/**
+ * The query and its synonyms, each as folded words: the settings file's
+ * synonyms and (K7) those DAP added from the failed-searches page.
+ */
+export function alternativesOf(query: string, extraSynonyms: string[][] = []): string[][] {
   const folded = foldText(query);
   const alternatives = [folded];
-  for (const group of SEARCH_SETTINGS.synonyms) {
+  for (const group of [...SEARCH_SETTINGS.synonyms, ...extraSynonyms]) {
     const terms = group.map(foldText);
     const hit = terms.find((term) => term && (folded === term || ` ${folded} `.includes(` ${term} `)));
     if (!hit) continue;
@@ -57,8 +60,8 @@ export function alternativesOf(query: string): string[][] {
  * query and its synonyms joined by OR. Words are letters and digits only, so
  * the string is safe to pass to Postgres.
  */
-export function tsQueryOf(query: string): string | null {
-  const parts = alternativesOf(query)
+export function tsQueryOf(query: string, extraSynonyms: string[][] = []): string | null {
+  const parts = alternativesOf(query, extraSynonyms)
     .map((words) => words.filter((word) => /^[a-z0-9]+$/.test(word)).map((word) => `${word}:*`).join(" & "))
     .filter(Boolean);
   if (parts.length === 0) return null;

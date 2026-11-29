@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { COMMENT_TYPE_LABELS } from "@/lib/plain-words";
 import { PHASE_NAMES } from "@/lib/submissions/phases";
 import { formatDate } from "@/lib/dates/format";
+import { turnaroundLabel } from "@/lib/submissions/turnaround-label";
 
 type CommentItem = {
   id: string;
@@ -25,6 +26,9 @@ type CommentItem = {
   status: "OPEN" | "RESOLVED";
   createdAt: string;
   author: { firstName: string; lastName: string; role: string };
+  /** D7 revision items: the field and the turnaround's end. */
+  field?: string | null;
+  dueAt?: string | null;
 };
 
 type DecisionNote = {
@@ -35,6 +39,9 @@ type DecisionNote = {
   remarks: string | null;
   transitionedAt: string;
   performedBy: { firstName: string; lastName: string };
+  /** D6: the School Board meeting behind a Dean's approval. */
+  meetingDate?: string | null;
+  reference?: string | null;
 };
 
 const TYPE_COLOURS: Record<string, string> = {
@@ -42,6 +49,7 @@ const TYPE_COLOURS: Record<string, string> = {
   ISSUE: "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
   QUESTION: "bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300",
   APPROVAL: "bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300",
+  REVISION: "bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200",
 };
 
 const ACTION_WORDS: Record<string, string> = {
@@ -83,7 +91,7 @@ export function CommentsList({
     .filter((comment) => author === ALL || name(comment.author) === author)
     .sort((a, b) => (a.status === b.status ? b.createdAt.localeCompare(a.createdAt) : a.status === "OPEN" ? -1 : 1));
   const openAll = comments.filter((comment) => comment.status === "OPEN").length;
-  const notes = decisions.filter((item) => item.remarks?.trim());
+  const notes = decisions.filter((item) => item.remarks?.trim() || item.meetingDate);
 
   return (
     <div className="space-y-3">
@@ -164,11 +172,15 @@ export function CommentsList({
               </div>
               {canResolve && (
                 <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={() => onResolve(comment.id, comment.status)}>
-                  {comment.status === "OPEN" ? "Resolve" : "Reopen"}
+                  {comment.status === "OPEN" ? (comment.type === "REVISION" ? "Mark done" : "Resolve") : "Reopen"}
                 </Button>
               )}
             </div>
+            {comment.field && <p className="mt-1 text-xs font-medium text-muted-foreground">Field: {comment.field}</p>}
             <p className="mt-1 text-sm">{comment.content}</p>
+            {comment.type === "REVISION" && comment.dueAt && comment.status === "OPEN" && (
+              <p className="mt-1 text-xs font-medium">{turnaroundLabel(comment.dueAt).text}</p>
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <Clock className="h-3 w-3" aria-hidden="true" />
               {formatDate(comment.createdAt)}
@@ -194,7 +206,13 @@ export function CommentsList({
                   {ACTION_WORDS[item.action] ?? item.action} at Phase {item.fromPhase} ({PHASE_NAMES[item.fromPhase] ?? ""}) by {name(item.performedBy)},{" "}
                   {formatDate(item.transitionedAt)}
                 </p>
-                <p className="mt-1">{item.remarks}</p>
+                {item.meetingDate && (
+                  <p className="mt-1">
+                    School Board meeting of {formatDate(item.meetingDate)}
+                    {item.reference ? `, minute ${item.reference}` : ""}.
+                  </p>
+                )}
+                {item.remarks?.trim() && <p className="mt-1">{item.remarks}</p>}
               </li>
             ))}
           </ul>
