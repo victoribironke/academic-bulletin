@@ -41,11 +41,11 @@ describe("R4 workflow: vetting and Departmental Revision", () => {
     expect(canEditSubmissionAtStage({ role: "ADMIN", currentPhase: 4, currentStatus: "CORRECTIONS_REQUIRED" })).toBe(false);
   });
 
-  it("sends Consolidation's revision requests to Departmental Revision too, and keeps phases 6 on as they were", () => {
+  it("sends Consolidation's revision requests to Departmental Revision too; from Phase 6 the whole bulletin moves", () => {
     expect(resolveWorkflowTransition({ action: "REJECT", currentPhase: 5, currentStatus: "IN_REVIEW", remarks: "x" })).toMatchObject({ phase: 4 });
-    expect(resolveWorkflowTransition({ action: "REJECT", currentPhase: 6, currentStatus: "IN_REVIEW", remarks: "x" })).toMatchObject({ phase: 1 });
+    expect(resolveWorkflowTransition({ action: "REJECT", currentPhase: 6, currentStatus: "IN_REVIEW", remarks: "x" })).toMatchObject({ ok: false, statusCode: 409 });
     expect(access("ADMIN", 5, "IN_REVIEW").actions).toEqual(["APPROVE", "REJECT"]);
-    expect(access("ADMIN", 6, "IN_REVIEW").actions).toEqual(["APPROVE", "RETURN", "REJECT"]);
+    expect(access("ADMIN", 6, "IN_REVIEW").actions).toEqual([]);
   });
 });
 

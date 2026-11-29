@@ -11,7 +11,11 @@ import {
   Packer,
   Paragraph,
   ShadingType,
+  StyleLevel,
+  Tab,
+  TabStopType,
   Table,
+  TableOfContents,
   TableCell,
   TableLayoutType,
   TableRow,
@@ -39,6 +43,7 @@ import { DEPARTMENT_STATEMENTS, UNIVERSITY_HEADING, sectionTitle, universityStat
 import { UNIVERSITY_ADMISSION, type AdmissionRoute } from "@/lib/bulletin/admission-wording";
 import { loadPhoto } from "@/lib/storage";
 import { formatDate } from "@/lib/dates/format";
+import { VOLUME_CREDIT_HEADERS, courseIndex, volumeCreditRows, volumeProgrammes, volumeSchools } from "@/lib/bulletin/volume";
 
 const NAVY = "123B66";
 const GOLD = "C99A2E";
@@ -505,7 +510,245 @@ function regulationsSection(programme: BulletinProgramme): DocElement[] {
   return elements;
 }
 
+const DOCUMENT_STYLES = {
+  default: {
+    document: {
+      run: { size: 22, font: "Aptos", color: TEXT },
+      paragraph: { spacing: { line: 276 } },
+    },
+  },
+  paragraphStyles: [
+    {
+      id: "Title",
+      name: "Title",
+      basedOn: "Normal",
+      next: "Normal",
+      quickFormat: true,
+      run: { font: "Aptos Display", size: 36, bold: true, color: NAVY },
+      paragraph: { spacing: { after: 240 }, alignment: AlignmentType.CENTER },
+    },
+    {
+      id: "Heading1",
+      name: "Heading 1",
+      basedOn: "Normal",
+      next: "Normal",
+      quickFormat: true,
+      run: { font: "Aptos Display", size: 30, bold: true, color: NAVY },
+      paragraph: { spacing: { before: 200, after: 140 }, keepNext: true },
+    },
+    {
+      id: "Heading2",
+      name: "Heading 2",
+      basedOn: "Normal",
+      next: "Normal",
+      quickFormat: true,
+      run: { font: "Aptos Display", size: 25, bold: true, color: NAVY },
+      paragraph: { spacing: { before: 140, after: 80 }, keepNext: true },
+    },
+    {
+      id: "Heading3",
+      name: "Heading 3",
+      basedOn: "Normal",
+      next: "Normal",
+      quickFormat: true,
+      run: { font: "Aptos", size: 22, bold: true, color: TEXT },
+      paragraph: { spacing: { before: 120, after: 70 }, keepNext: true },
+    },
+    // N5: the volume's contents list schools, departments and programmes.
+    {
+      id: "VolumeSchool",
+      name: "Volume School",
+      basedOn: "Normal",
+      next: "Normal",
+      run: { font: "Aptos Display", size: 44, bold: true, color: NAVY },
+      paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 2400, after: 240 } },
+    },
+    {
+      id: "VolumeDepartment",
+      name: "Volume Department",
+      basedOn: "Normal",
+      next: "Normal",
+      run: { font: "Aptos Display", size: 36, bold: true, color: NAVY },
+      paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 2400, after: 200 } },
+    },
+    {
+      id: "VolumeProgramme",
+      name: "Volume Programme",
+      basedOn: "Normal",
+      next: "Normal",
+      run: { font: "Aptos Display", size: 34, bold: true, color: NAVY },
+      paragraph: { spacing: { before: 0, after: 200 }, keepNext: true },
+    },
+  ],
+};
+
+const PAGE = {
+size: { width: 11906, height: 16838 },
+margin: { top: 1080, right: 1080, bottom: 1080, left: 1080, header: 540, footer: 540 },
+};
+
+function pageFooter() {
+  return new Footer({
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun({ children: [PageNumber.CURRENT], color: "5A6775", size: 16 })],
+      }),
+    ],
+  });
+}
+
+function runningHeader(left: string, right: string) {
+  return new Header({
+    children: [
+      new Paragraph({
+        tabStops: [{ type: TabStopType.RIGHT, position: 9746 }],
+        children: [
+          new TextRun({ text: cleanText(left), color: "5A6775", size: 16 }),
+          new TextRun({ children: [new Tab(), cleanText(right)], color: "5A6775", size: 16 }),
+        ],
+      }),
+    ],
+  });
+}
+
+function volumeCover(data: BulletinData, draft: boolean): Paragraph[] {
+  const volume = data.volume!;
+  const centred = (text: string, size: number, color: string, after = 200, bold = true) =>
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after }, children: [new TextRun({ text: cleanText(text), bold, color, size })] });
+  const schools = volumeSchools(data.programmes);
+  const items = [
+    new Paragraph({ spacing: { before: 2000, after: 0 } }),
+    centred("BABCOCK UNIVERSITY", 30, NAVY, 160),
+    centred("ACADEMIC BULLETIN", 56, NAVY, 200),
+    ...(volume.years ? [centred(volume.years, 40, GOLD, 600)] : []),
+    centred(volume.scope === "SCHOOL" ? (volume.school ?? data.title) : "All Schools", 36, TEXT, 160),
+    centred(
+      `${data.programmes.length} programme${data.programmes.length === 1 ? "" : "s"}${volume.scope === "WHOLE" ? ` in ${schools.length} school${schools.length === 1 ? "" : "s"}` : ""}`,
+      22,
+      "526173",
+      400,
+      false,
+    ),
+    ...(volume.edition ? [centred(volume.edition, 24, NAVY, 200)] : []),
+  ];
+  if (draft) {
+    items.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        shading: { type: ShadingType.SOLID, color: PALE_BLUE, fill: PALE_BLUE },
+        spacing: { before: 160, after: 200 },
+        children: [new TextRun({ text: "DRAFT", bold: true, color: NAVY, size: 22 })],
+      }),
+    );
+  }
+  items.push(centred(`Generated ${formatDate(new Date())}`, 19, "526173", 0, false));
+  return items;
+}
+
+const styled = (style: string, text: string, pageBreakBefore = true) =>
+  new Paragraph({ style, pageBreakBefore, children: [new TextRun({ text: cleanText(text) })] });
+
+/**
+ * N5: the whole bulletin or a school's volume. Word fills in the contents'
+ * page numbers when the file is opened (it asks to update the fields); each
+ * school is its own section, so the running header names the school.
+ */
+async function generateVolumeDocx(data: BulletinData): Promise<Buffer> {
+  const volume = data.volume!;
+  const issues = validateBulletinData(data);
+  const photos = await loadStaffPhotos(data);
+  const schools = volumeSchools(data.programmes);
+  const programmes = volumeProgrammes(schools);
+  const runningTitle = `Babcock University Academic Bulletin${volume.years ? ` ${volume.years}` : ""}`;
+  const draft = Boolean(volume.draft) || issues.length > 0 || programmes.some((item) => item.submissionStatus !== "APPROVED");
+
+  const front: DocElement[] = [
+    ...volumeCover(data, draft),
+    new Paragraph({ children: [new PageBreak()] }),
+    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: "Contents" })] }),
+  ];
+  const contents = new TableOfContents("Contents", {
+    hyperlink: true,
+    stylesWithLevels: [new StyleLevel("VolumeSchool", 1), new StyleLevel("VolumeDepartment", 2), new StyleLevel("VolumeProgramme", 3)],
+  });
+  const university = universitySection(data);
+
+  const sections = [
+    {
+      properties: { page: PAGE, titlePage: true },
+      headers: { default: runningHeader(runningTitle, "Contents") },
+      footers: { default: pageFooter() },
+      children: [...front, contents, ...(university.length ? [new Paragraph({ children: [new PageBreak()] }), ...university] : [])],
+    },
+    ...schools.map((school) => {
+      const children: DocElement[] = [
+        styled("VolumeSchool", school.school),
+        ...school.departments.map((department) => paragraph(departmentLabel(department.department), { alignment: AlignmentType.CENTER })),
+      ];
+      for (const department of school.departments) {
+        children.push(
+          styled("VolumeDepartment", departmentLabel(department.department)),
+          ...department.programmes.map((programme) => paragraph(programme.name, { alignment: AlignmentType.CENTER })),
+        );
+        for (const programme of department.programmes) {
+          children.push(styled("VolumeProgramme", programme.name));
+          const programmeIssues = issues.filter((item) => item.programmeId === programme.id);
+          if (programmeIssues.length > 0) children.push(...completenessNotice(programmeIssues.map((item) => item.message)));
+          // W14: the programme's sections in the same order (the university's
+          // vision and mission open the volume once).
+          children.push(
+            ...overviewSection(programme, false),
+            ...admissionSection(programme),
+            ...courseStructureSection(programme),
+            ...courseDescriptionsSection(programme),
+            ...staffSection(programme, photos),
+            ...regulationsSection(programme),
+          );
+        }
+      }
+      // W4: the school's credit summaries side by side.
+      children.push(
+        heading(`Credit Summary: ${school.school}`, 1, true),
+        docxTable(VOLUME_CREDIT_HEADERS, volumeCreditRows(school.departments.flatMap((department) => department.programmes)), [40, 15, 15, 15, 15], {
+          firstColumnBold: true,
+          centeredColumns: [1, 2, 3, 4],
+        }),
+      );
+      return {
+        properties: { page: PAGE },
+        headers: { default: runningHeader(runningTitle, school.school) },
+        footers: { default: pageFooter() },
+        children,
+      };
+    }),
+    {
+      properties: { page: PAGE },
+      headers: { default: runningHeader(runningTitle, "Course Index") },
+      footers: { default: pageFooter() },
+      children: [
+        styled("VolumeSchool", "Course Index"),
+        paragraph("Every course in this volume, with the programmes that list it."),
+        docxTable(
+          ["Code", "Title", "Units", "Programmes"],
+          courseIndex(programmes).map((entry) => [entry.code, entry.title, String(entry.units), entry.programmes.map((item) => item.code).join(", ")]),
+          [14, 44, 8, 34],
+          { firstColumnBold: true, centeredColumns: [2] },
+        ),
+      ],
+    },
+  ];
+
+  const doc = new Document({
+    features: { updateFields: true },
+    styles: DOCUMENT_STYLES,
+    sections,
+  });
+  return Buffer.from(await Packer.toBuffer(doc));
+}
+
 export async function generateBulletinDocx(data: BulletinData): Promise<Buffer> {
+  if (data.volume && data.programmes.length > 0) return generateVolumeDocx(data);
   if (data.programmes.length === 0) throw new Error("No programme data available for export");
   const issues = validateBulletinData(data);
   const photos = await loadStaffPhotos(data);
@@ -531,52 +774,7 @@ export async function generateBulletinDocx(data: BulletinData): Promise<Buffer> 
   });
 
   const doc = new Document({
-    styles: {
-      default: {
-        document: {
-          run: { size: 22, font: "Aptos", color: TEXT },
-          paragraph: { spacing: { line: 276 } },
-        },
-      },
-      paragraphStyles: [
-        {
-          id: "Title",
-          name: "Title",
-          basedOn: "Normal",
-          next: "Normal",
-          quickFormat: true,
-          run: { font: "Aptos Display", size: 36, bold: true, color: NAVY },
-          paragraph: { spacing: { after: 240 }, alignment: AlignmentType.CENTER },
-        },
-        {
-          id: "Heading1",
-          name: "Heading 1",
-          basedOn: "Normal",
-          next: "Normal",
-          quickFormat: true,
-          run: { font: "Aptos Display", size: 30, bold: true, color: NAVY },
-          paragraph: { spacing: { before: 200, after: 140 }, keepNext: true },
-        },
-        {
-          id: "Heading2",
-          name: "Heading 2",
-          basedOn: "Normal",
-          next: "Normal",
-          quickFormat: true,
-          run: { font: "Aptos Display", size: 25, bold: true, color: NAVY },
-          paragraph: { spacing: { before: 140, after: 80 }, keepNext: true },
-        },
-        {
-          id: "Heading3",
-          name: "Heading 3",
-          basedOn: "Normal",
-          next: "Normal",
-          quickFormat: true,
-          run: { font: "Aptos", size: 22, bold: true, color: TEXT },
-          paragraph: { spacing: { before: 120, after: 70 }, keepNext: true },
-        },
-      ],
-    },
+    styles: DOCUMENT_STYLES,
     sections: [
       {
         properties: {

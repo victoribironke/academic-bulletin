@@ -20,6 +20,13 @@ export const RECALL_PHASE = 2;
 export const VETTING_PHASE = 3;
 export const REVISION_PHASE = 4;
 export const CONSOLIDATION_PHASE = 5;
+/**
+ * N4: from Senate Approval (Phase 6) on, the phases act once on the whole
+ * bulletin (the edition, lib/edition), not programme by programme. A
+ * programme approved at Consolidation is "Consolidated" and takes no more
+ * actions of its own.
+ */
+export const EDITION_FIRST_PHASE = 6;
 
 /** Phases whose "Request revision" sends the programme to Departmental Revision. */
 export function requestsRevisionToPhase4(phase: number): boolean {
@@ -127,7 +134,8 @@ export function getWorkflowAccess({
   if (
     !Number.isInteger(currentPhase) ||
     currentPhase < 1 ||
-    currentPhase > TOTAL_PHASES ||
+    // N4: Phases 6 to 10 belong to the whole bulletin.
+    currentPhase >= EDITION_FIRST_PHASE ||
     currentStatus === "APPROVED" ||
     currentStatus === "REJECTED"
   ) {
@@ -265,6 +273,13 @@ export function resolveWorkflowTransition(input: {
   ) {
     return { ok: false, statusCode: 409, message: "Invalid current phase." };
   }
+  if (currentPhase >= EDITION_FIRST_PHASE) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "This programme is Consolidated. Senate Approval and the Babcock Press phases act once on the whole bulletin, on the Bulletin Edition page.",
+    };
+  }
 
   if (action === "SUBMIT") {
     if (!["DRAFT", "CORRECTIONS_REQUIRED"].includes(currentStatus)) {
@@ -324,6 +339,11 @@ export function resolveWorkflowTransition(input: {
     // R4: Approve (or Verify) to Consolidation from vetting or revision.
     if (currentPhase === VETTING_PHASE || currentPhase === REVISION_PHASE) {
       return { ok: true, phase: CONSOLIDATION_PHASE, status: "IN_REVIEW" };
+    }
+    // N4: approved at Consolidation, a programme is Consolidated: it goes on
+    // with the whole bulletin, whose Phases 6 to 10 happen once (the edition).
+    if (currentPhase === CONSOLIDATION_PHASE) {
+      return { ok: true, phase: CONSOLIDATION_PHASE + 1, status: "APPROVED" };
     }
     const phase = Math.min(currentPhase + 1, TOTAL_PHASES);
     return {

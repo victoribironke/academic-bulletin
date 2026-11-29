@@ -194,7 +194,13 @@ export default function DashboardPage() {
   const router = useRouter();
   // G2: a lecturer starts at their courses, a committee member at the programmes.
   const limitedHome =
-    currentUser?.role === "LECTURER" ? "/my-courses" : currentUser?.role === "COMMITTEE_MEMBER" ? "/submissions" : null;
+    currentUser?.role === "LECTURER"
+      ? "/my-courses"
+      : currentUser?.role === "COMMITTEE_MEMBER"
+        ? "/submissions"
+        : currentUser?.role === "PRESS" || currentUser?.role === "REGISTRY"
+          ? "/edition"
+          : null;
   useEffect(() => {
     if (limitedHome) router.replace(limitedHome);
   }, [limitedHome, router]);
@@ -260,7 +266,8 @@ export default function DashboardPage() {
       value: stats.submissions.correctionsRequired,
       color: STATUS_COLORS.correctionsRequired,
     },
-    { name: "Approved", value: stats.submissions.approved, color: STATUS_COLORS.approved },
+    // N4: a programme approved for Senate is Consolidated.
+    { name: "Consolidated", value: stats.submissions.approved, color: STATUS_COLORS.approved },
     { name: "Rejected", value: stats.submissions.rejected, color: STATUS_COLORS.rejected },
   ];
   const hasSubmissions = stats.submissions.total > 0;
@@ -386,7 +393,7 @@ export default function DashboardPage() {
           tone="warning"
         />
         <StatCard
-          title="Approved"
+          title="Consolidated"
           value={stats.submissions.approved}
           hint={`${stats.openComments} open comment${stats.openComments === 1 ? "" : "s"}`}
           icon={CircleCheck}

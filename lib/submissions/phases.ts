@@ -60,7 +60,8 @@ export const STATUS_LABELS: Record<SubmissionStatus, string> = {
   DRAFT: "Draft",
   IN_REVIEW: "In Review",
   CORRECTIONS_REQUIRED: "Revision requested",
-  APPROVED: "Approved",
+  // N4: approved at Consolidation; Phases 6 to 10 are the whole bulletin's.
+  APPROVED: "Consolidated",
   REJECTED: "Rejected",
 };
 

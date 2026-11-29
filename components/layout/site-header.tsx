@@ -44,6 +44,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   school: "My School",
   "control-tower": "Control Tower",
   vetting: "Vetting Queue",
+  edition: "Bulletin Edition",
   "search-misses": "Failed Searches",
   "registry-changes": "Registry Changes",
   coordinators: "Programme Coordinators",

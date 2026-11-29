@@ -1,6 +1,6 @@
 import { SCHOOL_BOARD_PHASE } from "@/lib/submissions/school-board";
 import { requestRulesFor, returnRulesFor } from "@/lib/submissions/revision-items";
-import { requestsRevisionToPhase4 } from "@/lib/submissions/workflow";
+import { EDITION_FIRST_PHASE, requestsRevisionToPhase4 } from "@/lib/submissions/workflow";
 import { inVetting } from "@/lib/vetting/vetting";
 import { sectionsOfContent } from "@/lib/submissions/revision-scope";
 import { NextRequest, NextResponse } from "next/server";
@@ -219,6 +219,13 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       requestRules: base.actions.includes("REJECT") && requestsRevisionToPhase4(submission.currentPhase) ? await requestRulesFor() : null,
       // N1: the vetting checklist is shown while the programme is in vetting or revision.
       vetting: inVetting(submission.currentPhase, submission.status),
+      // N4: a Consolidated programme goes on with the whole bulletin.
+      edition:
+        submission.currentPhase >= EDITION_FIRST_PHASE && submission.status === "APPROVED" && submission.cycleId
+          ? await prisma.bulletinEdition
+              .findUnique({ where: { cycleId: submission.cycleId }, select: { phase: true, lockedAt: true } })
+              .then((edition) => ({ phase: edition?.phase ?? EDITION_FIRST_PHASE, locked: Boolean(edition?.lockedAt) }))
+          : null,
     };
 
     return NextResponse.json({ ...submission, workflow });

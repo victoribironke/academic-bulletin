@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Archive,
+  Newspaper,
   FlaskConical,
   Inbox,
   BellRing,
@@ -67,13 +68,16 @@ type NavItem = {
   icon: React.ComponentType<{ className?: string }>;
   permission?: Permission;
   roles?: UserRole[];
-  /** G2: the lecturer and committee roles see only items that name them here. */
+  /** G2, D8, D10: the lecturer, committee, Press and Registry roles see only items that name them here. */
   limitedRoles?: UserRole[];
   /** Extra path prefixes that should mark this item as active. */
   matches?: string[];
 };
 
 type NavGroup = { label: string; items: NavItem[] };
+
+/** G2, D8, D10: these roles see only the items that name them. */
+const LIMITED_ROLES: UserRole[] = ["LECTURER", "COMMITTEE_MEMBER", "PRESS", "REGISTRY"];
 
 const NAV_GROUPS: NavGroup[] = [
   {
@@ -127,6 +131,14 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/school",
         icon: School,
         roles: ["ADMIN", "SUPER_ADMIN"],
+      },
+      // N4: Senate Approval and the Babcock Press phases, once for the whole bulletin.
+      {
+        title: "Bulletin Edition",
+        href: "/edition",
+        icon: Newspaper,
+        roles: ["ADMIN", "SUPER_ADMIN", "PRESS", "REGISTRY"],
+        limitedRoles: ["PRESS", "REGISTRY"],
       },
       {
         title: "Bulletins",
@@ -395,7 +407,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const canSee = (item: NavItem) => {
     if (!currentUser) return false;
     if (item.roles && !item.roles.includes(currentUser.role)) return false;
-    if ((currentUser.role === "LECTURER" || currentUser.role === "COMMITTEE_MEMBER") && !item.limitedRoles?.includes(currentUser.role)) return false;
+    if (LIMITED_ROLES.includes(currentUser.role) && !item.limitedRoles?.includes(currentUser.role)) return false;
     return !item.permission || hasPermission(item.permission);
   };
 

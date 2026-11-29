@@ -10,35 +10,44 @@ import {
 } from "@/lib/submissions/workflow";
 
 describe("phase owners as data", () => {
-  // Senate (Phase 6) handed to a named secretary instead of Academic Planning.
+  // Consolidation (Phase 5) handed to a named officer instead of Academic Planning.
   const owners: PhaseOwnerRule[] = [
-    ...DEFAULT_PHASE_OWNERS.filter((owner) => owner.phase !== 6),
-    { phase: 6, role: null, userId: "senate-secretary" },
+    ...DEFAULT_PHASE_OWNERS.filter((owner) => owner.phase !== 5),
+    { phase: 5, role: null, userId: "consolidation-officer" },
   ];
 
   it("lets only the configured owner act at a reassigned phase", () => {
-    const state = { currentPhase: 6, currentStatus: "IN_REVIEW" as const, owners };
+    const state = { currentPhase: 5, currentStatus: "IN_REVIEW" as const, owners };
     expect(getAllowedWorkflowActions({ ...state, role: "ADMIN", userId: "admin-1" })).toEqual([]);
     expect(
-      getAllowedWorkflowActions({ ...state, role: "DEAN", userId: "senate-secretary" }),
-    ).toEqual(["APPROVE", "RETURN", "REJECT"]);
+      getAllowedWorkflowActions({ ...state, role: "DEAN", userId: "consolidation-officer" }),
+    ).toEqual(["APPROVE", "REJECT"]);
     expect(
       canEditSubmissionAtStage({
         ...state,
         currentStatus: "CORRECTIONS_REQUIRED",
         role: "DEAN",
-        userId: "senate-secretary",
+        userId: "consolidation-officer",
       }),
     ).toBe(true);
     // Other phases keep their owners, and Super Admin stays the recovery override.
     expect(
-      getAllowedWorkflowActions({ ...state, currentPhase: 7, role: "ADMIN", userId: "admin-1" }),
-    ).toEqual(["APPROVE", "RETURN", "REJECT"]);
+      getAllowedWorkflowActions({ ...state, currentPhase: 3, role: "ADMIN", userId: "admin-1" }),
+    ).toEqual(["APPROVE", "REJECT"]);
     expect(getAllowedWorkflowActions({ ...state, role: "SUPER_ADMIN", userId: "super" })).toEqual([
       "APPROVE",
-      "RETURN",
       "REJECT",
     ]);
+  });
+
+  it("gives a Consolidated programme no actions of its own (N4)", () => {
+    for (const phase of [6, 7, 8, 9, 10]) {
+      for (const role of ["ADMIN", "SUPER_ADMIN", "PRESS", "REGISTRY", "HOD"] as const) {
+        for (const currentStatus of ["IN_REVIEW", "APPROVED", "CORRECTIONS_REQUIRED"] as const) {
+          expect(getAllowedWorkflowActions({ currentPhase: phase, currentStatus, role })).toEqual([]);
+        }
+      }
+    }
   });
 
   it("starts with today's owners: department, Dean, then Academic Planning", () => {
@@ -185,6 +194,7 @@ describe("submission workflow", () => {
         remarks: "Major corrections required",
       }),
     ).toEqual({ ok: true, phase: 4, status: "CORRECTIONS_REQUIRED" });
+    // N4: from Phase 6 the whole bulletin moves, not the programme.
     expect(
       resolveWorkflowTransition({
         action: "REJECT",
@@ -192,7 +202,7 @@ describe("submission workflow", () => {
         currentStatus: "IN_REVIEW",
         remarks: "Major corrections required",
       }),
-    ).toEqual({ ok: true, phase: 1, status: "CORRECTIONS_REQUIRED" });
+    ).toMatchObject({ ok: false, statusCode: 409 });
   });
 
   it("requires feedback and rejects invalid state changes", () => {
@@ -214,13 +224,21 @@ describe("submission workflow", () => {
   });
 
   it("bounds phases and marks the final approval", () => {
+    // N4: approved for Senate, the programme is Consolidated (Phase 6, APPROVED).
+    expect(
+      resolveWorkflowTransition({
+        action: "APPROVE",
+        currentPhase: 5,
+        currentStatus: "IN_REVIEW",
+      }),
+    ).toEqual({ ok: true, phase: 6, status: "APPROVED" });
     expect(
       resolveWorkflowTransition({
         action: "APPROVE",
         currentPhase: 9,
         currentStatus: "IN_REVIEW",
       }),
-    ).toEqual({ ok: true, phase: 10, status: "APPROVED" });
+    ).toMatchObject({ ok: false, statusCode: 409 });
 
     expect(
       resolveWorkflowTransition({

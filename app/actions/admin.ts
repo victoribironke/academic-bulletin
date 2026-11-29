@@ -14,6 +14,9 @@ const USER_ROLES = [
   "DEAN",
   "ADMIN",
   "SUPER_ADMIN",
+  // D8 and D10: they work on the whole bulletin, not in any unit.
+  "PRESS",
+  "REGISTRY",
 ] as const;
 
 export async function adminCreateUser(prevState: any, formData: FormData) {
@@ -101,7 +104,10 @@ export async function adminCreateUser(prevState: any, formData: FormData) {
   if (role === "DEAN" && !schoolId) {
     return { error: "A Dean must be assigned to a school." };
   }
-  if (role === "ADMIN" || role === "SUPER_ADMIN") {
+  if ((role === "PRESS" || role === "REGISTRY") && !isUniversityEmail(email)) {
+    return { error: `Babcock Press and Registry accounts use a ${UNIVERSITY_DOMAIN} address.` };
+  }
+  if (role === "ADMIN" || role === "SUPER_ADMIN" || role === "PRESS" || role === "REGISTRY") {
     schoolId = null;
     departmentId = null;
   } else if (role === "DEAN") {

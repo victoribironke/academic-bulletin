@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   // from node_modules instead of bundling it.
   serverExternalPackages: ["pdfkit"],
 
+  // The proxy reads each request's body first, up to 10 MB by default; a
+  // whole-bulletin proof from Babcock Press (task N7) is up to 60 MB.
+  experimental: {
+    proxyClientMaxBodySize: "64mb",
+  },
+
   // Every response, pages and API alike, carries the security headers.
   async headers() {
     return [

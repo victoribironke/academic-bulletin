@@ -45,6 +45,10 @@ const rolePermissions: Record<UserRole, Permission[]> = {
   LECTURER: [],
   // G2: a committee member reads and comments on the programmes named for them.
   COMMITTEE_MEMBER: ["view:dashboard", "view:submissions", "comment:submission"],
+  // D8 and D10: Babcock Press and the Registry work only on the Bulletin
+  // Edition page (whole-bulletin Phases 6 to 10); never on programmes.
+  PRESS: [],
+  REGISTRY: [],
   PROGRAMME_COORDINATOR: [
     "view:dashboard",
     "view:submissions",
@@ -147,6 +151,8 @@ export function getRoleDisplayName(role: UserRole): string {
     PROGRAMME_COORDINATOR: "Programme Coordinator",
     LECTURER: "Lecturer",
     COMMITTEE_MEMBER: "Committee Member",
+    PRESS: "Babcock Press",
+    REGISTRY: "Registry",
     HOD: "Head of Department",
     DEAN: "Dean",
     ADMIN: "Academic Planning Admin",

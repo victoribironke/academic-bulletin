@@ -73,6 +73,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 const ROLE_TIERS: Record<string, number> = {
   LECTURER: 0,
   COMMITTEE_MEMBER: 0,
+  // D8 and D10: Babcock Press and the Registry act on the whole bulletin only.
+  PRESS: 0,
+  REGISTRY: 0,
   PROGRAMME_COORDINATOR: 1,
   HOD: 2,
   DEAN: 3,

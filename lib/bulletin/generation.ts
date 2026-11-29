@@ -72,6 +72,8 @@ export interface BulletinProgramme {
   school: string;
   schoolCode: string;
   submissionStatus?: string;
+  /** The draft the programme's text came from (N6: the Senate pack lists them). */
+  submissionId?: string;
   courses: BulletinCourse[];
   /** E4 and Q4: the Dean and Head of Department, printed with their photos. */
   leaders?: Leaders;
@@ -112,6 +114,24 @@ export interface BulletinData {
   };
   /** W14: the university's vision and mission (DAP's wording), printed first on every programme page. */
   university?: { vision: string | null; mission: string | null } | null;
+  /**
+   * N5: print as a volume (the whole bulletin, or one school's): cover,
+   * contents, school and department sections with running headers, credit
+   * summaries and a course index (lib/bulletin/volume.ts).
+   */
+  volume?: {
+    scope: "WHOLE" | "SCHOOL";
+    /** "Babcock University Academic Bulletin" */
+    title: string;
+    /** "2027–2031" */
+    years?: string | null;
+    /** The school, for a school's volume. */
+    school?: string | null;
+    /** Which text this is: "Senate pack", "Approved master", "Final", ... */
+    edition?: string | null;
+    /** Show "DRAFT" on the cover. */
+    draft?: boolean;
+  };
 }
 
 
@@ -462,7 +482,14 @@ export async function generateSchoolBulletin(
 /**
  * Generate bulletin data for entire institution
  */
-export async function generateInstitutionBulletin(): Promise<BulletinData> {
+export async function generateInstitutionBulletin(
+  options: {
+    /** N5, N6: only this cycle's drafts. */
+    cycleId?: string;
+    /** N4: only Consolidated programmes (approved at Phase 5); others are left out. */
+    consolidatedOnly?: boolean;
+  } = {},
+): Promise<BulletinData> {
   const schools = await prisma.school.findMany({
     include: {
       departments: {
@@ -486,6 +513,8 @@ export async function generateInstitutionBulletin(): Promise<BulletinData> {
           where: {
             programmeId: prog.id,
             status: "APPROVED",
+            ...(options.cycleId && { cycleId: options.cycleId }),
+            ...(options.consolidatedOnly && { currentPhase: { gte: 6 } }),
             AND: [NOT_IN_ARCHIVED_CYCLE],
           },
           include: {
@@ -501,6 +530,8 @@ export async function generateInstitutionBulletin(): Promise<BulletinData> {
             electiveGroups: { select: { id: true, name: true, chooseUnits: true } },
           },
         });
+
+        if (options.consolidatedOnly && !submission) continue;
 
         const formattedStaff: BulletinStaff[] = dept.staff
           .filter((s) => s.isActive)
@@ -535,6 +566,7 @@ export async function generateInstitutionBulletin(): Promise<BulletinData> {
           school: school.name,
           schoolCode: school.code,
           submissionStatus: submission?.status,
+          submissionId: submission?.id,
           courses: formattedCourses,
           electiveGroups: submission?.electiveGroups ?? [],
           staff: formattedStaff,

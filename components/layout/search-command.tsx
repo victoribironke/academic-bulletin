@@ -44,6 +44,7 @@ const ACTIONS: Action[] = [
   { title: "My school", href: "/school", words: "school programmes dean review return harmonisation", roles: ["DEAN"] },
   { title: "Schools", href: "/school", words: "school programmes dean review", roles: ADMIN },
   { title: "Vetting queue", href: "/vetting", words: "vetting checklist officer queue revision verify consolidation", roles: ADMIN },
+  { title: "Bulletin Edition", href: "/edition", words: "senate pack vote amendments press proofs publication errata print archive lock", roles: [...ADMIN, "PRESS", "REGISTRY"] },
   { title: "Control tower", href: "/control-tower", words: "overview phases desks status weekly summary", roles: ADMIN },
   { title: "Failed searches", href: "/search-misses", words: "search synonyms nothing found", roles: ADMIN },
   { title: "Registry changes", href: "/registry-changes", words: "registry change request sign-off version", roles: ["HOD", "ADMIN", "SUPER_ADMIN"] },

@@ -209,6 +209,8 @@ interface Submission {
     requestRules?: { due: string } | null;
     /** N1: the vetting checklist is shown while in vetting or revision. */
     vetting?: boolean;
+    /** N4: a Consolidated programme goes on with the whole bulletin (its phase). */
+    edition?: { phase: number; locked: boolean } | null;
   };
   /** D7: when Academic Planning allowed a return after DCP2. */
   lateReturnAllowedAt?: string | null;
@@ -1481,7 +1483,7 @@ export default function SubmissionDetailPage({
         }
       />
 
-      <PhaseTracker currentPhase={submission.currentPhase} status={submission.status} />
+      <PhaseTracker currentPhase={submission.currentPhase} status={submission.status} edition={submission.workflow?.edition ?? null} />
       {/* D6: the School Board approval on record. */}
       {schoolBoardRecords.length > 0 && (
         <ul className="space-y-1 text-sm text-muted-foreground" aria-label="School Board approvals">

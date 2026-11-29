@@ -105,7 +105,7 @@ export async function getApiUser(options?: {
  * on the programmes named for them. Every other route refuses them, so a
  * route written for the older roles can never show them too much.
  */
-export const LIMITED_ROLES: readonly UserRole[] = ["LECTURER", "COMMITTEE_MEMBER"];
+export const LIMITED_ROLES: readonly UserRole[] = ["LECTURER", "COMMITTEE_MEMBER", "PRESS", "REGISTRY"];
 
 export async function requireApiUser(
   allowedRoles?: UserRole[],

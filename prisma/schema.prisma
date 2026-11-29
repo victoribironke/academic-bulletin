@@ -24,6 +24,11 @@ enum UserRole {
   LECTURER
   /// G2: reads and comments on the programmes the Head names; edits nothing.
   COMMITTEE_MEMBER
+  /// D8: Babcock Press: owns the whole bulletin's Phases 7 to 10 (layout,
+  /// proofs, publication, errata); never changes programme content.
+  PRESS
+  /// D10: the Registry: reads the Senate pack and countdown, confirms receipt.
+  REGISTRY
 }
 
 /// G2: where a lecturer's course stands.
@@ -425,6 +430,7 @@ model User {
   registryRequestsDecided RegistryChangeRequest[]  @relation("RegistryChangeDecider")
   registryVersionsMade    MasterCourseVersion[]    @relation("RegistryVersionAuthor")
   vettingQueue            Submission[]             @relation("VettingOfficer")
+  editionEvents           EditionEvent[]           @relation("EditionEventActor")
 
   @@map("users")
 }
@@ -543,6 +549,7 @@ model ReviewCycle {
   holidays     CycleHoliday[]
   quietPeriods CycleQuietPeriod[]
   clinics      CycleClinic[]
+  edition      BulletinEdition?
 
   @@map("review_cycles")
 }
@@ -1385,4 +1392,191 @@ model SubmissionSnapshot {
 
   @@index([submissionId, takenAt])
   @@map("submission_snapshots")
+}
+
+/// N4: Phases 6 to 10 happen once, for the whole bulletin: Senate Approval
+/// (N6) and the Babcock Press phases (N7 to N9). One edition per cycle,
+/// made once programmes are consolidated (Phase 5 approved).
+model BulletinEdition {
+  id                      String    @id @default(cuid())
+  cycleId                 String    @unique
+  /// 6 Senate Approval, 7 Copy-Editing, 8 Typesetting and Proofs, 9 Digital
+  /// Publication, 10 Errata and Archiving
+  phase                   Int       @default(6)
+  // N6: the locked Senate version and its receipt by the Registry (D10)
+  senatePackVersionId     String?
+  senatePackLockedAt      DateTime?
+  senatePackLockedById    String?
+  registryReceivedAt      DateTime?
+  registryReceivedById    String?
+  // N6: the Senate decision
+  senateMeetingDate       DateTime? @db.Date
+  senateResolution        String?
+  senateMinutesFileKey    String?
+  senateRecordedAt        DateTime?
+  senateRecordedById      String?
+  approvedMasterVersionId String?
+  // C7: Press's phases re-planned from the vote; alerted when under 6 working days
+  replannedAt             DateTime?
+  replanShortBy           Int?
+  // N7: DAP's sign-off of the final proof
+  finalProofSignedOffAt   DateTime?
+  finalProofSignedOffById String?
+  // N9: the cycle locked; its final data is the next cycle's starting point
+  lockedAt                DateTime?
+  lockedById              String?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  cycle        ReviewCycle          @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  versions     EditionVersion[]
+  events       EditionEvent[]
+  changes      EditionChange[]
+  files        EditionFile[]
+  comments     EditionComment[]
+  publications EditionPublication[]
+  printRuns    EditionPrintRun[]
+
+  @@map("bulletin_editions")
+}
+
+/// N5, N6, N7: a fixed version of the whole bulletin (the Senate pack, the
+/// approved master, the final), kept as data so any copy can be made again.
+model EditionVersion {
+  id          String   @id @default(cuid())
+  editionId   String
+  /// SENATE_PACK, APPROVED_MASTER or FINAL
+  kind        String
+  label       String
+  data        Json
+  hash        String
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  edition BulletinEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+
+  @@index([editionId, createdAt])
+  @@map("edition_versions")
+}
+
+/// N4: the record of the whole bulletin's phases, one row per step taken.
+model EditionEvent {
+  id        String   @id @default(cuid())
+  editionId String
+  phase     Int
+  action    String
+  note      String?
+  details   Json?
+  actorId   String?
+  actorRole String?
+  at        DateTime @default(now())
+
+  edition BulletinEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  actor   User?           @relation("EditionEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([editionId, at])
+  @@map("edition_events")
+}
+
+/// N6, N7, N9: numbered changes to the approved text: Senate amendments,
+/// corrections DAP approves before publication, and errata after it.
+model EditionChange {
+  id           String    @id @default(cuid())
+  editionId    String
+  /// AMENDMENT, CORRECTION or ERRATUM
+  kind         String
+  number       Int
+  /// The programme's code, when the change is to one programme
+  programme    String?
+  location     String?
+  description  String
+  /// The exact text to change in the approved text, and what replaces it.
+  /// Applying the change replaces it (once) in that programme, so the final
+  /// text differs from the approved master only by applied changes (N7).
+  before       String?
+  after        String?
+  /// PROPOSED, APPROVED, DECLINED or APPLIED
+  status       String
+  response     String?
+  proposedById String?
+  decidedById  String?
+  decidedAt    DateTime?
+  appliedById  String?
+  appliedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  edition BulletinEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+
+  @@unique([editionId, kind, number])
+  @@map("edition_changes")
+}
+
+/// N6, N7, N8: files of the edition: Senate minutes, proofs (round 1, 2,
+/// final), and the published files.
+model EditionFile {
+  id           String   @id @default(cuid())
+  editionId    String
+  /// SENATE_MINUTES, PROOF, FINAL_PROOF or PUBLISHED
+  kind         String
+  round        Int?
+  name         String
+  fileKey      String
+  size         Int
+  note         String?
+  uploadedById String?
+  uploadedAt   DateTime @default(now())
+
+  edition  BulletinEdition  @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  comments EditionComment[]
+
+  @@index([editionId, kind])
+  @@map("edition_files")
+}
+
+/// N7: comments on a proof (DAP's on round 1, Press's answers).
+model EditionComment {
+  id         String    @id @default(cuid())
+  editionId  String
+  fileId     String?
+  authorId   String?
+  body       String
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  edition BulletinEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  file    EditionFile?    @relation(fields: [fileId], references: [id], onDelete: SetNull)
+
+  @@index([editionId, createdAt])
+  @@map("edition_comments")
+}
+
+/// N8: where the digital copies went: version, links, date and recipients.
+model EditionPublication {
+  id           String   @id @default(cuid())
+  editionId    String
+  version      String
+  publishedOn  DateTime @db.Date
+  links        Json
+  recipients   String
+  recordedById String?
+  createdAt    DateTime @default(now())
+
+  edition BulletinEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+
+  @@map("edition_publications")
+}
+
+/// N9: any print run.
+model EditionPrintRun {
+  id           String   @id @default(cuid())
+  editionId    String
+  copies       Int
+  printedOn    DateTime @db.Date
+  note         String?
+  recordedById String?
+  createdAt    DateTime @default(now())
+
+  edition BulletinEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+
+  @@map("edition_print_runs")
 }

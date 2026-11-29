@@ -381,6 +381,8 @@ export default function UsersPage() {
                 <SelectItem value="DEAN">{getRoleDisplayName("DEAN")}</SelectItem>
                 <SelectItem value="ADMIN">{getRoleDisplayName("ADMIN")}</SelectItem>
                 <SelectItem value="SUPER_ADMIN">{getRoleDisplayName("SUPER_ADMIN")}</SelectItem>
+                <SelectItem value="PRESS">{getRoleDisplayName("PRESS")}</SelectItem>
+                <SelectItem value="REGISTRY">{getRoleDisplayName("REGISTRY")}</SelectItem>
               </SelectContent>
             </Select>
             <Select value={filterStatus} onValueChange={setFilterStatus}>
@@ -494,6 +496,12 @@ export default function UsersPage() {
                             </SelectItem>
                             <SelectItem value="HOD">{getRoleDisplayName("HOD")}</SelectItem>
                             <SelectItem value="DEAN">{getRoleDisplayName("DEAN")}</SelectItem>
+                            <SelectItem value="PRESS" disabled={!isUniversityEmail(user.email)}>
+                              {getRoleDisplayName("PRESS")}
+                            </SelectItem>
+                            <SelectItem value="REGISTRY" disabled={!isUniversityEmail(user.email)}>
+                              {getRoleDisplayName("REGISTRY")}
+                            </SelectItem>
                             {/* Admin roles need a babcock.edu.ng account. */}
                             <SelectItem value="ADMIN" disabled={!isUniversityEmail(user.email)}>
                               {getRoleDisplayName("ADMIN")}

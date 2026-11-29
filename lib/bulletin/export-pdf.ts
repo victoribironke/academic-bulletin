@@ -19,6 +19,13 @@ import { DEPARTMENT_STATEMENTS, UNIVERSITY_HEADING, sectionTitle, universityStat
 import { UNIVERSITY_ADMISSION, type AdmissionRoute } from "@/lib/bulletin/admission-wording";
 import { loadPhoto } from "@/lib/storage";
 import { formatDate } from "@/lib/dates/format";
+import {
+  VOLUME_CREDIT_HEADERS,
+  courseIndex,
+  volumeCreditRows,
+  volumeProgrammes,
+  volumeSchools,
+} from "@/lib/bulletin/volume";
 
 const MARGIN = 54;
 const NAVY = "#123B66";
@@ -370,8 +377,8 @@ function drawUniversity(doc: PdfDoc, data: BulletinData) {
   }
 }
 
-function drawProgrammeOverview(doc: PdfDoc, programme: BulletinProgramme) {
-  sectionHeading(doc, sectionTitle("Programme Vision, Mission, Philosophy and Objectives"));
+function drawProgrammeOverview(doc: PdfDoc, programme: BulletinProgramme, newPage = true) {
+  sectionHeading(doc, sectionTitle("Programme Vision, Mission, Philosophy and Objectives"), newPage);
   const content = programme.content;
   // W14: the department's vision, mission and philosophy, in that order.
   DEPARTMENT_STATEMENTS.forEach(([label, key]) => {
@@ -535,8 +542,256 @@ function addHeadersAndFooters(doc: PdfDoc) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// N5: the whole bulletin, or a school's volume
+
+const CONTENTS_LINE = 15;
+const CONTENTS_FIRST_PAGE_LINES = 40;
+const CONTENTS_PAGE_LINES = 46;
+
+type ContentsEntry = { level: 0 | 1 | 2; text: string; page: number };
+
+function contentsPagesFor(lines: number): number {
+  return lines <= CONTENTS_FIRST_PAGE_LINES ? 1 : 1 + Math.ceil((lines - CONTENTS_FIRST_PAGE_LINES) / CONTENTS_PAGE_LINES);
+}
+
+function drawVolumeCover(doc: PdfDoc, data: BulletinData) {
+  const volume = data.volume!;
+  const width = doc.page.width;
+  doc.rect(0, 0, width, 300).fill(NAVY);
+  doc.rect(0, 300, width, 10).fill(GOLD);
+  doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(15).text("BABCOCK UNIVERSITY", MARGIN, 110, { width: contentWidth(doc), align: "center", characterSpacing: 2 });
+  doc.fontSize(30).text("ACADEMIC BULLETIN", MARGIN, 150, { width: contentWidth(doc), align: "center" });
+  if (volume.years) doc.fillColor(GOLD).fontSize(22).text(pdfSafeText(volume.years), MARGIN, 205, { width: contentWidth(doc), align: "center" });
+  doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(20).text(
+    pdfSafeText(volume.scope === "SCHOOL" ? volume.school ?? data.title : "All Schools"),
+    MARGIN,
+    380,
+    { width: contentWidth(doc), align: "center" },
+  );
+  const schools = volumeSchools(data.programmes);
+  doc.fillColor("#526173").font("Helvetica").fontSize(11).text(
+    `${data.programmes.length} programme${data.programmes.length === 1 ? "" : "s"}${volume.scope === "WHOLE" ? ` in ${schools.length} school${schools.length === 1 ? "" : "s"}` : ""}`,
+    MARGIN,
+    doc.y + 10,
+    { width: contentWidth(doc), align: "center" },
+  );
+  if (volume.edition) {
+    doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(12).text(pdfSafeText(volume.edition), MARGIN, 470, { width: contentWidth(doc), align: "center" });
+  }
+  if (volume.draft) {
+    doc.roundedRect(MARGIN + 88, 510, contentWidth(doc) - 176, 42, 5).fill(PALE_BLUE);
+    doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(11).text("DRAFT", MARGIN + 88, 525, { width: contentWidth(doc) - 176, align: "center" });
+  }
+  doc.fillColor("#526173").font("Helvetica").fontSize(9.5).text(`Generated ${formatDate(new Date())}`, MARGIN, doc.page.height - 92, {
+    width: contentWidth(doc),
+    align: "center",
+  });
+}
+
+/** A divider page: a school's, or a department's. */
+function drawDivider(doc: PdfDoc, kicker: string, title: string, lines: string[]) {
+  doc.addPage();
+  resetX(doc);
+  doc.rect(0, 0, doc.page.width, 14).fill(NAVY);
+  doc.rect(0, 14, doc.page.width, 4).fill(GOLD);
+  doc.fillColor(GOLD).font("Helvetica-Bold").fontSize(11).text(pdfSafeText(kicker.toUpperCase()), MARGIN, 250, { width: contentWidth(doc), align: "center", characterSpacing: 1.5 });
+  doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(24).text(pdfSafeText(title), MARGIN, 275, { width: contentWidth(doc), align: "center" });
+  doc.moveDown(1.2);
+  doc.fillColor(TEXT).font("Helvetica").fontSize(11);
+  for (const line of lines) doc.text(pdfSafeText(line), MARGIN, doc.y, { width: contentWidth(doc), align: "center", lineGap: 3 });
+}
+
+function drawProgrammeTitle(doc: PdfDoc, programme: BulletinProgramme) {
+  doc.addPage();
+  resetX(doc);
+  doc.fillColor("#526173").font("Helvetica").fontSize(9.5).text(pdfSafeText(`${programme.school} · ${departmentLabel(programme.department)}`), MARGIN, MARGIN, {
+    width: contentWidth(doc),
+  });
+  doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(21).text(pdfSafeText(programme.name), MARGIN, doc.y + 4, { width: contentWidth(doc) });
+  doc.moveTo(MARGIN, doc.y + 6).lineTo(MARGIN + 90, doc.y + 6).lineWidth(3).strokeColor(GOLD).stroke();
+  doc.y += 22;
+  resetX(doc);
+}
+
+function drawCourseIndex(doc: PdfDoc, programmes: BulletinProgramme[], startPages: Map<string, number>) {
+  sectionHeading(doc, "Course Index");
+  bodyText(doc, "Every course in this volume, with the programmes that list it and the page where each programme starts.", { italic: true });
+  const rows = courseIndex(programmes).map((entry) => [
+    entry.code,
+    entry.title,
+    String(entry.units),
+    entry.programmes.map((item) => `${item.code} p. ${startPages.get(item.id) ?? "-"}`).join(", "),
+  ]);
+  drawTable(doc, ["Code", "Title", "Units", "Programmes (page)"], rows, [64, 196, 40, contentWidth(doc) - 300], { fontSize: 8.5, firstColumnBold: true });
+}
+
+function fillContents(doc: PdfDoc, firstPage: number, pages: number, entries: ContentsEntry[]) {
+  let entry = 0;
+  for (let page = 0; page < pages; page++) {
+    doc.switchToPage(firstPage + page);
+    let y = MARGIN;
+    if (page === 0) {
+      doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(20).text("Contents", MARGIN, y, { width: contentWidth(doc) });
+      doc.moveTo(MARGIN, doc.y + 6).lineTo(MARGIN + 56, doc.y + 6).lineWidth(2).strokeColor(GOLD).stroke();
+      y = doc.y + 24;
+    }
+    const lines = page === 0 ? CONTENTS_FIRST_PAGE_LINES : CONTENTS_PAGE_LINES;
+    for (let line = 0; line < lines && entry < entries.length; line++, entry++) {
+      const item = entries[entry];
+      const indent = item.level * 16;
+      doc
+        .fillColor(item.level === 2 ? TEXT : NAVY)
+        .font(item.level === 0 ? "Helvetica-Bold" : "Helvetica")
+        .fontSize(item.level === 0 ? 10.5 : 10)
+        .text(pdfSafeText(item.text), MARGIN + indent, y, { width: contentWidth(doc) - indent - 44, lineBreak: false, ellipsis: true });
+      doc.text(String(item.page), MARGIN, y, { width: contentWidth(doc), align: "right", lineBreak: false });
+      y += CONTENTS_LINE;
+    }
+  }
+}
+
+function addVolumeHeadersAndFooters(doc: PdfDoc, title: string, heads: string[]) {
+  const range = doc.bufferedPageRange();
+  for (let index = range.start; index < range.start + range.count; index++) {
+    if (index === 0) continue;
+    doc.switchToPage(index);
+    const bottomMargin = doc.page.margins.bottom;
+    const topMargin = doc.page.margins.top;
+    doc.page.margins.bottom = 0;
+    doc.page.margins.top = 0;
+    const head = heads[index] ?? "";
+    if (head) {
+      doc.fillColor("#5A6775").font("Helvetica").fontSize(8).text(pdfSafeText(title), MARGIN, 26, { width: contentWidth(doc) / 2, align: "left", lineBreak: false });
+      doc.text(pdfSafeText(head), MARGIN + contentWidth(doc) / 2, 26, { width: contentWidth(doc) / 2, align: "right", lineBreak: false, ellipsis: true });
+    }
+    doc.fillColor("#5A6775").font("Helvetica").fontSize(8).text(String(index + 1), MARGIN, doc.page.height - 34, {
+      width: contentWidth(doc),
+      align: "center",
+      lineBreak: false,
+    });
+    doc.page.margins.bottom = bottomMargin;
+    doc.page.margins.top = topMargin;
+  }
+}
+
+async function generateVolumePdf(data: BulletinData): Promise<Buffer> {
+  const volume = data.volume!;
+  const issues = validateBulletinData(data);
+  const photos = await loadStaffPhotos(data);
+  const schools = volumeSchools(data.programmes);
+  const programmes = volumeProgrammes(schools);
+  const runningTitle = `Babcock University Academic Bulletin${volume.years ? ` ${volume.years}` : ""}`;
+  const doc = new PDFDocument({
+    size: "A4",
+    margins: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN },
+    bufferPages: true,
+    info: { Title: `${runningTitle}${volume.scope === "SCHOOL" && volume.school ? `: ${volume.school}` : ""}`, Author: "Babcock University" },
+  });
+  const chunks: Uint8Array[] = [];
+  const completed = new Promise<Buffer>((resolve, reject) => {
+    doc.on("data", (chunk: Uint8Array) => chunks.push(chunk));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+  });
+  // Running heads: each page carries the head that was current when it was added.
+  const heads: string[] = [""];
+  let head = "";
+  doc.on("pageAdded", () => heads.push(head));
+  const pageNumber = () => {
+    const range = doc.bufferedPageRange();
+    return range.start + range.count;
+  };
+
+  drawVolumeCover(doc, { ...data, volume: { ...volume, draft: volume.draft || issues.length > 0 || programmes.some((item) => item.submissionStatus !== "APPROVED") } });
+
+  // Contents: reserve the pages now, fill them in once every page number is known.
+  const statements = universityStatementsFor(data.university);
+  const contentLines =
+    (statements ? 1 : 0) +
+    schools.reduce((sum, school) => sum + 2 + school.departments.length + school.departments.reduce((count, department) => count + department.programmes.length, 0), 0) +
+    1;
+  const contentsPages = contentsPagesFor(contentLines);
+  head = "Contents";
+  for (let page = 0; page < contentsPages; page++) doc.addPage();
+  const contentsFirst = 1;
+  const entries: ContentsEntry[] = [];
+  const startPages = new Map<string, number>();
+
+  if (statements) {
+    head = "The University";
+    doc.addPage();
+    resetX(doc);
+    entries.push({ level: 0, text: UNIVERSITY_HEADING, page: pageNumber() });
+    sectionHeading(doc, UNIVERSITY_HEADING, false);
+    if (statements.vision) {
+      subHeading(doc, "Vision");
+      bodyText(doc, statements.vision);
+    }
+    if (statements.mission) {
+      subHeading(doc, "Mission");
+      bodyText(doc, statements.mission);
+    }
+  }
+
+  for (const school of schools) {
+    head = "";
+    drawDivider(
+      doc,
+      "School",
+      school.school,
+      school.departments.map((department) => departmentLabel(department.department)),
+    );
+    entries.push({ level: 0, text: school.school, page: pageNumber() });
+    for (const department of school.departments) {
+      head = school.school;
+      drawDivider(doc, school.school, departmentLabel(department.department), department.programmes.map((programme) => programme.name));
+      entries.push({ level: 1, text: departmentLabel(department.department), page: pageNumber() });
+      for (const programme of department.programmes) {
+        head = `${school.school} · ${programme.name}`;
+        drawProgrammeTitle(doc, programme);
+        startPages.set(programme.id, pageNumber());
+        entries.push({ level: 2, text: programme.name, page: pageNumber() });
+        const programmeIssues = issues.filter((item) => item.programmeId === programme.id);
+        if (programmeIssues.length > 0) {
+          subHeading(doc, "Completeness Notice");
+          programmeIssues.forEach((item) => bodyText(doc, `- ${item.message}`));
+        }
+        // W14: the programme's sections in the same order (the university's
+        // vision and mission open the volume once).
+        drawProgrammeOverview(doc, programme, programmeIssues.length > 0);
+        drawAdmission(doc, programme);
+        drawCourseStructure(doc, programme);
+        drawCourseDescriptions(doc, programme);
+        drawStaffSection(doc, programme, photos);
+        drawRegulations(doc, programme);
+      }
+    }
+    head = school.school;
+    // W4: the school's credit summaries side by side.
+    sectionHeading(doc, `Credit Summary: ${school.school}`);
+    entries.push({ level: 1, text: "Credit Summary", page: pageNumber() });
+    const width = contentWidth(doc);
+    drawTable(doc, VOLUME_CREDIT_HEADERS, volumeCreditRows(school.departments.flatMap((department) => department.programmes)), [width - 320, 80, 80, 80, 80], {
+      firstColumnBold: true,
+    });
+  }
+
+  head = "Course Index";
+  doc.addPage();
+  resetX(doc);
+  entries.push({ level: 0, text: "Course Index", page: pageNumber() });
+  drawCourseIndex(doc, programmes, startPages);
+
+  fillContents(doc, contentsFirst, contentsPages, entries);
+  addVolumeHeadersAndFooters(doc, runningTitle, heads);
+  doc.end();
+  return completed;
+}
+
 export async function generateBulletinPdf(data: BulletinData): Promise<Buffer> {
   if (data.programmes.length === 0) throw new Error("No programme data available for export");
+  if (data.volume) return generateVolumePdf(data);
 
   const first = data.programmes[0];
   const issues = validateBulletinData(data);

@@ -3,6 +3,7 @@ import { requireApiUser } from "@/lib/api-auth";
 import { getFile, isValidFileKey } from "@/lib/storage";
 import { couldNot } from "@/lib/messages";
 import { isMinutesKey } from "@/lib/submissions/school-board";
+import { isEditionFileKey } from "@/lib/edition/files";
 
 interface RouteParams {
   params: Promise<{ key: string[] }>;
@@ -17,8 +18,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
   if (!auth.ok) return auth.response;
 
   const key = (await params).key.join("/");
-  // D6: School Board minutes are read only through their programme.
-  if (!isValidFileKey(key) || isMinutesKey(key)) {
+  // D6: School Board minutes are read only through their programme; N6 to
+  // N8: the edition's minutes, proofs and published files through the edition.
+  if (!isValidFileKey(key) || isMinutesKey(key) || isEditionFileKey(key)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 

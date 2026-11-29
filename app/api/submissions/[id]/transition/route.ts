@@ -11,6 +11,7 @@ import {
   getWorkflowAccess,
   readOverrideReason,
   resolveWorkflowTransition,
+  EDITION_FIRST_PHASE,
 } from "@/lib/submissions/workflow";
 import { loadPhaseOwners, previousGateActorId } from "@/lib/submissions/phase-owners";
 import { bulletinContentHash, linkStateChangeToLedger } from "@/lib/submissions/ledger";
@@ -128,6 +129,16 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       owners: await loadPhaseOwners(),
     });
     if (!access.actions.includes(action)) {
+      // N4: a Consolidated programme goes on with the whole bulletin.
+      if (submission.currentPhase >= EDITION_FIRST_PHASE) {
+        return NextResponse.json(
+          {
+            error: "This programme is Consolidated. Senate Approval and the Babcock Press phases act once on the whole bulletin, on the Bulletin Edition page.",
+            code: "CONSOLIDATED",
+          },
+          { status: 409 },
+        );
+      }
       // G2: say who submits, rather than a bare refusal.
       if (user.role === "PROGRAMME_COORDINATOR" && (action === "SUBMIT" || action === "RECALL")) {
         return NextResponse.json({ error: COORDINATOR_SUBMIT_NOTE, code: "HEAD_SUBMITS" }, { status: 403 });

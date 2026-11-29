@@ -3198,46 +3198,35 @@ describe("phase owners and separation of duties", () => {
     // The Super Admin override is bound by the same rule.
     expect((await act(ids.super, "APPROVE")).status).toBe(200);
     expect(await phase()).toBe(6);
-    expect((await act(ids.super, "APPROVE", { reference: "SEN/2027/14" })).status).toBe(403);
 
-    // Senate closes only with its minute reference, which is kept on the record.
-    expect((await workflowFor(ids.admin)).workflow.requiredEvidence).toBe(
-      "Senate minute reference",
-    );
-    // (The helpers send a School Board minute reference by default; none here.)
-    expect(await act(ids.admin, "APPROVE", { reference: undefined })).toMatchObject({
-      status: 400,
-      body: { code: "EVIDENCE_REQUIRED" },
-    });
-    expect((await act(ids.admin, "APPROVE", { reference: "   " })).status).toBe(400);
+    // N4: approved for Senate, the programme is Consolidated. Senate and the
+    // Babcock Press phases act once on the whole bulletin (edition tests), so
+    // nobody moves this programme on by itself.
+    expect(await prisma.submission.findUniqueOrThrow({ where: { id: submissionId }, select: { status: true } })).toEqual({ status: "APPROVED" });
+    expect((await workflowFor(ids.admin)).workflow.actions).toEqual([]);
+    for (const user of [ids.admin, secondAdmin, ids.super]) {
+      expect(await act(user, "APPROVE", { reference: "SEN/2027/14" })).toMatchObject({ status: 409, body: { code: "CONSOLIDATED" } });
+    }
     expect(await phase()).toBe(6);
-    expect((await act(ids.admin, "APPROVE", { reference: " SEN/2027/14 " })).status).toBe(200);
-    expect(
-      await prisma.phaseTransition.findFirst({
-        where: { submissionId, fromPhase: 6, action: "APPROVE" },
-        select: { reference: true, performedById: true },
-      }),
-    ).toEqual({ reference: "SEN/2027/14", performedById: ids.admin });
-    expect(await phase()).toBe(7);
 
     // Refusals wrote nothing: one transition per gate that was actually cleared.
-    expect(await prisma.phaseTransition.count({ where: { submissionId } })).toBe(5);
+    expect(await prisma.phaseTransition.count({ where: { submissionId } })).toBe(4);
   });
 
   it("follows the phase-owner table, including owners named by user", async () => {
-    // Phase 7 (Editing) handed from Academic Planning to one named person,
-    // here a Dean of another school, without any code change.
+    // Phase 5 (Consolidation) handed from Academic Planning to one named
+    // person, here a Dean of another school, without any code change.
     await prisma.phaseOwner.createMany({
       data: [
-        ...DEFAULT_PHASE_OWNERS.filter((owner) => owner.phase !== 7),
-        { phase: 7, role: null, userId: ids.dean },
+        ...DEFAULT_PHASE_OWNERS.filter((owner) => owner.phase !== 5),
+        { phase: 5, role: null, userId: ids.dean },
       ],
     });
     await createDraft(ids.programmeB);
     await prepareDraftForSubmit(submissionId);
     await prisma.submission.update({
       where: { id: submissionId },
-      data: { currentPhase: 7, status: "IN_REVIEW" },
+      data: { currentPhase: 5, status: "IN_REVIEW" },
     });
 
     expect((await act(ids.admin, "APPROVE")).status).toBe(403);
@@ -3246,13 +3235,14 @@ describe("phase owners and separation of duties", () => {
     // The named owner sees and clears a School B bulletin at their phase.
     const owner = await workflowFor(ids.dean);
     expect(owner.status).toBe(200);
-    expect(owner.workflow.actions).toEqual(["APPROVE", "RETURN", "REJECT"]);
+    expect(owner.workflow.actions).toEqual(["APPROVE", "REJECT"]);
     expect((await act(ids.dean, "APPROVE")).status).toBe(200);
-    expect(await phase()).toBe(8);
+    expect(await phase()).toBe(6);
 
-    // Past their phase, the bulletin is back outside their reach.
+    // Past their phase, the bulletin is back outside their reach, and as a
+    // Consolidated programme it takes no more steps of its own (N4).
     expect((await workflowFor(ids.dean)).status).toBe(403);
-    expect((await act(ids.admin, "APPROVE")).status).toBe(200);
+    expect((await act(ids.admin, "APPROVE")).status).toBe(409);
   });
 });
 
@@ -5245,18 +5235,14 @@ describe("Priority 1 proof on a fresh draft", () => {
       data: { graceStatus: "COMPLIANT", gracePass: true },
     });
 
-    expect((await act(ids.super, "APPROVE")).status).toBe(200); // 5 -> 6
+    expect((await act(ids.super, "APPROVE")).status).toBe(200); // 5 -> 6, Consolidated
+    expect(await state()).toEqual({ currentPhase: 6, status: "APPROVED" });
 
-    // Senate (Phase 6) closes only with its minute reference.
-    const noMinute = await act(ids.admin, "APPROVE", { reference: undefined });
-    expect(noMinute.status).toBe(400);
-    expect(await noMinute.json()).toMatchObject({ code: "EVIDENCE_REQUIRED" });
-    expect((await act(ids.admin, "APPROVE", { reference: "SEN/2026/11/07" })).status).toBe(200); // 6 -> 7
-
-    expect((await act(ids.super, "APPROVE")).status).toBe(200); // 7 -> 8
-    expect((await act(ids.admin, "APPROVE")).status).toBe(200); // 8 -> 9
-    expect((await act(ids.super, "APPROVE")).status).toBe(200); // 9 -> 10
-    expect(await state()).toEqual({ currentPhase: 10, status: "APPROVED" });
+    // N4: Senate and the Babcock Press phases act once on the whole bulletin
+    // (tests/integration/edition.test.ts); the programme takes no more steps.
+    for (const user of [ids.admin, ids.super]) {
+      expect((await act(user, "APPROVE", { reference: "SEN/2026/11/07" })).status).toBe(409);
+    }
   });
 
   it("wrote exactly one permanent ledger row per state change", async () => {
@@ -5264,23 +5250,19 @@ describe("Priority 1 proof on a fresh draft", () => {
       where: { submissionId: draftId },
       orderBy: { transitionedAt: "asc" },
     });
-    // Submit plus seven approvals (vetting goes straight to Consolidation, R4); refusals wrote nothing.
+    // Submit plus three approvals (vetting goes straight to Consolidation, R4;
+    // Consolidated at 6, N4); refusals wrote nothing.
     expect(ledger.map((row) => [row.fromPhase, row.toPhase])).toEqual([
       [1, 2],
       [2, 3],
       [3, 5],
       [5, 6],
-      [6, 7],
-      [7, 8],
-      [8, 9],
-      [9, 10],
     ]);
     for (const [index, row] of ledger.entries()) {
       expect(row.actorRole, `row ${index}`).not.toBeNull();
       expect(row.contentHash, `row ${index}`).toMatch(/^[0-9a-f]{64}$/);
       if (index > 0) expect(row.performedById).not.toBe(ledger[index - 1].performedById);
     }
-    expect(ledger.find((row) => row.fromPhase === 6)?.reference).toBe("SEN/2026/11/07");
     expect(ledger.every((row) => row.graceOverride === null)).toBe(true);
 
     // No edit or delete path: the database refuses them.
@@ -5297,8 +5279,8 @@ describe("Priority 1 proof on a fresh draft", () => {
     await expect(
       prisma.submission.update({ where: { id: draftId }, data: { currentPhase: 1, status: "DRAFT" } }),
     ).rejects.toThrow(/phase_transitions row/);
-    expect(await ledgerRows()).toBe(8);
-    expect(await state()).toEqual({ currentPhase: 10, status: "APPROVED" });
+    expect(await ledgerRows()).toBe(4);
+    expect(await state()).toEqual({ currentPhase: 6, status: "APPROVED" });
   });
 });
 

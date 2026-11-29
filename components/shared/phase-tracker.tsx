@@ -8,15 +8,22 @@ import { PHASES, TOTAL_PHASES } from "@/lib/submissions/phases";
  * Full stepper on wide screens; a compact bar with the current phase on small ones.
  */
 export function PhaseTracker({
-  currentPhase,
+  currentPhase: programmePhase,
   status,
+  edition,
   className,
 }: {
   currentPhase: number;
   status: SubmissionStatus;
+  /** N4: for a Consolidated programme, where the whole bulletin is. */
+  edition?: { phase: number; locked: boolean } | null;
   className?: string;
 }) {
-  const finished = status === "APPROVED";
+  // N4: approved at Consolidation, a programme is Consolidated and follows
+  // the whole bulletin through Phases 6 to 10.
+  const consolidated = status === "APPROVED" && programmePhase >= 6;
+  const currentPhase = consolidated ? Math.max(programmePhase, edition?.phase ?? programmePhase) : programmePhase;
+  const finished = consolidated ? Boolean(edition?.locked) : status === "APPROVED";
   const needsCorrections = status === "CORRECTIONS_REQUIRED";
   const current = PHASES.find((p) => p.number === currentPhase);
   const percent = finished
@@ -31,7 +38,9 @@ export function PhaseTracker({
             "All phases complete"
           ) : (
             <>
-              Phase {currentPhase} of {TOTAL_PHASES}:{" "}
+              {consolidated && <span className="mr-1">Consolidated.</span>}
+              Phase {currentPhase} of {TOTAL_PHASES}
+              {consolidated ? " for the whole bulletin" : ""}:{" "}
               <span className="text-primary">{current?.name}</span>
               {current && (
                 <span className="ml-1 text-xs font-normal text-muted-foreground">
