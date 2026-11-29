@@ -6185,7 +6185,7 @@ describe("the quick start's help details (H1)", () => {
     await prisma.user.deleteMany({ where: { id: "h1-officer" } });
   });
 
-  it("names the DAP officer for the person's own school only", async () => {
+  it("names the DAP officer for the person's own programmes only", async () => {
     await prisma.user.create({
       data: {
         id: "h1-officer",
@@ -6200,14 +6200,15 @@ describe("the quick start's help details (H1)", () => {
     });
     authState.userId = ids.hod;
     const forHead = await (await readHelpDetails()).json();
-    expect(forHead.officer).toEqual({ name: "Mrs. Ada Officer", email: "h1-officer@babcock.edu.ng", whatsapp: "+2348030000001" });
+    // With no officer named for the programme (D1), the school's.
+    expect(forHead.officer).toMatchObject({ name: "Mrs. Ada Officer", email: "h1-officer@babcock.edu.ng", whatsapp: "+2348030000001" });
 
-    // A Head in another school doesn't get this officer.
-    await prisma.user.update({ where: { id: ids.hod }, data: { schoolId: ids.schoolB } });
+    // A Head whose department is in another school doesn't get this officer.
+    await prisma.user.update({ where: { id: ids.hod }, data: { schoolId: ids.schoolB, departmentId: ids.departmentB } });
     try {
       expect((await (await readHelpDetails()).json()).officer).toBeNull();
     } finally {
-      await prisma.user.update({ where: { id: ids.hod }, data: { schoolId: ids.schoolA } });
+      await prisma.user.update({ where: { id: ids.hod }, data: { schoolId: ids.schoolA, departmentId: ids.departmentA } });
     }
   });
 });

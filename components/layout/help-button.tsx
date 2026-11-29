@@ -3,7 +3,8 @@
 /**
  * The help panel (work order task H1): a quick start for the person's role in
  * the exact words of the screens, their current deadline and next
- * checkpoint, the DAP officer for their school, and the Academic Policy (H9).
+ * checkpoint, the DAP officer for each of their programmes (D1), and the
+ * Academic Policy (H9).
  * It opens from the top bar on every page (H3).
  */
 import { useEffect, useState } from "react";
@@ -25,8 +26,8 @@ import { SIGN_IN_STEP, quickStartFor } from "@/lib/help/quick-start";
 import { welcomeTourFor } from "@/lib/help/welcome-tour";
 import { openWelcomeTour } from "@/components/help/welcome-tour";
 
-type Officer = { name: string; email: string; whatsapp: string | null };
-type HelpDetails = { officer: Officer | null; generalHelp: string | null; cycle: string | null; submitOpens: string | null };
+type Officer = { name: string; email: string; whatsapp: string | null; programmes?: string[] };
+type HelpDetails = { officer: Officer | null; officers?: Officer[]; generalHelp: string | null; cycle: string | null; submitOpens: string | null };
 type Desk = { label: string; headline: string; dueLine: string; nextLine: string | null } | null;
 
 function Step({ text }: { text: string }) {
@@ -116,29 +117,35 @@ export function HelpButton() {
 
           {!isAcademicPlanning && (
             <section className="space-y-2">
-              <h3 className="font-semibold text-base">Your DAP officer</h3>
-              {details?.officer ? (
-                <div className="space-y-1.5 rounded-lg border p-3">
-                  <p className="flex items-center gap-2 font-medium text-foreground">
-                    <UserRound className="h-4 w-4 text-primary" aria-hidden="true" />
-                    {details.officer.name}
-                  </p>
-                  <a className="flex items-center gap-2 text-primary underline-offset-2 hover:underline" href={`mailto:${details.officer.email}`}>
-                    <Mail className="h-4 w-4" aria-hidden="true" />
-                    {details.officer.email}
-                  </a>
-                  {details.officer.whatsapp && (
-                    <a
-                      className="flex items-center gap-2 text-primary underline-offset-2 hover:underline"
-                      href={whatsappLink(details.officer.whatsapp)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                      WhatsApp {details.officer.whatsapp}
+              {/* D1 and O2: the officer in charge of each of your programmes. */}
+              <h3 className="font-semibold text-base">{(details?.officers?.length ?? 0) > 1 ? "Your DAP officers" : "Your DAP officer"}</h3>
+              {(details?.officers?.length ? details.officers : details?.officer ? [details.officer] : []).length ? (
+                (details?.officers?.length ? details.officers : [details!.officer!]).map((officer) => (
+                  <div key={officer.email} className="space-y-1.5 rounded-lg border p-3">
+                    <p className="flex items-center gap-2 font-medium text-foreground">
+                      <UserRound className="h-4 w-4 text-primary" aria-hidden="true" />
+                      {officer.name}
+                    </p>
+                    {(details?.officers?.length ?? 0) > 1 && officer.programmes?.length ? (
+                      <p className="text-xs text-muted-foreground">For {officer.programmes.join(", ")}</p>
+                    ) : null}
+                    <a className="flex items-center gap-2 text-primary underline-offset-2 hover:underline" href={`mailto:${officer.email}`}>
+                      <Mail className="h-4 w-4" aria-hidden="true" />
+                      {officer.email}
                     </a>
-                  )}
-                </div>
+                    {officer.whatsapp && (
+                      <a
+                        className="flex items-center gap-2 text-primary underline-offset-2 hover:underline"
+                        href={whatsappLink(officer.whatsapp)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                        WhatsApp {officer.whatsapp}
+                      </a>
+                    )}
+                  </div>
+                ))
               ) : (
                 <p className="text-muted-foreground">
                   {details?.generalHelp ?? "Contact the Directorate of Academic Planning."}

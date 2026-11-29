@@ -216,11 +216,17 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
     );
   }
 
-  // Academic Planning: the vetting queue (Phase 3 on), for an officer's own
-  // school when the roster links them to one.
+  // Academic Planning: the vetting queue (Phase 3 on), for the programmes an
+  // officer is in charge of (D1), else their school's when the roster links
+  // them to one.
   if (user.role === "ADMIN" || user.role === "SUPER_ADMIN") {
+    const inCharge = user.role === "ADMIN" ? await prisma.programme.count({ where: { dapOfficerId: user.id } }) : 0;
     const scope: Prisma.SubmissionWhereInput =
-      user.role === "ADMIN" && user.schoolId ? { programme: { department: { schoolId: user.schoolId } } } : {};
+      inCharge > 0
+        ? { programme: { dapOfficerId: user.id } }
+        : user.role === "ADMIN" && user.schoolId
+          ? { programme: { department: { schoolId: user.schoolId } } }
+          : {};
     // N1: an officer's queue is the programmes given to them (and their
     // school's ones nobody has yet); a Super Administrator sees all.
     const queue: Prisma.SubmissionWhereInput =

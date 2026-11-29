@@ -13,6 +13,8 @@ const SHEETS: { name: RosterSheet; unit: string | null; title: string; fullName:
   { name: "General Education desk", unit: null, title: "Title", fullName: "Full name", email: "Email", acting: null },
   // R5 (D1, DEC15): the Babcock Press production lead and team, and the
   // Registry's Senate desk. Rosters from before R5 have no such sheets.
+  // D1: the DAP officer in charge of each programme (one officer, many rows).
+  { name: "Programme officers", unit: "Programme code", title: "Officer title", fullName: "Officer full name", email: "Officer email", acting: null, optional: true },
   { name: "Babcock Press", unit: null, title: "Title", fullName: "Full name", email: "Email", acting: null, optional: true },
   { name: "Registry", unit: null, title: "Title", fullName: "Full name", email: "Email", acting: null, optional: true },
 ];

@@ -171,3 +171,52 @@ describe("R5: Babcock Press and the Registry on the roster (D1, D8, D10)", () =>
     expect(plan.problems[0].message).toMatch(/babcock\.edu\.ng/);
   });
 });
+
+describe("D1: DAP officers in charge of programmes", () => {
+  const officerRow = (programme: string, rowNumber: number, email = "c.eti@babcock.edu.ng") =>
+    row({ sheet: "Programme officers", rowNumber, unitCode: programme, title: "Mr.", fullName: "Chibundu Eti", email, acting: "" });
+
+  it("lists one officer for several programmes, in any department, as Academic Planning", () => {
+    const plan = planRoster([officerRow("JSEH-EDU-CSE", 2), officerRow("JSEH-EDU-HED", 3)], platform());
+    expect(plan.problems).toEqual([]);
+    expect(plan.people).toHaveLength(1);
+    expect(plan.people[0]).toMatchObject({
+      role: "ADMIN",
+      schoolId: null,
+      departmentId: null,
+      programmeIds: [],
+      officerProgrammeIds: ["p-cse", "p-hed"],
+      action: "create",
+    });
+  });
+
+  it("turns a test Head's account into the officer's, and says what changes", () => {
+    const tester = {
+      id: "u-tester",
+      email: "c.eti@babcock.edu.ng",
+      firstName: "Chibundu",
+      lastName: "Eti",
+      role: "HOD" as const,
+      isActive: true,
+      title: "Mr.",
+      whatsapp: null,
+      isActing: false,
+      schoolId: "s-jseh",
+      departmentId: "d-edu",
+      programmeIds: [],
+    };
+    const plan = planRoster([officerRow("JSEH-EDU-CSE", 2)], platform([tester]));
+    expect(plan.people[0].action).toBe("update");
+    expect(plan.people[0].changes).toEqual(expect.arrayContaining(["role HOD to ADMIN", "school", "department", "programmes in charge"]));
+    // Already in charge, and already Academic Planning: nothing to do.
+    const settled = platform([{ ...tester, role: "ADMIN", schoolId: null, departmentId: null }]);
+    settled.programmes = settled.programmes.map((programme) => ({ ...programme, dapOfficerId: programme.id === "p-cse" ? "u-tester" : null }));
+    expect(planRoster([officerRow("JSEH-EDU-CSE", 2)], settled).people[0].action).toBe("unchanged");
+  });
+
+  it("refuses an unknown programme code, and the same person on another sheet", () => {
+    expect(planRoster([officerRow("NOPE-XXX-YYY", 2)], platform()).problems[0].message).toMatch(/No unit has the code/);
+    const twice = planRoster([officerRow("JSEH-EDU-CSE", 2), row({ sheet: "General Education desk", unitCode: "", email: "c.eti@babcock.edu.ng" })], platform());
+    expect(twice.problems.some((problem) => /listed 2 times/.test(problem.message))).toBe(true);
+  });
+});

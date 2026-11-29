@@ -15,7 +15,7 @@ import { SHELL_END, SHELL_START, button, escapeHtml } from "@/lib/email/notifica
 import type { Countdown } from "@/lib/calendar/countdown";
 import { deskCountdown, loadActiveCycleCalendar } from "@/lib/calendar/desk";
 import { UNIVERSITY_DOMAIN, isUniversityEmail } from "@/lib/sign-in-access";
-import { dapOfficerFor } from "@/lib/people/officers";
+import { dapOfficersForUser } from "@/lib/people/officers";
 import { recordActivity } from "@/lib/activity-log";
 
 const ROLE_NAMES: Record<string, string> = {
@@ -36,13 +36,15 @@ export type InvitationPerson = {
   unit: string;
 };
 
-export type HelpContact = { name: string; email: string; whatsapp: string | null };
+export type HelpContact = { name: string; email: string; whatsapp: string | null; programmes?: string[] };
 
 export type InvitationContext = {
   siteUrl: string;
   deadline: Countdown | null;
   launchSession?: string | null;
   helpContact?: HelpContact | null;
+  /** D1: when a person's programmes have different officers, each of them. */
+  helpContacts?: HelpContact[];
   generalHelp?: string | null;
   replyTo?: string | null;
 };
@@ -55,9 +57,10 @@ export function invitationEmail(person: InvitationPerson, context: InvitationCon
   const deadline = context.deadline
     ? `${context.deadline.label}: ${context.deadline.dueLine.replace(/^Due /, "due ")} (${context.deadline.headline.toLowerCase()})`
     : null;
-  const help = context.helpContact
-    ? `${context.helpContact.name}, ${context.helpContact.email}${context.helpContact.whatsapp ? `, WhatsApp ${context.helpContact.whatsapp}` : ""}`
-    : (context.generalHelp ?? null);
+  const contact = (person: HelpContact, named: boolean) =>
+    `${person.name}, ${person.email}${person.whatsapp ? `, WhatsApp ${person.whatsapp}` : ""}${named && person.programmes?.length ? ` (${person.programmes.join(", ")})` : ""}`;
+  const contacts = context.helpContacts?.length ? context.helpContacts : context.helpContact ? [context.helpContact] : [];
+  const help = contacts.length ? contacts.map((person) => contact(person, contacts.length > 1)).join("; ") : (context.generalHelp ?? null);
 
   const intro =
     `Dear ${greeting}, the Directorate of Academic Planning has set up your desk on the Academic Bulletin Review System for the 2027-2031 Bulletin, as ${role}, ${person.unit}.` +
@@ -112,7 +115,7 @@ ${SHELL_END}`;
   };
 }
 
-/** The person's unit in words, and the DAP officer for their school. */
+/** The person's unit in words, and the DAP officers for their programmes. */
 async function loadPerson(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -139,9 +142,14 @@ async function loadPerson(userId: string) {
       : (user.role === "PROGRAMME_COORDINATOR" || user.role === "COMMITTEE_MEMBER") && user.programmeAssignments.length
         ? user.programmeAssignments.map((item) => item.programme.name).join(", ")
         : (user.department?.name ?? "your department");
-  // The DAP officer named for the school on the roster (task D1).
-  const officer = await dapOfficerFor(user.schoolId);
-  return { user, unit, officer };
+  // D1: the officer in charge of each of their programmes (else the school's).
+  const officers = await dapOfficersForUser({
+    role: user.role,
+    schoolId: user.schoolId,
+    departmentId: user.departmentId,
+    programmeIds: user.programmeAssignments.map((item) => item.programmeId),
+  });
+  return { user, unit, officer: officers[0] ?? null, officers };
 }
 
 export type InvitationResult = { userId: string; email: string; sent: boolean; reason?: string };
@@ -150,7 +158,7 @@ export type InvitationResult = { userId: string; email: string; sent: boolean; r
 export async function sendInvitation(userId: string, now: Date = new Date()): Promise<InvitationResult> {
   const loaded = await loadPerson(userId);
   if (!loaded) return { userId, email: "", sent: false, reason: "No such person." };
-  const { user, unit, officer } = loaded;
+  const { user, unit, officer, officers } = loaded;
   if (!user.isActive) return { userId, email: user.email, sent: false, reason: "The account is deactivated." };
   if (!(INVITATIONS.roles as readonly string[]).includes(user.role)) {
     return { userId, email: user.email, sent: false, reason: "Invitations are for Heads, coordinators and Deans." };
@@ -181,6 +189,7 @@ export async function sendInvitation(userId: string, now: Date = new Date()): Pr
         : null,
       launchSession: process.env.INVITATION_LAUNCH_SESSION?.trim() || null,
       helpContact: officer,
+      helpContacts: officers,
       generalHelp: process.env.INVITATION_HELP_CONTACT?.trim() || null,
       replyTo: process.env.INVITATION_REPLY_TO?.trim() || null,
     },

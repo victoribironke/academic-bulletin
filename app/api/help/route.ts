@@ -2,21 +2,22 @@ import { calendarNow } from "@/lib/clock";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireApiUser } from "@/lib/api-auth";
-import { dapOfficerFor } from "@/lib/people/officers";
+import { dapOfficersForUser } from "@/lib/people/officers";
 import { formatOpeningDate } from "@/lib/submissions/submission-window";
 import { couldNot } from "@/lib/messages";
 
 /**
  * GET /api/help: what the quick start (task H1) needs beyond the steps: the
- * DAP officer for the person's school (name, email, WhatsApp), the general
+ * DAP officers for the person's programmes (name, email, WhatsApp, and which
+ * programmes each looks after; D1), the general
  * help contact, and when "Submit to School" opens in the current cycle.
  */
 export async function GET() {
   try {
     const auth = await requireApiUser();
     if (!auth.ok) return auth.response;
-    const [officer, cycle] = await Promise.all([
-      dapOfficerFor(auth.user.schoolId),
+    const [officers, cycle] = await Promise.all([
+      dapOfficersForUser(auth.user),
       prisma.reviewCycle.findFirst({
         where: { isActive: true, archivedAt: null },
         select: { name: true, submissionsOpenAt: true },
@@ -24,7 +25,8 @@ export async function GET() {
       }),
     ]);
     return NextResponse.json({
-      officer,
+      officer: officers[0] ?? null,
+      officers,
       generalHelp: process.env.INVITATION_HELP_CONTACT?.trim() || null,
       cycle: cycle?.name ?? null,
       submitOpens:

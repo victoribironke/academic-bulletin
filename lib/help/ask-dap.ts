@@ -8,6 +8,7 @@
  * callers check isNotSwitchedOn and the pages hide the button.
  */
 import prisma from "@/lib/prisma";
+import { officerForProgramme } from "@/lib/people/officers";
 import { SECTION_TITLES } from "@/lib/submissions/section-titles";
 import { recordActivity } from "@/lib/activity-log";
 import { loadActiveCycleCalendar } from "@/lib/calendar/desk";
@@ -121,7 +122,7 @@ async function workingCalendar(): Promise<WorkingCalendar> {
   return cycle?.calendar ?? { workingWeek: DEFAULT_WORKING_WEEK, holidays: [], breaks: [] };
 }
 
-/** Asks DAP; the officer for the programme's school gets it, and an email. */
+/** Asks DAP; the programme's officer (else its school's) gets it, and an email. */
 export async function askDap(
   submissionId: string,
   askedById: string,
@@ -130,13 +131,12 @@ export async function askDap(
 ): Promise<QuestionView> {
   const draft = await prisma.submission.findUniqueOrThrow({
     where: { id: submissionId },
-    select: { programme: { select: { name: true, department: { select: { schoolId: true } } } } },
+    select: { programmeId: true, programme: { select: { name: true } } },
   });
-  const officer = await prisma.user.findFirst({
-    where: { role: "ADMIN", isActive: true, schoolId: draft.programme.department.schoolId },
-    select: { id: true, email: true, firstName: true },
-    orderBy: { createdAt: "asc" },
-  });
+  const inCharge = await officerForProgramme(draft.programmeId);
+  const officer = inCharge
+    ? await prisma.user.findUnique({ where: { id: inCharge.id }, select: { id: true, email: true, firstName: true } })
+    : null;
   const dueAt = answerDueBy(now, await workingCalendar());
   const field = input.field?.trim().slice(0, 100) || null;
   const created = await prisma.$transaction(async (tx) => {

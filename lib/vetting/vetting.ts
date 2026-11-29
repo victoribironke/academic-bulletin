@@ -12,6 +12,7 @@
  */
 import type { Prisma, SubmissionStatus } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { officerForProgramme } from "@/lib/people/officers";
 import { runChecks } from "@/lib/checks/run";
 
 export const CHECKLIST_ITEMS = [
@@ -67,28 +68,17 @@ export function checklistDone(checklist: Checklist): { done: number; total: numb
   return { done, total: CHECKLIST_ITEMS.length, complete: done === CHECKLIST_ITEMS.length };
 }
 
-/** The school's DAP officer, to give a programme arriving for vetting. */
-export async function defaultOfficerId(schoolId: string): Promise<string | null> {
-  const officer = await prisma.user.findFirst({
-    where: { role: "ADMIN", isActive: true, schoolId },
-    orderBy: { createdAt: "asc" },
-    select: { id: true },
-  });
-  return officer?.id ?? null;
-}
-
-/** Gives a programme that has just arrived at vetting to its school's officer, unless it has one. */
+/**
+ * Gives a programme that has just arrived at vetting to its DAP officer (the
+ * one in charge of the programme, else its school's), unless it has one.
+ */
 export async function assignOnArrival(tx: Prisma.TransactionClient, submissionId: string): Promise<void> {
   const submission = await tx.submission.findUnique({
     where: { id: submissionId },
-    select: { vettingOfficerId: true, programme: { select: { department: { select: { schoolId: true } } } } },
+    select: { vettingOfficerId: true, programmeId: true },
   });
   if (!submission || submission.vettingOfficerId) return;
-  const officer = await tx.user.findFirst({
-    where: { role: "ADMIN", isActive: true, schoolId: submission.programme.department.schoolId },
-    orderBy: { createdAt: "asc" },
-    select: { id: true },
-  });
+  const officer = await officerForProgramme(submission.programmeId, tx);
   if (officer) await tx.submission.update({ where: { id: submissionId }, data: { vettingOfficerId: officer.id, vettingAssignedAt: new Date() } });
 }
 

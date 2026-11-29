@@ -198,14 +198,20 @@ model Programme {
 
   // Foreign Keys
   departmentId String
+  /// D1: the DAP officer in charge of this programme ("Bulletin and programme
+  /// support"). Ask DAP, vetting and the help panel use them; with none, the
+  /// officer the roster names for the programme's school.
+  dapOfficerId String?
 
   // Relations
   department       Department        @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  dapOfficer       User?             @relation("ProgrammeDapOfficer", fields: [dapOfficerId], references: [id], onDelete: SetNull)
   submissions      Submission[]
   programmeCourses ProgrammeCourse[] // Courses linked to this programme
   userAssignments  UserProgramme[]
 
   @@unique([name, departmentId])
+  @@index([dapOfficerId])
   @@map("programmes")
 }
 
@@ -431,6 +437,7 @@ model User {
   registryVersionsMade    MasterCourseVersion[]    @relation("RegistryVersionAuthor")
   vettingQueue            Submission[]             @relation("VettingOfficer")
   editionEvents           EditionEvent[]           @relation("EditionEventActor")
+  officerProgrammes       Programme[]              @relation("ProgrammeDapOfficer")
 
   @@map("users")
 }

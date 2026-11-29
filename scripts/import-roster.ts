@@ -50,7 +50,7 @@ async function main() {
   const [schools, departments, programmes, users, lookups] = await Promise.all([
     prisma.school.findMany({ select: { id: true, code: true, name: true } }),
     prisma.department.findMany({ select: { id: true, code: true, name: true, schoolId: true } }),
-    prisma.programme.findMany({ select: { id: true, code: true, name: true, departmentId: true } }),
+    prisma.programme.findMany({ select: { id: true, code: true, name: true, departmentId: true, dapOfficerId: true } }),
     prisma.user.findMany({
       select: {
         id: true, email: true, firstName: true, lastName: true, role: true, isActive: true,

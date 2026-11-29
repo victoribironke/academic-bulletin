@@ -26,6 +26,7 @@ export type RosterSheet =
   | "Programme coordinators"
   | "DAP officers"
   | "General Education desk"
+  | "Programme officers"
   | "Babcock Press"
   | "Registry";
 
@@ -52,6 +53,8 @@ const ROLE_BY_SHEET: Record<RosterSheet, RosterRole> = {
   // DAP runs the General Education desk until it names a unit (DEC8).
   "DAP officers": "ADMIN",
   "General Education desk": "ADMIN",
+  // D1: the officer in charge of a programme, listed once per programme.
+  "Programme officers": "ADMIN",
   // R5: Babcock Press owns Phases 7 to 10 (D8); the Registry reads the Senate pack (D10).
   "Babcock Press": "PRESS",
   Registry: "REGISTRY",
@@ -71,6 +74,8 @@ export type PersonPlan = {
   departmentId: string | null;
   /** A coordinator's programmes (one or more); empty for everyone else. */
   programmeIds: string[];
+  /** D1: the programmes this officer is in charge of (programmes.dapOfficerId). */
+  officerProgrammeIds: string[];
   unitLabel: string;
   existingUserId: string | null;
   action: "create" | "update" | "unchanged";
@@ -87,7 +92,7 @@ export type RosterPlan = {
 export type RosterPlatform = {
   schools: { id: string; code: string; name: string }[];
   departments: { id: string; code: string; name: string; schoolId: string }[];
-  programmes: { id: string; code: string; name: string; departmentId: string }[];
+  programmes: { id: string; code: string; name: string; departmentId: string; dapOfficerId?: string | null }[];
   users: {
     id: string;
     email: string;
@@ -163,7 +168,8 @@ export function planRoster(rows: RosterRow[], platform: RosterPlatform): RosterP
     else if (!isUniversityEmail(email)) issues.push(`${email} is not a ${UNIVERSITY_DOMAIN} address.`);
     const duplicates = email ? (rowsByEmail.get(email) ?? []) : [];
     const coordinatorOfSeveral = duplicates.every((item) => item.sheet === "Programme coordinators");
-    if (duplicates.length > 1 && !coordinatorOfSeveral) {
+    const officerOfSeveral = duplicates.every((item) => item.sheet === "Programme officers");
+    if (duplicates.length > 1 && !coordinatorOfSeveral && !officerOfSeveral) {
       issues.push(
         `${email} is listed ${duplicates.length} times (${duplicates.map((item) => `${item.sheet} row ${item.rowNumber}`).join(", ")}); each person once.`,
       );
@@ -187,7 +193,7 @@ export function planRoster(rows: RosterRow[], platform: RosterPlatform): RosterP
       const lookup =
         row.sheet === "Heads of Department"
           ? platform.lookups.department
-          : row.sheet === "Programme coordinators"
+          : row.sheet === "Programme coordinators" || row.sheet === "Programme officers"
             ? platform.lookups.programme
             : platform.lookups.school;
       const found = code ? lookup.resolve(code) : undefined;
@@ -199,6 +205,11 @@ export function planRoster(rows: RosterRow[], platform: RosterPlatform): RosterP
           departmentId = department.id;
           schoolId = department.schoolId;
           unitLabel = `${department.code} ${department.name}`;
+        } else if (row.sheet === "Programme officers") {
+          // An Academic Planning officer: in charge of the programme, not part of its unit.
+          const programme = programmeById.get(found.id)!;
+          programmeId = programme.id;
+          unitLabel = `${programme.code} ${programme.name}`;
         } else if (row.sheet === "Programme coordinators") {
           const programme = programmeById.get(found.id)!;
           programmeId = programme.id;
@@ -234,11 +245,24 @@ export function planRoster(rows: RosterRow[], platform: RosterPlatform): RosterP
       whatsapp: whatsapp ?? null,
       schoolId,
       departmentId,
-      programmeIds: programmeId ? [programmeId] : [],
+      programmeIds: programmeId && row.sheet !== "Programme officers" ? [programmeId] : [],
+      officerProgrammeIds: programmeId && row.sheet === "Programme officers" ? [programmeId] : [],
     };
+    const inChargeAlready = (userId: string | undefined, id: string | null) =>
+      Boolean(userId && id && programmeById.get(id)?.dapOfficerId === userId);
 
-    // A coordinator listed again for another programme joins the first row.
+    // A coordinator listed again for another programme joins the first row;
+    // so does an officer in charge of several programmes.
     const earlier = people.find((person) => person.email === email);
+    if (earlier && row.sheet === "Programme officers") {
+      earlier.officerProgrammeIds.push(...planned.officerProgrammeIds);
+      earlier.unitLabel = `${earlier.unitLabel}; ${unitLabel}`;
+      if (earlier.existingUserId && !inChargeAlready(earlier.existingUserId, programmeId)) {
+        if (!earlier.changes.includes("programmes in charge")) earlier.changes.push("programmes in charge");
+        earlier.action = "update";
+      }
+      continue;
+    }
     if (earlier) {
       if (earlier.departmentId !== departmentId) {
         problems.push({
@@ -261,8 +285,9 @@ export function planRoster(rows: RosterRow[], platform: RosterPlatform): RosterP
       if (existing.role !== role) changes.push(`role ${existing.role} to ${role}`);
       if (existing.schoolId !== schoolId) changes.push("school");
       if (existing.departmentId !== departmentId) changes.push("department");
-      if (programmeId && !existing.programmeIds.includes(programmeId)) changes.push("programme");
-      if (!programmeId && existing.programmeIds.length > 0) changes.push("programmes removed");
+      if (planned.programmeIds.length && !existing.programmeIds.includes(programmeId!)) changes.push("programme");
+      if (!planned.programmeIds.length && existing.programmeIds.length > 0) changes.push("programmes removed");
+      if (planned.officerProgrammeIds.length && !inChargeAlready(existing.id, programmeId)) changes.push("programmes in charge");
       if (existing.firstName !== planned.firstName || existing.lastName !== planned.lastName) changes.push("name");
       if ((existing.title ?? null) !== planned.title) changes.push("title");
       if ((existing.whatsapp ?? null) !== planned.whatsapp) changes.push("WhatsApp number");
@@ -353,6 +378,10 @@ export async function applyRoster(
     } else {
       await tx.user.create({ data: { id: userId, ...data } });
       created += 1;
+    }
+    // D1: the programmes this officer is in charge of.
+    if (person.officerProgrammeIds.length > 0) {
+      await tx.programme.updateMany({ where: { id: { in: person.officerProgrammeIds } }, data: { dapOfficerId: userId } });
     }
     for (const programmeId of person.programmeIds) {
       await tx.userProgramme.upsert({
