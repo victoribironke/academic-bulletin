@@ -147,8 +147,8 @@ footer { font-size: 0.86rem; color: var(--muted); display: grid; gap: 0.4rem; bo
     <p class="lede">Every task in the work order, release by release: what is live on academicplanning.app, what is built and waiting to run, and what each remaining task is waiting on.</p>
     <div class="meta">
       <span class="deadline">R0 launch due Wednesday, November 25, 6:00 pm WAT <strong id="countdown"></strong></span>
-      <span>Updated Sunday, November 29, 2026, 10:30 am WAT</span>
-      <span>Live code: <span class="mono">9e6d654</span></span>
+      <span>Updated Sunday, November 29, 2026, 12:15 pm WAT</span>
+      <span>Live code: <span class="mono">deb8e62</span></span>
     </div>
     <div class="legend" aria-label="What the statuses mean">
       <span><b class="pill s-live">Live</b> built and working on the live site</span>
@@ -215,7 +215,7 @@ footer { font-size: 0.86rem; color: var(--muted); display: grid; gap: 0.4rem; bo
       <div class="panel">
         <h3>Your decisions</h3>
         <ul class="plain">
-          <li><span class="t">Keep room for live backups</span><span class="when you">Before each new backup</span><span class="d">Railway allows 10 backups per volume and its daily schedule always keeps 6 days (no shorter option). At your word the oldest manual backups are deleted first: November 24 (three), November 25 (two) and November 26 16:00 so far. Now 4 manual (November 27 05:51 and 16:21, November 29 09:28 before R3 and 10:14 before R4) and 6 daily. The next one to delete is November 27 05:51 (each delete asks for your authenticator code).</span></li>
+          <li><span class="t">Keep room for live backups</span><span class="when you">Before each new backup</span><span class="d">Railway allows 10 backups per volume and its daily schedule always keeps 6 days (no shorter option). At your word the oldest manual backups are deleted first: November 24 (three), November 25 (two), November 26 16:00 and November 27 05:51 so far. Now 4 manual (November 27 16:21, November 29 09:28 before R3, 10:14 before R4 and 11:05 before R5) and 6 daily. The next one to delete is November 27 16:21 (a delete may ask for your authenticator code).</span></li>
           <li><span class="t">Send the DAP note</span><span class="when you">Today</span><span class="d">Drafted on November 23: the 3 department names, the 14 rows without units, the two swap-ins, AGX 503.</span></li>
           <li><span class="t">Say yes to each live step above</span><span class="when you">Tue to Wed</span><span class="d">I ask before each one, with the test-site result.</span></li>
           <li><span class="t">Invitation settings</span><span class="when you">Before Thu 8:00 am</span><span class="d">Reply-to address, launch session time and link, help contact.</span></li>
@@ -410,15 +410,15 @@ const GROUPS = [
     ["N3", "Show only what changed", "CODE", "live", "Live since November 29 (9e6d654): the text is kept when a programme is sent back (by the Dean or DAP); on resubmission the reviewer sees What changed since the return, item by item (each revision item with the changes made for it, words added and removed marked), then any other changes. The Head sees the same as Your changes since the return.", ""],
   ]},
   { key: "r5", code: "R5", short: "Fri, Apr 9, 2027", name: "Publication", date: "Friday, April 9, 2027", sub: "Phase 5 opens on April 19, 2027.", items: [
-    ["C7", "Re-plan from the Senate date", "CODE", "todo", "", ""],
-    ["D8", "Babcock Press role", "CODE+DAP", "todo", "", ""],
-    ["D10", "Registry role for Senate", "CODE", "todo", "", ""],
-    ["N4", "Phases 6 to 10 once for the whole bulletin", "CODE", "todo", "", ""],
-    ["N5", "Bulletin generator", "CODE", "todo", "", ""],
-    ["N6", "Senate record", "CODE", "todo", "", ""],
-    ["N7", "Babcock Press workspace", "CODE", "todo", "", ""],
-    ["N8", "Digital publication record", "CODE", "todo", "", ""],
-    ["N9", "Errata and archiving", "CODE", "todo", "", ""],
+    ["C7", "Re-plan from the Senate date", "CODE", "live", "Live since November 29 (deb8e62): when DAP records the Senate vote, the app re-plans Copy-Editing, Typesetting and Proofs, and Digital Publication from the next working day to Wednesday, June 30, 2027, in the ratio 1 to 1.5 to 1.5 with at least 2 working days each, skipping holidays. A vote on June 11 gives June 14 to 16, June 17 to 23 and June 24 to 30; a vote on June 18 gives June 21 to 22, June 23 to 25 and June 28 to 30. Babcock Press is emailed the new dates; with fewer than 6 working days left, DAP and Babcock Press are alerted at once.", ""],
+    ["D8", "Babcock Press role", "CODE+DAP", "live", "Live since November 29 (deb8e62): a Babcock Press role (university email) that owns Phases 7 to 10 on the new Bulletin Edition page: it reads the Senate pack and, after the vote, the approved master and amendments; uploads proofs, the final proof and published files; applies amendments and approved corrections; records where the copies went. It cannot open or change programmes, or act on Phases 1 to 6. DAP still names the production lead and team (DEC15).", ""],
+    ["D10", "Registry role for Senate", "CODE", "live", "Live since November 29 (deb8e62): a read-only Registry role: on the Bulletin Edition page it sees the Senate pack (and can download it), the Senate countdown, and confirms receipt of the pack. DAP still records the Senate decision.", ""],
+    ["N4", "Phases 6 to 10 once for the whole bulletin", "CODE", "live", "Live since November 29 (deb8e62): Approve for Senate now makes a programme Consolidated; it takes no more steps of its own. Senate Approval and the Babcock Press phases act once on the whole bulletin on the Bulletin Edition page (sidebar), with the owner under every step (Babcock Press for 7 to 10). Each programme's phase tracker follows the whole bulletin.", ""],
+    ["N5", "Bulletin generator", "CODE", "live", "Live since November 29 (deb8e62): the whole bulletin and each school's volume in Word and PDF: cover, contents, school and department sections with running headers, credit summaries for each school (W4) and a course index. Made from the Consolidated programmes (the consolidated draft for April 30, 2027) or from any fixed version. A package for Babcock Press: the structured text, the Word file with its styles, a style sheet, every photo with a list of where it goes, the fonts and the numbered changes. In the volumes the university's vision and mission open the volume once.", ""],
+    ["N6", "Senate record", "CODE", "live", "Live since November 29 (deb8e62): DAP locks the Senate pack (the Consolidated programmes and a summary of changes by school, fingerprinted) and Babcock Press and the Registry are emailed. To close Senate Approval DAP records the meeting date, resolution number, the minutes (PDF) and the numbered amendments; recording the vote makes the approved master and starts C7. Programmes Senate refers back return to Consolidation and the pack is locked again.", ""],
+    ["N7", "Babcock Press workspace", "CODE", "live", "Live since November 29 (deb8e62): Press uploads proofs (rounds 1 and 2, even before the vote, DEC14) and DAP comments on each. After the vote the words change only through a Senate amendment or a correction DAP approved; applying one changes the text in the app. A comparison lists every difference between the approved master and the text now, each with the amendment or correction behind it; DAP cannot sign off the final proof while any has none. Copy-Editing closes only with every amendment applied; Typesetting only with DAP's sign-off.", ""],
+    ["N8", "Digital publication record", "CODE", "live", "Live since November 29 (deb8e62): Press (or DAP) records the version, the date the copies went out, the links (full PDF, school PDFs, web edition, staff and student portals) and who received them; Digital Publication closes only with this record. Published PDFs can be kept here too. The public web edition itself (DEC13) is recorded as a link.", ""],
+    ["N9", "Errata and archiving", "CODE", "live", "Live since November 29 (deb8e62): a numbered errata log in Phase 10 (Press or DAP proposes, DAP approves, Press applies), print runs recorded, and DAP locks the cycle by typing LOCK once every erratum is settled; the final text is kept as the starting point for the next cycle and nothing in the edition changes afterwards.", ""],
   ]},
 ];
 

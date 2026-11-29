@@ -291,7 +291,7 @@ function ProgrammesCard({ view }: { view: View }) {
 function CopiesCard({ view }: { view: View }) {
   const options = useMemo(() => {
     const items: { value: string; label: string }[] = [];
-    if (view.canExport.draft) items.push({ value: "draft", label: `${VERSION_LABELS.DRAFT} (made now)` });
+    if (view.canExport.draft && view.programmes.consolidated > 0) items.push({ value: "draft", label: `${VERSION_LABELS.DRAFT} (made now)` });
     for (const version of [...view.versions].reverse()) items.push({ value: version.id, label: version.label });
     if (view.senate && view.desk !== "REGISTRY") items.push({ value: "current", label: `${VERSION_LABELS.CURRENT} (with the changes applied so far)` });
     return items;
@@ -490,6 +490,8 @@ function SenateCard({ view, busy, step, upload }: { view: View; busy: string | n
             ) : null}
             {view.amendments.length > 0 && <p>{view.amendments.length} Senate amendment{view.amendments.length === 1 ? "" : "s"}: see Changes below.</p>}
           </div>
+        ) : !pack ? (
+          view.can.RECORD_SENATE_DECISION && <p className="text-muted-foreground">Senate&apos;s decision is recorded here once the pack is locked.</p>
         ) : (
           view.can.RECORD_SENATE_DECISION && (
             <div className="space-y-3 rounded-md border p-4">
