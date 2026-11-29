@@ -128,9 +128,29 @@ describe("L1: school-wide checks", () => {
     ]);
     expect(findings.filter((finding) => finding.kind === "DUPLICATE_CODE")).toHaveLength(1);
     expect(findings.filter((finding) => finding.kind === "NEAR_IDENTICAL").map((finding) => finding.message)).toEqual([
-      "ECO 101 (Programme b) and ACC 101 (Programme c) have nearly the same description.",
+      "ACC 101 and ECO 101 have nearly the same description (Programme b and Programme c).",
     ]);
     expect(findings.find((finding) => finding.kind === "SEMESTER_LOAD")?.message).toBe("Programme a: 100 level, first semester carries 12 units.");
+  });
+
+  it("lists a pair of codes with nearly the same description once, with every programme it is in", () => {
+    const one = words(30, "one");
+    const two = words(30, "two");
+    const findings = schoolChecks(
+      ["a", "b", "c"].map((id) =>
+        programme(id, [
+          course("EDU 301", { description: { learningOutcomes: [], courseContent: one } }),
+          course("EDU 401", { description: { learningOutcomes: [], courseContent: one } }),
+          course(`X${id.toUpperCase()} 101`, { description: { learningOutcomes: [], courseContent: two + id } }),
+        ]),
+      ),
+    ).filter((finding) => finding.kind === "NEAR_IDENTICAL");
+    expect(findings.map((finding) => finding.message)).toEqual([
+      "EDU 301 and EDU 401 have nearly the same description (Programme a, Programme b and Programme c).",
+      expect.stringMatching(/^XA 101 and XB 101/),
+      expect.stringMatching(/^XA 101 and XC 101/),
+      expect.stringMatching(/^XB 101 and XC 101/),
+    ]);
   });
 
   it("leaves the General Education block alone: it is set centrally", () => {

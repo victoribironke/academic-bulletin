@@ -107,24 +107,29 @@ export function schoolChecks(programmes: SchoolProgrammeInput[]): SchoolFinding[
     }
   }
 
-  // Near-identical descriptions under different codes, anywhere in the school.
+  // Near-identical descriptions under different codes, anywhere in the
+  // school: one finding per pair of codes, naming every programme it is in.
   const described = rows.filter((row) => wordCount(row.content) >= DESCRIPTION_MIN_WORDS);
+  const pairs = new Map<string, { codes: [string, string]; programmes: Map<string, string> }>();
   for (let i = 0; i < described.length; i += 1) {
     for (let j = i + 1; j < described.length; j += 1) {
-      const a = described[i];
-      const b = described[j];
+      const [a, b] = [described[i], described[j]].sort((x, y) => courseCodeKey(x.code).localeCompare(courseCodeKey(y.code)));
       if (courseCodeKey(a.code) === courseCodeKey(b.code)) continue;
       if (similarity(a.content, b.content) < NEAR_IDENTICAL) continue;
-      findings.push({
-        kind: "NEAR_IDENTICAL",
-        key: `NEAR:${courseCodeKey(a.code)}:${a.submissionId}:${courseCodeKey(b.code)}:${b.submissionId}`,
-        message: `${a.code} (${a.name}) and ${b.code} (${b.name}) have nearly the same description.`,
-        programmes: [
-          { submissionId: a.submissionId, name: a.name },
-          ...(a.submissionId === b.submissionId ? [] : [{ submissionId: b.submissionId, name: b.name }]),
-        ],
-      });
+      const key = `${courseCodeKey(a.code)}|${courseCodeKey(b.code)}`;
+      const pair = pairs.get(key) ?? { codes: [a.code, b.code] as [string, string], programmes: new Map<string, string>() };
+      pair.programmes.set(a.submissionId, a.name).set(b.submissionId, b.name);
+      pairs.set(key, pair);
     }
+  }
+  for (const [key, pair] of [...pairs].sort(([x], [y]) => x.localeCompare(y))) {
+    const programmesHere = [...pair.programmes].map(([submissionId, name]) => ({ submissionId, name })).sort((x, y) => x.name.localeCompare(y.name));
+    findings.push({
+      kind: "NEAR_IDENTICAL",
+      key: `NEAR:${key}`,
+      message: `${pair.codes[0]} and ${pair.codes[1]} have nearly the same description (${names(programmesHere)}).`,
+      programmes: programmesHere,
+    });
   }
 
   // Semester loads outside the policy, from each programme's own check (V3).
