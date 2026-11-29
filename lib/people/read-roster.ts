@@ -5,12 +5,16 @@
 import ExcelJS from "exceljs";
 import type { RosterRow, RosterSheet } from "@/lib/people/roster";
 
-const SHEETS: { name: RosterSheet; unit: string | null; title: string; fullName: string; email: string; acting: string | null }[] = [
+const SHEETS: { name: RosterSheet; unit: string | null; title: string; fullName: string; email: string; acting: string | null; optional?: boolean }[] = [
   { name: "Deans", unit: "School code", title: "Dean title", fullName: "Dean full name", email: "Dean email", acting: "Acting" },
   { name: "Heads of Department", unit: "Department code", title: "Head title", fullName: "Head full name", email: "Head email", acting: "Acting" },
   { name: "Programme coordinators", unit: "Programme code", title: "Coordinator title", fullName: "Coordinator full name", email: "Coordinator email", acting: null },
   { name: "DAP officers", unit: "School code", title: "Officer title", fullName: "Officer full name", email: "Officer email", acting: null },
   { name: "General Education desk", unit: null, title: "Title", fullName: "Full name", email: "Email", acting: null },
+  // R5 (D1, DEC15): the Babcock Press production lead and team, and the
+  // Registry's Senate desk. Rosters from before R5 have no such sheets.
+  { name: "Babcock Press", unit: null, title: "Title", fullName: "Full name", email: "Email", acting: null, optional: true },
+  { name: "Registry", unit: null, title: "Title", fullName: "Full name", email: "Email", acting: null, optional: true },
 ];
 
 function text(value: ExcelJS.CellValue): string {
@@ -27,7 +31,10 @@ export async function readRosterWorkbook(path: string): Promise<RosterRow[]> {
   const rows: RosterRow[] = [];
   for (const spec of SHEETS) {
     const sheet = workbook.getWorksheet(spec.name);
-    if (!sheet) throw new Error(`The roster has no "${spec.name}" sheet.`);
+    if (!sheet) {
+      if (spec.optional) continue;
+      throw new Error(`The roster has no "${spec.name}" sheet.`);
+    }
     // Array.from, not map: ExcelJS rows are sparse and map would keep the holes.
     const header = Array.from(sheet.getRow(1).values as ExcelJS.CellValue[], text);
     // Headings may carry a note, e.g. "Dean email (babcock.edu.ng)".

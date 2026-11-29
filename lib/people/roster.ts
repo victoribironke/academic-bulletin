@@ -1,7 +1,7 @@
 /**
  * Importing the roster (work order task D2) from the D1 template: Deans,
- * Heads of Department, programme coordinators, DAP officers and the General
- * Education desk.
+ * Heads of Department, programme coordinators, DAP officers, the General
+ * Education desk, and (R5) Babcock Press and the Registry.
  *
  * - Only babcock.edu.ng addresses.
  * - Each person is linked to their school, department or programme by code
@@ -20,7 +20,17 @@ import { randomUUID } from "node:crypto";
 import { isUniversityEmail, normalizeEmail, UNIVERSITY_DOMAIN } from "@/lib/sign-in-access";
 import type { CodeLookup } from "@/lib/units/code-aliases";
 
-export type RosterSheet = "Deans" | "Heads of Department" | "Programme coordinators" | "DAP officers" | "General Education desk";
+export type RosterSheet =
+  | "Deans"
+  | "Heads of Department"
+  | "Programme coordinators"
+  | "DAP officers"
+  | "General Education desk"
+  | "Babcock Press"
+  | "Registry";
+
+/** Sheets whose people belong to no school, department or programme. */
+const NO_UNIT_SHEETS: RosterSheet[] = ["General Education desk", "Babcock Press", "Registry"];
 
 export type RosterRow = {
   sheet: RosterSheet;
@@ -33,7 +43,7 @@ export type RosterRow = {
   whatsapp: string;
 };
 
-export type RosterRole = Extract<UserRole, "DEAN" | "HOD" | "PROGRAMME_COORDINATOR" | "ADMIN">;
+export type RosterRole = Extract<UserRole, "DEAN" | "HOD" | "PROGRAMME_COORDINATOR" | "ADMIN" | "PRESS" | "REGISTRY">;
 
 const ROLE_BY_SHEET: Record<RosterSheet, RosterRole> = {
   Deans: "DEAN",
@@ -42,6 +52,9 @@ const ROLE_BY_SHEET: Record<RosterSheet, RosterRole> = {
   // DAP runs the General Education desk until it names a unit (DEC8).
   "DAP officers": "ADMIN",
   "General Education desk": "ADMIN",
+  // R5: Babcock Press owns Phases 7 to 10 (D8); the Registry reads the Senate pack (D10).
+  "Babcock Press": "PRESS",
+  Registry: "REGISTRY",
 };
 
 export type PersonPlan = {
@@ -167,9 +180,10 @@ export function planRoster(rows: RosterRow[], platform: RosterPlatform): RosterP
     let schoolId: string | null = null;
     let departmentId: string | null = null;
     let programmeId: string | null = null;
-    let unitLabel = row.sheet === "General Education desk" ? "General Education desk" : "";
+    const noUnit = NO_UNIT_SHEETS.includes(row.sheet);
+    let unitLabel = noUnit ? row.sheet : "";
     const code = row.unitCode.trim();
-    if (row.sheet !== "General Education desk") {
+    if (!noUnit) {
       const lookup =
         row.sheet === "Heads of Department"
           ? platform.lookups.department

@@ -149,3 +149,25 @@ describe("planning the import (D2)", () => {
     expect(superAdmin.problems[0].message).toMatch(/Super Administrator/);
   });
 });
+
+describe("R5: Babcock Press and the Registry on the roster (D1, D8, D10)", () => {
+  it("gives the Press team and the Registry their roles, with no school or department", () => {
+    const plan = planRoster(
+      [
+        row({ sheet: "Babcock Press", rowNumber: 2, unitCode: "", title: "Mr.", fullName: "Tunde Ade", email: "t.ade@babcock.edu.ng", acting: "" }),
+        row({ sheet: "Registry", rowNumber: 2, unitCode: "", title: "Mrs.", fullName: "Bola Ige", email: "b.ige@babcock.edu.ng", acting: "" }),
+      ],
+      platform(),
+    );
+    expect(plan.problems).toEqual([]);
+    expect(plan.people.map((person) => [person.role, person.schoolId, person.departmentId, person.unitLabel])).toEqual([
+      ["PRESS", null, null, "Babcock Press"],
+      ["REGISTRY", null, null, "Registry"],
+    ]);
+  });
+
+  it("still asks for a university address", () => {
+    const plan = planRoster([row({ sheet: "Babcock Press", unitCode: "", email: "press@gmail.com" })], platform());
+    expect(plan.problems[0].message).toMatch(/babcock\.edu\.ng/);
+  });
+});
