@@ -1,7 +1,8 @@
 /**
  * Task L2: Academic Planning's control tower, one view of the whole cycle:
  * all 10 phases with dates and days left; every Head of Department's desk
- * with its status (section 7.2); a school-by-section grid; who has never
+ * with its status (section 7.2), in Departmental Drafting and Revision; each
+ * DAP officer's vetting queue (R4); a school-by-section grid; who has never
  * signed in; drafts untouched for 7 days; missed checkpoints; GRACE pass
  * rate by school; the Ask DAP queue and reply times; and the reminder
  * agent's messages. The weekly summary for the Deputy Director is built from the same.
@@ -11,6 +12,7 @@ import { calendarNow } from "@/lib/clock";
 import { loadActiveCycleCalendar, phaseList, type PhaseListRow } from "@/lib/calendar/desk";
 import { DEADLINE_STATUS_LABELS, type DeadlineStatus } from "@/lib/calendar/countdown";
 import { programmeDeskStatuses } from "@/lib/desk/programme-status";
+import { officerDesk, revisionDesks } from "@/lib/desk/later-phases";
 import { progressForDrafts } from "@/lib/submissions/section-status";
 import { SECTION_TITLES } from "@/lib/submissions/section-titles";
 import { PHASE_NAMES } from "@/lib/submissions/phases";
@@ -19,12 +21,25 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const UNTOUCHED_DAYS = 7;
 
 export type DeskRow = { submissionId: string; programme: string; department: string; school: string; status: DeadlineStatus; label: string; reason: string };
+export type OfficerRow = {
+  id: string;
+  name: string;
+  /** Programmes waiting for the officer's decision, given to them, and decided. */
+  waiting: number;
+  given: number;
+  decided: number;
+  status: DeadlineStatus;
+  label: string;
+  reason: string;
+};
 export type GridCell = { complete: number; total: number };
 export type ControlTower = {
   cycle: { id: string; name: string } | null;
   generatedAt: string;
   phases: PhaseListRow[];
   desks: { counts: Record<DeadlineStatus, number>; rows: DeskRow[] };
+  /** R4: each DAP officer with programmes given to them for vetting. */
+  officers: OfficerRow[];
   grid: { sections: { key: string; title: string }[]; schools: { id: string; name: string; code: string; programmes: number; cells: Record<string, GridCell> }[] };
   neverSignedIn: { id: string; name: string; role: string; unit: string | null; invitedAt: string | null }[];
   untouched: { submissionId: string; programme: string; school: string; lastWorked: string | null; days: number }[];
@@ -45,6 +60,7 @@ export async function controlTower(nowArg?: Date): Promise<ControlTower> {
     generatedAt: now.toISOString(),
     phases: calendar ? phaseList(calendar, now) : [],
     desks: { counts: { ON_TRACK: 0, KEEP_AN_EYE: 0, AT_RISK: 0, OVERDUE: 0 }, rows: [] },
+    officers: [],
     grid: { sections: Object.entries(SECTION_TITLES).map(([key, title]) => ({ key, title })), schools: [] },
     neverSignedIn: [],
     untouched: [],
@@ -75,8 +91,10 @@ export async function controlTower(nowArg?: Date): Promise<ControlTower> {
   });
   const ids = drafts.map((draft) => draft.id);
 
-  const [statuses, progress, activity, people, descriptions, questions, answered, messages, lastSent] = await Promise.all([
+  const [statuses, revising, officers, progress, activity, people, descriptions, questions, answered, messages, lastSent] = await Promise.all([
     calendar ? programmeDeskStatuses(calendar, drafts, now) : Promise.resolve(new Map()),
+    calendar ? revisionDesks(calendar, drafts, now) : Promise.resolve(new Map()),
+    calendar ? officerRows(calendar, now) : Promise.resolve([]),
     progressForDrafts(ids),
     prisma.activityLog.groupBy({ by: ["entityId"], where: { entityId: { in: ids } }, _max: { createdAt: true } }),
     prisma.user.findMany({
@@ -97,11 +115,12 @@ export async function controlTower(nowArg?: Date): Promise<ControlTower> {
     prisma.agentMessage.findFirst({ where: { sentAt: { not: null } }, orderBy: { sentAt: "desc" }, select: { sentAt: true } }),
   ]);
 
-  // Every Head of Department's desk (each programme's draft at Departmental Drafting).
+  // Every Head of Department's desk: each programme's draft at Departmental
+  // Drafting, and from R4 at Departmental Revision (with the department).
   const rows: DeskRow[] = [];
   const counts: Record<DeadlineStatus, number> = { ON_TRACK: 0, KEEP_AN_EYE: 0, AT_RISK: 0, OVERDUE: 0 };
   for (const draft of drafts) {
-    const status = statuses.get(draft.id);
+    const status = revising.get(draft.id)?.status ?? statuses.get(draft.id);
     if (!status) continue;
     counts[status.status as DeadlineStatus] += 1;
     rows.push({
@@ -170,6 +189,7 @@ export async function controlTower(nowArg?: Date): Promise<ControlTower> {
   return {
     ...empty,
     desks: { counts, rows },
+    officers,
     grid: { sections: empty.grid.sections, schools: [...bySchool.values()].sort((a, b) => a.name.localeCompare(b.name)) },
     neverSignedIn: people.map((person) => ({
       id: person.id,
@@ -200,4 +220,30 @@ export function currentPhaseLine(tower: ControlTower): string {
   const next = tower.phases.find((phase) => phase.daysLeft !== null && phase.daysLeft >= 0);
   if (!next) return "No phase dates are loaded for this cycle.";
   return `${PHASE_NAMES[next.phase] ?? next.name}: due ${next.due}, ${next.daysLeft === 0 ? "today" : `${next.daysLeft} day${next.daysLeft === 1 ? "" : "s"} left`}.`;
+}
+
+/** Each DAP officer with programmes given to them for vetting, worst first (R4). */
+async function officerRows(calendar: NonNullable<Awaited<ReturnType<typeof loadActiveCycleCalendar>>>, now: Date): Promise<OfficerRow[]> {
+  const people = await prisma.user.findMany({
+    where: { role: "ADMIN", isActive: true, vettingQueue: { some: { cycleId: calendar.cycleId, currentPhase: { gte: 3 } } } },
+    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+    select: { id: true, title: true, firstName: true, lastName: true },
+  });
+  const rows: OfficerRow[] = [];
+  for (const person of people) {
+    const desk = await officerDesk(calendar, person.id, now);
+    if (!desk) continue;
+    rows.push({
+      id: person.id,
+      name: name(person),
+      waiting: desk.waiting.length,
+      given: desk.given,
+      decided: desk.decided,
+      status: desk.status.status,
+      label: desk.status.label,
+      reason: desk.status.reason,
+    });
+  }
+  const order: DeadlineStatus[] = ["OVERDUE", "AT_RISK", "KEEP_AN_EYE", "ON_TRACK"];
+  return rows.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.name.localeCompare(b.name));
 }

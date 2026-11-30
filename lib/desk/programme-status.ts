@@ -45,13 +45,7 @@ export async function programmeDeskStatuses(
     }),
   ]);
   const lastActivity = new Map(activity.map((row) => [row.entityId, row._max.createdAt]));
-  const lastSignIn = new Map<string, Date>();
-  for (const person of people) {
-    const seen = person.lastActiveAt ?? person.firstSignInAt;
-    if (!seen || !person.departmentId) continue;
-    const held = lastSignIn.get(person.departmentId);
-    if (!held || seen > held) lastSignIn.set(person.departmentId, seen);
-  }
+  const lastSignIn = latestSignInByDepartment(people);
   const graceNotRun = new Set(
     rows
       .filter((row) => !isGeneralEducationCourse(row) && (!row.description || ["PENDING", "CHECKING"].includes(row.description.graceStatus)))
@@ -98,6 +92,34 @@ export async function programmeDeskStatuses(
     );
   }
   return statuses;
+}
+
+/** The latest sign-in of anyone on each department's desk (its Head or coordinators). */
+export function latestSignInByDepartment(
+  people: { departmentId: string | null; lastActiveAt: Date | null; firstSignInAt: Date | null }[],
+): Map<string, Date> {
+  const lastSignIn = new Map<string, Date>();
+  for (const person of people) {
+    const seen = person.lastActiveAt ?? person.firstSignInAt;
+    if (!seen || !person.departmentId) continue;
+    const held = lastSignIn.get(person.departmentId);
+    if (!held || seen > held) lastSignIn.set(person.departmentId, seen);
+  }
+  return lastSignIn;
+}
+
+/** The latest time anyone worked on each draft: its activity log or its own last save. */
+export function lastWorkedOn(
+  drafts: { id: string; updatedAt: Date }[],
+  activity: { entityId: string | null; _max: { createdAt: Date | null } }[],
+): Map<string, Date | null> {
+  const logged = new Map(activity.map((row) => [row.entityId, row._max.createdAt]));
+  return new Map(
+    drafts.map((draft) => [
+      draft.id,
+      [logged.get(draft.id), draft.updatedAt].filter((value): value is Date => Boolean(value)).sort((a, b) => b.getTime() - a.getTime())[0] ?? null,
+    ]),
+  );
 }
 
 /** The countdown with the desk's T2 status and its reason in place of the simple rule. */

@@ -7,6 +7,12 @@
  *   the deadline of each programme in the school.
  * - Academic Planning (admins): every phase, with dates and days left.
  *
+ * Release R4 (section 7.1): a Head's desk also has Departmental Revision
+ * (Phase 4), and a DAP officer's desk is Academic Planning Vetting (Phase 3).
+ * The big number is the soonest deadline of a phase where the desk has work
+ * now; with none, the desk's next deadline. DAP leadership (Super
+ * Administrators) keeps every phase: the next one still to close.
+ *
  * An extension for the person, their department or their programme always
  * takes precedence over the cycle's date.
  */
@@ -169,24 +175,44 @@ export type DeskUser = {
   programmeIds: string[];
 };
 
-/** The signed-in person's own deadline. */
-export function deskCountdown(calendar: CycleCalendar, user: DeskUser, now: Date): Countdown | null {
-  if (user.role === "HOD" || user.role === "PROGRAMME_COORDINATOR") {
-    const extendedTo = extensionFor(calendar, 1, {
-      userIds: [user.id],
-      departmentIds: user.departmentId ? [user.departmentId] : [],
-      programmeIds: user.programmeIds,
-    });
-    return phaseCountdown(calendar, 1, now, extendedTo, "HOD");
-  }
-  if (user.role === "DEAN") {
-    const extendedTo = extensionFor(calendar, 2, { userIds: [user.id] });
-    return phaseCountdown(calendar, 2, now, extendedTo, "DEAN");
-  }
-  // Academic Planning: the next phase still to close, across the cycle.
+/** The phases each desk owns, in order (section 7.1), and the desk's name on the calendar. */
+const DESK_PHASES: Partial<Record<UserRole, { desk: string; phases: number[] }>> = {
+  HOD: { desk: "HOD", phases: [1, 4] },
+  PROGRAMME_COORDINATOR: { desk: "HOD", phases: [1, 4] },
+  DEAN: { desk: "DEAN", phases: [2] },
+  ADMIN: { desk: "DAP_OFFICER", phases: [3] },
+};
+
+/**
+ * The signed-in person's own deadline. `workIn` lists the phases where the
+ * desk has work now (a Head's programmes being drafted or revised, an
+ * officer's programmes waiting for a decision); left out, the desk's next
+ * deadline is used.
+ */
+export function deskCountdown(calendar: CycleCalendar, user: DeskUser, now: Date, workIn?: number[]): Countdown | null {
   const today = dateKeyAt(now);
-  const current = calendar.phases.find((phase) => phase.dueAt && phase.dueAt >= today);
-  return current ? phaseCountdown(calendar, current.phase, now) : null;
+  const own = DESK_PHASES[user.role];
+  if (!own) {
+    // DAP leadership and everyone else: the next phase still to close, across the cycle.
+    const current = calendar.phases.find((phase) => phase.dueAt && phase.dueAt >= today);
+    return current ? phaseCountdown(calendar, current.phase, now) : null;
+  }
+  const targets =
+    own.desk === "HOD"
+      ? { userIds: [user.id], departmentIds: user.departmentId ? [user.departmentId] : [], programmeIds: user.programmeIds }
+      : { userIds: [user.id] };
+  const options = own.phases.flatMap((phase) => {
+    const row = calendar.phases.find((item) => item.phase === phase);
+    if (!row?.dueAt) return [];
+    const extendedTo = extensionFor(calendar, phase, targets);
+    return [{ phase, due: extendedTo ?? row.dueAt, extendedTo }];
+  });
+  const soonest = (list: typeof options) => [...list].sort((a, b) => a.due.localeCompare(b.due))[0];
+  const pick =
+    soonest(options.filter((option) => workIn?.includes(option.phase))) ??
+    soonest(options.filter((option) => option.due >= today)) ??
+    options.at(-1);
+  return pick ? phaseCountdown(calendar, pick.phase, now, pick.extendedTo, own.desk) : null;
 }
 
 export type PhaseListRow = {

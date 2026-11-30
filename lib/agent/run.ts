@@ -1,6 +1,7 @@
 /**
  * Tasks T3 to T6: the reminder agent's day, for the Heads of Department's
- * desks (Departmental Drafting).
+ * desks (Departmental Drafting, and from release R4 Departmental Revision)
+ * and the DAP officers' desks (their vetting queues, R4).
  *
  * - planDay: the dry run for any date. Who would hear from the agent, why,
  *   who is copied, and the plain message. Writes nothing.
@@ -19,12 +20,14 @@ import { loadActiveCycleCalendar } from "@/lib/calendar/desk";
 import { type DateKey, daysBetween, dateKeyAt, deadlineInstant } from "@/lib/calendar/dates";
 import type { DeadlineStatus } from "@/lib/calendar/countdown";
 import { headDeskStatus, programmeDeskStatuses } from "@/lib/desk/programme-status";
+import { officerDesk, revisionDesks } from "@/lib/desk/later-phases";
 import { progressForDrafts } from "@/lib/submissions/section-status";
 import { isEmailConfigured, sendEmail } from "@/lib/email/resend";
 import { SHELL_END, SHELL_START, escapeHtml } from "@/lib/email/notifications";
 import { getSiteUrl } from "@/lib/site-url";
 import { AGENT_SETTINGS, decideForDesk, maySendAt, type DeskDecision } from "@/lib/agent/rules";
 import { type DeskFacts, type WrittenMessage, templateMessage, writeMessage } from "@/lib/agent/write";
+import type { DeskStatus } from "@/lib/desk/status";
 
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 const watMinutes = (now: Date) => {
@@ -43,14 +46,18 @@ export async function agentControls(): Promise<AgentControls> {
   return {
     sending: value("sending") === "on",
     pausedAll: value("pause:ALL") === "on",
-    pausedDesks: new Set(rows.filter((row) => row.key.startsWith("pause:HOD:") && row.value === "on").map((row) => row.key.slice(6))),
+    pausedDesks: new Set(rows.filter((row) => row.key.startsWith("pause:") && row.key !== "pause:ALL" && row.value === "on").map((row) => row.key.slice(6))),
   };
 }
 
 const formalName = (user: { title: string | null; firstName: string; lastName: string }) =>
   user.title ? `${user.title} ${user.lastName}` : `${user.firstName} ${user.lastName}`;
 
-/** Each Head of Department's desk with its facts, as of `asOf`. */
+/**
+ * Each Head of Department's desk with its facts, as of `asOf`: their
+ * programmes in Departmental Drafting and, from R4, in Departmental Revision
+ * (with the department, not yet resubmitted).
+ */
 export async function headDesks(asOf: Date): Promise<DeskFacts[]> {
   const calendar = await loadActiveCycleCalendar();
   const phase = calendar?.phases.find((row) => row.phase === 1);
@@ -66,8 +73,9 @@ export async function headDesks(asOf: Date): Promise<DeskFacts[]> {
     select: { id: true, currentPhase: true, status: true, updatedAt: true, programme: { select: { id: true, name: true, departmentId: true } } },
     orderBy: { programme: { name: "asc" } },
   });
-  const [statuses, progress, deans, leadership] = await Promise.all([
+  const [statuses, revising, progress, deans, leadership] = await Promise.all([
     programmeDeskStatuses(calendar, drafts.filter((draft) => draft.currentPhase === 1), asOf),
+    revisionDesks(calendar, drafts, asOf),
     progressForDrafts(drafts.map((draft) => draft.id)),
     prisma.user.findMany({ where: { role: "DEAN", isActive: true }, select: { id: true, email: true, title: true, firstName: true, lastName: true, schoolId: true } }),
     prisma.user.findMany({ where: { role: "SUPER_ADMIN", isActive: true }, select: { id: true, email: true, title: true, firstName: true, lastName: true } }),
@@ -81,8 +89,12 @@ export async function headDesks(asOf: Date): Promise<DeskFacts[]> {
   return heads.flatMap((head) => {
     const own = drafts.filter((draft) => draft.programme.departmentId === head.departmentId);
     const drafting = own.filter((draft) => statuses.has(draft.id));
-    if (drafting.length === 0) return [];
-    const deskStatus = headDeskStatus(drafting.map((draft) => ({ programme: draft.programme.name, status: statuses.get(draft.id)! })));
+    const inRevision = own.filter((draft) => revising.has(draft.id));
+    if (drafting.length === 0 && inRevision.length === 0) return [];
+    const deskStatus = headDeskStatus([
+      ...drafting.map((draft) => ({ programme: draft.programme.name, status: statuses.get(draft.id)! })),
+      ...inRevision.map((draft) => ({ programme: draft.programme.name, status: revising.get(draft.id)!.status })),
+    ]);
     if (!deskStatus) return [];
     const dean = deans.find((person) => person.schoolId === head.department?.schoolId);
     const extended = calendar.extensions
@@ -90,28 +102,48 @@ export async function headDesks(asOf: Date): Promise<DeskFacts[]> {
       .map((extension) => extension.newDueAt)
       .sort()
       .at(-1);
-    const finalDate = extended ?? phase.dueAt!;
+    // The desk's deadline: drafting's while a draft is still being written, else the revision's.
+    const finalDate = drafting.length
+      ? (extended ?? phase.dueAt!)
+      : inRevision.map((draft) => revising.get(draft.id)!.work.dueDate).sort()[0];
     return [
       {
         deskKey: `HOD:${head.id}`,
+        stage: drafting.length ? ("DRAFTING" as const) : ("REVISION" as const),
         recipient: { id: head.id, email: head.email, name: formalName(head), firstName: head.firstName },
         department: head.department?.name ?? "Your department",
         status: { status: deskStatus.status, label: deskStatus.label, reason: deskStatus.reason },
-        programmes: drafting.map((draft) => {
-          const done = progress.get(draft.id);
-          const toFinish = (done?.sections ?? []).filter((section) => !section.complete);
-          return {
-            name: draft.programme.name,
-            submissionId: draft.id,
-            percentage: done?.percentage ?? 0,
-            toFinish: toFinish.map((section) => (section.hint ? `${section.label} (${section.hint})` : section.label)),
-            status: statuses.get(draft.id)?.label ?? null,
-            link: `${site}/submissions/${draft.id}${toFinish[0] ? `?section=${toFinish[0].key}` : ""}`,
-          };
-        }),
-        nextCheckpoint: nextCheckpoint
-          ? { code: nextCheckpoint.code, name: nextCheckpoint.name, date: nextCheckpoint.dueAt, days: daysBetween(today, nextCheckpoint.dueAt) }
-          : null,
+        programmes: [
+          ...drafting.map((draft) => {
+            const done = progress.get(draft.id);
+            const toFinish = (done?.sections ?? []).filter((section) => !section.complete);
+            return {
+              name: draft.programme.name,
+              submissionId: draft.id,
+              percentage: done?.percentage ?? 0,
+              toFinish: toFinish.map((section) => (section.hint ? `${section.label} (${section.hint})` : section.label)),
+              status: statuses.get(draft.id)?.label ?? null,
+              link: `${site}/submissions/${draft.id}${toFinish[0] ? `?section=${toFinish[0].key}` : ""}`,
+            };
+          }),
+          ...inRevision.map((draft) => {
+            const desk = revising.get(draft.id)!;
+            return {
+              name: draft.programme.name,
+              submissionId: draft.id,
+              stage: "REVISION" as const,
+              percentage: desk.work.total ? Math.round((desk.work.fixed / desk.work.total) * 100) : 0,
+              toFinish: desk.work.openSections,
+              status: desk.status.label,
+              revision: { total: desk.work.total, fixed: desk.work.fixed },
+              link: `${site}/submissions/${draft.id}`,
+            };
+          }),
+        ],
+        nextCheckpoint:
+          drafting.length && nextCheckpoint
+            ? { code: nextCheckpoint.code, name: nextCheckpoint.name, date: nextCheckpoint.dueAt, days: daysBetween(today, nextCheckpoint.dueAt) }
+            : null,
         finalDate,
         daysToFinal: daysBetween(today, finalDate),
         supervisor: dean ? { id: dean.id, email: dean.email, name: formalName(dean) } : null,
@@ -121,6 +153,63 @@ export async function headDesks(asOf: Date): Promise<DeskFacts[]> {
       },
     ];
   });
+}
+
+/**
+ * Each DAP officer's desk (R4): the programmes in their vetting queue that
+ * wait for their decision. Raising concerns goes to DAP leadership (7.3).
+ */
+export async function officerDesks(asOf: Date): Promise<DeskFacts[]> {
+  const calendar = await loadActiveCycleCalendar();
+  if (!calendar) return [];
+  const [officers, leadership] = await Promise.all([
+    prisma.user.findMany({
+      where: { role: "ADMIN", isActive: true, vettingQueue: { some: { cycleId: calendar.cycleId, status: "IN_REVIEW", currentPhase: { in: [3, 4] } } } },
+      select: { id: true, email: true, title: true, firstName: true, lastName: true },
+      orderBy: { lastName: "asc" },
+    }),
+    prisma.user.findMany({ where: { role: "SUPER_ADMIN", isActive: true }, select: { id: true, email: true, title: true, firstName: true, lastName: true } }),
+  ]);
+  const site = getSiteUrl();
+  const today = dateKeyAt(asOf);
+  const desks: DeskFacts[] = [];
+  for (const officer of officers) {
+    const desk = await officerDesk(calendar, officer.id, asOf);
+    if (!desk || desk.waiting.length === 0) continue;
+    const status: DeskStatus = desk.status;
+    desks.push({
+      deskKey: `DAP:${officer.id}`,
+      stage: "VETTING",
+      recipient: { id: officer.id, email: officer.email, name: formalName(officer), firstName: officer.firstName },
+      department: "Academic Planning",
+      status: { status: status.status, label: status.label, reason: status.reason },
+      programmes: desk.waiting.map((row) => ({
+        name: row.programme,
+        submissionId: row.submissionId,
+        stage: "VETTING" as const,
+        percentage: row.checklist.total ? Math.round((row.checklist.done / row.checklist.total) * 100) : 0,
+        toFinish: [],
+        status: row.stage,
+        vetting: {
+          department: row.department,
+          stage: row.stage,
+          waitingDays: row.arrivedAt ? Math.max(0, daysBetween(dateKeyAt(new Date(row.arrivedAt)), today)) : 0,
+          checklistDone: row.checklist.done,
+          checklistTotal: row.checklist.total,
+        },
+        link: `${site}/submissions/${row.submissionId}`,
+      })),
+      nextCheckpoint: null,
+      finalDate: desk.dueDate,
+      daysToFinal: daysBetween(today, desk.dueDate),
+      // Their supervisor is DAP leadership (section 7.3).
+      supervisor: null,
+      leadership: leadership.filter((person) => person.id !== officer.id).map((person) => ({ id: person.id, email: person.email, name: formalName(person) })),
+      homeLink: `${site}/vetting`,
+      askLink: `${site}/dap-questions`,
+    });
+  }
+  return desks;
 }
 
 async function historyFor(deskKeys: string[]) {
@@ -152,7 +241,7 @@ export async function planDay(date: DateKey): Promise<PlannedDesk[]> {
   const asOf = deadlineInstant(date, AGENT_SETTINGS.prepareAt);
   const calendar = await loadActiveCycleCalendar();
   if (!calendar) return [];
-  const desks = await headDesks(asOf);
+  const desks = [...(await headDesks(asOf)), ...(await officerDesks(asOf))];
   const [history, controls] = await Promise.all([historyFor(desks.map((desk) => desk.deskKey)), agentControls()]);
   const checkpoints = calendar.checkpoints
     .filter((checkpoint) => checkpoint.phase === 1 && checkpoint.type !== "MILESTONE")
@@ -162,14 +251,17 @@ export async function planDay(date: DateKey): Promise<PlannedDesk[]> {
       date,
       calendar: calendar.calendar,
       status: facts.status.status as DeadlineStatus,
-      checkpoints,
+      // Drafting's checkpoints (CP1 to CP4) only while the desk is drafting.
+      checkpoints: (facts.stage ?? "DRAFTING") === "DRAFTING" ? checkpoints : [],
       finalDate: facts.finalDate,
       history: (history.get(facts.deskKey) ?? []).filter((item) => item.date < date || item.date === date),
     });
+    // A Head's supervisor is their Dean; a DAP officer's is DAP leadership (section 7.3).
+    const supervisors = facts.stage === "VETTING" ? facts.leadership : facts.supervisor ? [facts.supervisor] : [];
     const cc = [
-      ...(decision.copySupervisor && facts.supervisor ? [facts.supervisor] : []),
+      ...(decision.copySupervisor ? supervisors : []),
       ...(decision.copyLeadership ? facts.leadership : []),
-    ];
+    ].filter((person, index, list) => list.findIndex((other) => other.id === person.id) === index);
     return {
       facts,
       decision,

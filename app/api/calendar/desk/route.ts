@@ -13,6 +13,7 @@ import { calendarNow } from "@/lib/clock";
 import { progressForDrafts } from "@/lib/submissions/section-status";
 import type { SubmissionProgress } from "@/lib/submissions/progress";
 import { headDeskStatus, programmeDeskStatuses, withDeskStatus } from "@/lib/desk/programme-status";
+import { officerDesk, revisionDesks, withDepartmentForRevision } from "@/lib/desk/later-phases";
 import type { DeskStatus } from "@/lib/desk/status";
 import { NO_ACCESS, couldNot } from "@/lib/messages";
 
@@ -60,9 +61,13 @@ export async function GET(request: NextRequest) {
       if (!submission || submission.cycleId !== calendar.cycleId || submission.status === "APPROVED") {
         return NextResponse.json({ cycle: { id: calendar.cycleId, name: calendar.cycleName }, programme: null });
       }
-      // T2: the programme's status by the section 7.2 rules, in Departmental Drafting.
+      // T2: the programme's status by the section 7.2 rules, in Departmental Drafting or Revision (R4).
       const status =
-        submission.currentPhase === 1 ? (await programmeDeskStatuses(calendar, [submission], now)).get(submission.id) : null;
+        submission.currentPhase === 1
+          ? (await programmeDeskStatuses(calendar, [submission], now)).get(submission.id)
+          : withDepartmentForRevision(submission)
+            ? (await revisionDesks(calendar, [submission], now)).get(submission.id)?.status
+            : null;
       return NextResponse.json({
         cycle: { id: calendar.cycleId, name: calendar.cycleName },
         programme: withDeskStatus(programmeCountdown(submission.programme, submission.currentPhase), status),
@@ -92,10 +97,22 @@ export async function GET(request: NextRequest) {
       : null;
     // G1: each programme with its honest progress (G5).
     const progress = drafts ? await progressForDrafts(drafts.map((draft) => draft.id)) : new Map<string, SubmissionProgress>();
-    // T2: each programme's status in Departmental Drafting (section 7.2).
-    const statuses = drafts
-      ? await programmeDeskStatuses(calendar, drafts.filter((draft) => draft.currentPhase === 1), now)
-      : new Map<string, DeskStatus>();
+    // T2: each programme's status in Departmental Drafting, and in Departmental Revision (R4).
+    const [drafting, revising] = drafts
+      ? await Promise.all([
+          programmeDeskStatuses(calendar, drafts.filter((draft) => draft.currentPhase === 1), now),
+          revisionDesks(calendar, drafts, now),
+        ])
+      : [new Map<string, DeskStatus>(), new Map()];
+    const statuses = new Map<string, DeskStatus>([...drafting, ...[...revising].map(([id, desk]) => [id, desk.status] as const)]);
+    // The phases where the desk has work now: a Head's drafts and revisions, an officer's queue.
+    const officer = user.role === "ADMIN" ? await officerDesk(calendar, user.id, now) : null;
+    const workIn =
+      user.role === "ADMIN"
+        ? officer?.waiting.length
+          ? [3]
+          : []
+        : [...(drafting.size ? [1] : []), ...(revising.size ? [4] : [])];
     const programmes = drafts?.map((submission) => {
       const done = progress.get(submission.id);
       return {
@@ -122,14 +139,16 @@ export async function GET(request: NextRequest) {
       desk:
         user.role === "HOD" || user.role === "PROGRAMME_COORDINATOR"
           ? withDeskStatus(
-              deskCountdown(calendar, user, now),
+              deskCountdown(calendar, user, now, workIn),
               headDeskStatus(
                 (drafts ?? [])
                   .filter((draft) => statuses.has(draft.id))
                   .map((draft) => ({ programme: draft.programme.name, status: statuses.get(draft.id)! })),
               ),
             )
-          : deskCountdown(calendar, user, now),
+          : user.role === "ADMIN"
+            ? withDeskStatus(deskCountdown(calendar, user, now, workIn), officer?.status)
+            : deskCountdown(calendar, user, now),
       ...(programmes && { programmes }),
       ...(isAdministrator(user) && { phases: phaseList(calendar, now) }),
     });

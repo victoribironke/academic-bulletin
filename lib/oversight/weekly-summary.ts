@@ -53,6 +53,14 @@ export function summaryDetails(tower: ControlTower): Array<[string, string]> {
       "Heads of Department's desks",
       (["OVERDUE", "AT_RISK", "KEEP_AN_EYE", "ON_TRACK"] as const).map((status) => `${desks[status]} ${DEADLINE_STATUS_LABELS[status].toLowerCase()}`).join(", "),
     ],
+    [
+      "DAP officers' vetting queues",
+      tower.officers.length
+        ? `${tower.officers.reduce((sum, row) => sum + row.waiting, 0)} programmes waiting; ${tower.officers
+            .map((row) => `${row.name}: ${row.waiting} waiting, ${row.label.toLowerCase()}`)
+            .join("; ")}`
+        : "No programme has reached vetting yet",
+    ],
     ["Missed checkpoints", `${tower.missedCheckpoints.length} programme${tower.missedCheckpoints.length === 1 ? "" : "s"}`],
     ["Drafts untouched for 7 days or more", String(tower.untouched.length)],
     ["Never signed in", `${tower.neverSignedIn.length} ${tower.neverSignedIn.length === 1 ? "person" : "people"}`],

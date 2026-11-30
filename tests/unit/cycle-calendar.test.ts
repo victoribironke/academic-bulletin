@@ -45,7 +45,7 @@ const calendar: CycleCalendar = {
   extensions: [{ scope: "DEPARTMENT", targetId: "dept-late", phase: 1, newDueAt: "2027-02-12" }],
 };
 const launch = new Date("2026-11-26T08:00:00+01:00");
-const person = (role: "HOD" | "DEAN" | "ADMIN", departmentId: string | null = "dept-a") => ({
+const person = (role: "HOD" | "DEAN" | "ADMIN" | "SUPER_ADMIN", departmentId: string | null = "dept-a") => ({
   id: `u-${role}`,
   role,
   departmentId,
@@ -103,11 +103,21 @@ describe("whose deadline is whose (C3)", () => {
     expect(countdown.nextLine).toBe("Next: DCP1 on Friday, February 12, 2027 (7 days)");
   });
 
-  it("gives Academic Planning the next phase to close and all ten phases", () => {
-    expect(deskCountdown(calendar, person("ADMIN", null), launch)!.label).toBe("Departmental Drafting");
+  it("gives DAP leadership the next phase to close and all ten phases", () => {
+    expect(deskCountdown(calendar, person("SUPER_ADMIN", null), launch)!.label).toBe("Departmental Drafting");
     const phases = phaseList(calendar, launch);
     expect(phases).toHaveLength(10);
     expect(phases[0]).toMatchObject({ name: "Departmental Drafting", due: "Thursday, February 4, 2027", daysLeft: 70 });
     expect(phases[8]).toMatchObject({ due: "Wednesday, June 30, 2027", hardStop: true });
+  });
+
+  it("gives a DAP officer vetting, and a Head revision once that is where their work is (R4, section 7.1)", () => {
+    expect(deskCountdown(calendar, person("ADMIN", null), launch)).toMatchObject({ label: "Academic Planning Vetting", dueDate: "2027-03-25" });
+    const head = person("HOD", "dept-a");
+    // The soonest deadline where the desk has work; with none, the next one.
+    expect(deskCountdown(calendar, head, launch, [4])).toMatchObject({ label: "Departmental Revision", dueDate: "2027-04-16" });
+    expect(deskCountdown(calendar, head, launch, [1, 4])!.label).toBe("Departmental Drafting");
+    expect(deskCountdown(calendar, head, launch, [])!.label).toBe("Departmental Drafting");
+    expect(deskCountdown(calendar, head, new Date("2027-02-10T09:00:00Z"), [])!.label).toBe("Departmental Revision");
   });
 });

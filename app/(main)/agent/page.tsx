@@ -154,7 +154,7 @@ export default function AgentPage() {
     <div className="space-y-6">
       <PageHeader
         title="Reminder agent"
-        description={`Each working day the agent prepares its messages to Heads of Department at ${view.settings.prepareAt} and sends them at ${view.settings.sendAt} (West Africa Time), by fixed rules. Read, edit or hold them here, pause a desk or everyone, and read every message ever sent.`}
+        description={`Each working day the agent prepares its messages to Heads of Department and DAP officers at ${view.settings.prepareAt} and sends them at ${view.settings.sendAt} (West Africa Time), by fixed rules. Read, edit or hold them here, pause a desk or everyone, and read every message ever sent.`}
       />
 
       <Card>
@@ -233,12 +233,12 @@ export default function AgentPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            Dry run: {writing.length} of {view.plan.length} Heads would hear from the agent
+            Dry run: {writing.length} of {view.plan.length} desks would hear from the agent
           </CardTitle>
           <CardDescription>Why each one would, who is copied, and the plain version of the message.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
-          {view.plan.length === 0 && <p className="text-sm text-muted-foreground">No Heads of Department are drafting in the active cycle.</p>}
+          {view.plan.length === 0 && <p className="text-sm text-muted-foreground">No Head of Department is drafting or revising, and no DAP officer has programmes waiting, in the active cycle.</p>}
           {[...writing, ...quiet].map((item) => (
             <div key={item.deskKey} className="rounded-md border p-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">

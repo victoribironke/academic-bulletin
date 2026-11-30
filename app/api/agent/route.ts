@@ -121,7 +121,7 @@ export async function POST(request: Request) {
       }
       case "pause":
       case "resume": {
-        const deskKey = typeof body.deskKey === "string" && body.deskKey.startsWith("HOD:") ? body.deskKey : null;
+        const deskKey = typeof body.deskKey === "string" && /^(HOD|DAP):/.test(body.deskKey) ? body.deskKey : null;
         const key = deskKey ? `pause:${deskKey}` : "pause:ALL";
         const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) || null : null;
         await prisma.agentControl.upsert({

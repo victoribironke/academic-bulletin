@@ -2,9 +2,9 @@
 
 /**
  * Task L2: Academic Planning's control tower. All 10 phases with dates and
- * days left; every Head of Department's desk with its status; a
- * school-by-section grid; who has never signed in; drafts untouched for 7
- * days; missed checkpoints; GRACE pass rate by school; the Ask DAP queue and
+ * days left; every Head of Department's desk with its status; each DAP
+ * officer's vetting queue (R4); a school-by-section grid; who has never
+ * signed in; drafts untouched for 7 days; missed checkpoints; GRACE pass rate by school; the Ask DAP queue and
  * reply times; the reminder agent's messages; and the weekly summary for the
  * Deputy Director, who handles the AVP's tasks (who gets it, what it says, when it last went).
  */
@@ -190,6 +190,43 @@ export default function ControlTowerPage() {
                         <span className="block text-xs text-muted-foreground">{row.department}</span>
                       </TableCell>
                       <TableCell className="text-sm">{row.school}</TableCell>
+                      <TableCell className={`text-sm ${STATUS_TONE[row.status] ?? ""}`}>{row.reason}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableCard>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">DAP officers&apos; vetting queues</CardTitle>
+          <CardDescription>Programmes waiting for each officer&apos;s decision, against the end of Academic Planning Vetting.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {tower.officers.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No programme has reached vetting yet.</p>
+          ) : (
+            <TableCard>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Officer</TableHead>
+                    <TableHead className="text-right">Waiting</TableHead>
+                    <TableHead className="text-right">Decided</TableHead>
+                    <TableHead>Status and why</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {tower.officers.map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell className="font-medium">{row.name}</TableCell>
+                      <TableCell className="text-right tabular-nums">{row.waiting}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {row.decided} of {row.given}
+                      </TableCell>
                       <TableCell className={`text-sm ${STATUS_TONE[row.status] ?? ""}`}>{row.reason}</TableCell>
                     </TableRow>
                   ))}
