@@ -1,6 +1,7 @@
 "use client";
 
 import { AskDap } from "@/components/submissions/ask-dap";
+import { SectionVideoLink } from "@/components/help/section-video-link";
 import { StoredPhoto } from "@/components/shared/stored-photo";
 import { rememberLastPlace } from "@/components/desk/continue-where-stopped";
 import { SectionMarkIcon, sectionMarkWords, useSectionMarks } from "@/components/submissions/section-marks";
@@ -93,22 +94,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { PhotoUploadGuidance } from "@/components/shared/photo-upload-guidance";
 import { useConfirmDelete } from "@/components/shared/typed-delete-dialog";
 import { ProgrammeCountdown } from "@/components/calendar/countdown";
-import { ReadinessPanel } from "@/components/submissions/readiness-panel";
 import { GraduationNumbers } from "@/components/submissions/graduation-numbers";
 import { LeaderDetails } from "@/components/submissions/leader-details";
 import { CommentsList } from "@/components/submissions/comments-list";
-import {
-  RevisionItemsEditor,
-  blankRevisionItem,
-  revisionItemsReady,
-  type RevisionItemDraft,
-} from "@/components/submissions/revision-items-editor";
-import { RevisionItemsList } from "@/components/submissions/revision-items-list";
-import { SchoolBoardFields, type UploadedMinutes } from "@/components/submissions/school-board-fields";
-import { LateReturnControl } from "@/components/submissions/late-return-control";
-import { ChangesSinceReturn } from "@/components/submissions/changes-since-return";
-import { VettingPanel } from "@/components/vetting/vetting-panel";
-import { CopySection } from "@/components/submissions/copy-section";
+import { blankRevisionItem, revisionItemsReady, type RevisionItemDraft } from "@/lib/submissions/revision-item-draft";
+import type { UploadedMinutes } from "@/components/submissions/school-board-fields";
 import { COPYABLE_SECTIONS } from "@/lib/submissions/copy-section";
 import { SaveStatus } from "@/components/shared/save-status";
 import { useOnline } from "@/hooks/use-online";
@@ -132,6 +122,18 @@ const BulletinPreview = dynamic(() => import("@/components/preview/bulletin-prev
 type BulletinPreviewProps = ComponentProps<typeof import("@/components/preview/bulletin-preview").BulletinPreview>;
 const AiHelper = dynamic(() => import("@/components/submissions/ai-helper").then((m) => m.AiHelper));
 const LecturerAssignments = dynamic(() => import("@/components/courses/lecturer-assignments").then((m) => m.LecturerAssignments));
+// S3 (November 30): panels for later phases and occasional actions load when they show,
+// so a Head drafting in Departmental Drafting downloads less.
+const RevisionItemsList = dynamic(() => import("@/components/submissions/revision-items-list").then((m) => m.RevisionItemsList));
+const SchoolBoardFields = dynamic(() => import("@/components/submissions/school-board-fields").then((m) => m.SchoolBoardFields));
+const LateReturnControl = dynamic(() => import("@/components/submissions/late-return-control").then((m) => m.LateReturnControl));
+const ChangesSinceReturn = dynamic(() => import("@/components/submissions/changes-since-return").then((m) => m.ChangesSinceReturn));
+const VettingPanel = dynamic(() => import("@/components/vetting/vetting-panel").then((m) => m.VettingPanel));
+const CopySection = dynamic(() => import("@/components/submissions/copy-section").then((m) => m.CopySection));
+const RevisionItemsEditor = dynamic(() => import("@/components/submissions/revision-items-editor").then((m) => m.RevisionItemsEditor));
+const ReadinessPanel = dynamic(() => import("@/components/submissions/readiness-panel").then((m) => m.ReadinessPanel), {
+  loading: () => <div className="h-12 animate-pulse rounded-lg border bg-muted/40" aria-hidden="true" />,
+});
 
 interface Submission {
   id: string;
@@ -1937,6 +1939,8 @@ export default function SubmissionDetailPage({
                         beforeCopy={async () => (hasChanges ? handleSave() : true)}
                       />
                     )}
+                    {/* H5: the section's short video, once DAP has recorded it. */}
+                    <SectionVideoLink section={activeSection} />
                     <AskDap
                       key={activeSection}
                       submissionId={id}

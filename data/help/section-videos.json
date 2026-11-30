@@ -1,0 +1,11 @@
+{
+  "_about": "Task H5: a 60 to 90 second screen recording for each section of a draft. DAP records them (the scripts are in the Launch Kit for DAP, section Short videos); each entry becomes { \"url\": \"https://...\", \"seconds\": 80 } once its video is up (an unlisted YouTube video or a Drive file anyone at Babcock can open). Until then it is null and nothing shows.",
+  "deans_hods": null,
+  "staff": null,
+  "overview": null,
+  "admission": null,
+  "graduation": null,
+  "courses": null,
+  "descriptions": null,
+  "regulations": null
+}

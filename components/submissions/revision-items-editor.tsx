@@ -13,14 +13,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { SECTION_TITLES } from "@/lib/submissions/section-titles";
 
-export type RevisionItemDraft = { section: string; field: string; note: string };
+import { blankRevisionItem, type RevisionItemDraft } from "@/lib/submissions/revision-item-draft";
 
-export const blankRevisionItem = (section = "overview"): RevisionItemDraft => ({ section, field: "", note: "" });
-
-/** Every item names its field and says what should change. */
-export function revisionItemsReady(items: RevisionItemDraft[]): boolean {
-  return items.length > 0 && items.every((item) => item.section && item.field.trim() && item.note.trim().length >= 5);
-}
+export { blankRevisionItem, revisionItemsReady, type RevisionItemDraft } from "@/lib/submissions/revision-item-draft";
 
 export function RevisionItemsEditor({
   idPrefix,
