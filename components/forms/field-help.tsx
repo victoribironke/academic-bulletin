@@ -6,7 +6,7 @@
  */
 import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
-import { FIELD_HELP, type FieldKey, fieldExample, lengthLine, lengthStatus, measure } from "@/lib/help/field-help";
+import { EXAMPLE_FIELDS, FIELD_HELP, type FieldExample, type FieldKey, lengthLine, lengthStatus, loadFieldExample, measure } from "@/lib/help/field-help";
 
 const STATUS_CLASS = {
   empty: "text-muted-foreground",
@@ -17,8 +17,14 @@ const STATUS_CLASS = {
 
 export function FieldHelp({ field, value, showCounter = true }: { field: FieldKey; value: string | string[] | null | undefined; showCounter?: boolean }) {
   const help = FIELD_HELP[field];
-  const example = fieldExample(field);
+  const hasExample = EXAMPLE_FIELDS.includes(field);
+  const [example, setExample] = useState<FieldExample | null>(null);
   const [open, setOpen] = useState(false);
+  const toggle = () => {
+    setOpen((current) => !current);
+    // Loaded the first time it is opened, so the draft page stays light.
+    if (!example) void loadFieldExample(field).then(setExample);
+  };
   const exampleId = useId();
   const count = measure(value, help.target.unit);
   const status = lengthStatus(count, help.target);
@@ -31,22 +37,28 @@ export function FieldHelp({ field, value, showCounter = true }: { field: FieldKe
             {lengthLine(count, help.target)}
           </span>
         )}
-        {example && (
+        {hasExample && (
           <button
             type="button"
             className="font-medium text-primary underline-offset-4 hover:underline"
             aria-expanded={open}
             aria-controls={exampleId}
-            onClick={() => setOpen((current) => !current)}
+            onClick={toggle}
           >
             {open ? "Hide the example" : "See an example"}
           </button>
         )}
       </div>
-      {example && open && (
-        <div id={exampleId} className="rounded-md border bg-muted/40 p-2">
-          <p className="mb-1 font-medium">From {example.programme} (2023-2027)</p>
-          <p className="whitespace-pre-line text-muted-foreground">{example.text}</p>
+      {hasExample && open && (
+        <div id={exampleId} className="rounded-md border bg-muted/40 p-2" aria-busy={!example}>
+          {example ? (
+            <>
+              <p className="mb-1 font-medium">From {example.programme} (2023-2027)</p>
+              <p className="whitespace-pre-line text-muted-foreground">{example.text}</p>
+            </>
+          ) : (
+            <p className="text-muted-foreground">Loading the example…</p>
+          )}
         </div>
       )}
     </div>

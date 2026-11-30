@@ -1,0 +1,41 @@
+{
+  "about": "Task H9 (R1): the Academic Policy section behind each check (package file 05), with its anchor on /policy. Kept apart from academic-policy.json so the draft page loads only this. Checks that come from the bulletin rules rather than the policy have none. tests/unit/policy-links.test.ts checks every anchor is a heading in the policy.",
+  "sections": {
+    "V1": {
+      "title": "Graduation Requirements",
+      "anchor": "graduation-requirements"
+    },
+    "V3": {
+      "title": "Academic Load",
+      "anchor": "academic-load"
+    },
+    "V4": {
+      "title": "Graduation Requirements",
+      "anchor": "graduation-requirements"
+    },
+    "V7": {
+      "title": "Admission Through Transfer and Direct Entry",
+      "anchor": "admission-through-transfer-and-direct-entry"
+    },
+    "V16": {
+      "title": "Course Abbreviations",
+      "anchor": "course-abbreviations"
+    },
+    "V21": {
+      "title": "Duration of Programmes",
+      "anchor": "duration-of-programmes"
+    },
+    "V22": {
+      "title": "Course Credit System and Course Number Series",
+      "anchor": "course-credit-system-and-course-number-series"
+    },
+    "V24": {
+      "title": "Graduation Requirements",
+      "anchor": "graduation-requirements"
+    },
+    "V26": {
+      "title": "Graduation Requirements",
+      "anchor": "graduation-requirements"
+    }
+  }
+}

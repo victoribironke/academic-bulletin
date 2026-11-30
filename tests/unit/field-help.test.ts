@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FIELD_HELP, fieldExample, lengthLine, lengthStatus, measure, wordCount } from "@/lib/help/field-help";
+import examples from "@/data/help/field-examples.json";
+import { EXAMPLE_FIELDS, FIELD_HELP, type FieldKey, exampleIn, lengthLine, lengthStatus, loadFieldExample, measure, wordCount } from "@/lib/help/field-help";
 
 // Task H4: help under each field, with a live length counter.
 
@@ -33,9 +34,17 @@ describe("field help (H4)", () => {
   });
 
   it("shows DAP's example from the 2023-2027 bulletin, and none where DAP has not chosen one", () => {
+    const fieldExample = (field: FieldKey) => exampleIn(examples as Record<string, unknown>, field);
     expect(fieldExample("vision")).toMatchObject({ programme: "B.Eng. (Hons.) Civil Engineering" });
     expect(fieldExample("courseContent")?.programme).toMatch(/PAD 202/);
     expect(fieldExample("philosophy")).toBeNull();
     expect(fieldExample("summaryOfChanges")).toBeNull();
+  });
+
+  it("lists exactly the fields that have an example, and loads one when opened", async () => {
+    const withExample = (Object.keys(FIELD_HELP) as FieldKey[]).filter((field) => exampleIn(examples as Record<string, unknown>, field));
+    expect([...EXAMPLE_FIELDS].sort()).toEqual(withExample.sort());
+    expect(await loadFieldExample("mission")).toMatchObject({ programme: expect.stringMatching(/MBBS/) });
+    expect(await loadFieldExample("philosophy")).toBeNull();
   });
 });

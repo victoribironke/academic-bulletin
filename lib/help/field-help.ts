@@ -2,9 +2,11 @@
  * Task H4: help under each field. One line on what good looks like, a target
  * length with a live counter, and "See an example" from a strong 2023-2027
  * programme DAP chooses (data/help/field-examples.json; hidden until DAP
- * picks one). The targets are starting points DAP can change here.
+ * picks one). The targets are starting points DAP can change here. The
+ * examples load only when someone opens one, so the draft page stays light
+ * (S3 page budgets); EXAMPLE_FIELDS says which fields have one (a test keeps
+ * it in step with the file).
  */
-import examples from "@/data/help/field-examples.json";
 
 export type FieldKey =
   | "vision"
@@ -87,8 +89,17 @@ export function lengthLine(count: number, target: LengthTarget): string {
   return `${count} ${noun} · aim for ${target.min} to ${target.max}`;
 }
 
-export function fieldExample(field: FieldKey): FieldExample | null {
-  const entry = (examples as Record<string, unknown>)[field];
+/** The fields DAP has chosen an example for (data/help/field-examples.json). */
+export const EXAMPLE_FIELDS: readonly FieldKey[] = ["vision", "mission", "objectives", "uniqueFeatures", "employability", "utmeRequirements", "directEntryRequirements", "graduationRequirements", "regulations", "learningOutcomes", "courseContent"];
+
+/** The example for a field, loaded when it is opened. */
+export async function loadFieldExample(field: FieldKey): Promise<FieldExample | null> {
+  const { default: examples } = await import("@/data/help/field-examples.json");
+  return exampleIn(examples as Record<string, unknown>, field);
+}
+
+export function exampleIn(examples: Record<string, unknown>, field: FieldKey): FieldExample | null {
+  const entry = examples[field];
   if (!entry || typeof entry !== "object") return null;
   const { programme, text } = entry as Record<string, unknown>;
   return typeof programme === "string" && typeof text === "string" && text.trim() ? { programme, text } : null;

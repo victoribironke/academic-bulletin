@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { policyLinkFor, policyLinkedRules } from "@/lib/checks/policy-links";
-import { splitPolicy } from "@/lib/policy/sections";
+import { policyAnchor, splitPolicy } from "@/lib/policy/sections";
 
 // Task H9 (R1): each check links to the Academic Policy section behind it.
 
@@ -23,6 +23,13 @@ describe("links from checks to the Academic Policy", () => {
     for (const rule of rules) {
       const link = policyLinkFor(rule)!;
       expect(anchors.has(link.href.replace("/policy#", "")), `${rule}: ${link.title}`).toBe(true);
+    }
+  });
+
+  it("keeps each anchor the way the policy page writes it", () => {
+    for (const rule of policyLinkedRules()) {
+      const link = policyLinkFor(rule)!;
+      expect(link.href, rule).toBe(`/policy#${policyAnchor(link.title)}`);
     }
   });
 
