@@ -64,7 +64,8 @@ export type CourseRowDeletePlan = {
   rows: Awaited<ReturnType<typeof loadRows>>;
 };
 
-function loadRows(ids: string[]) {
+/** The rows with everything the Archive keeps (also used by scripts/remove-draft-rows.ts). */
+export function loadRows(ids: string[]) {
   return prisma.course.findMany({ where: { id: { in: ids } }, select: rowSelect, orderBy: [{ level: "asc" }, { code: "asc" }] });
 }
 
