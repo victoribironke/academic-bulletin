@@ -4,7 +4,7 @@
  *
  *   DATABASE_URL_FILE=<file holding the database URL> \
  *     npx tsx scripts/add-new-programme-courses.ts --file <11_...xlsx> --by <admin email> \
- *       [--report <file.md>] [--confirm]
+ *       [--owner "<PREFIX>=<department code>" ...] [--report <file.md>] [--confirm]
  *
  * Only codes the Registry doesn't have are added. "Courses that exist only in
  * a new programme belong to its department" (work order 6.3): each is owned
@@ -13,7 +13,10 @@
  * scripts/prefill-course-structures.ts runs with file 11. General Education
  * codes are the General Education desk's and are never added here (except an
  * Entrepreneurship programme's own ENT courses, which are the programme's).
- * Runs the same checks as Course Registry, Bulk upload. A dry run unless
+ * --owner "ANAT=SBMS-ANA" gives courses with that prefix the department that
+ * teaches the subject (R1: Dental Surgery's basic medical and clinical
+ * courses go to the departments that own MBBS's). Runs the same checks as
+ * Course Registry, Bulk upload. A dry run unless
  * --confirm.
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -27,6 +30,17 @@ const file = option("--file");
 const by = option("--by")?.trim().toLowerCase();
 const reportPath = option("--report");
 const confirm = args.includes("--confirm");
+// --owner "<PREFIX>=<department code>", repeatable: the owner by course prefix.
+const ownerByPrefix = new Map<string, string>();
+args.forEach((arg, index) => {
+  if (arg !== "--owner") return;
+  const [prefix, department] = (args[index + 1] ?? "").split("=").map((part) => part.trim().toUpperCase());
+  if (!prefix || !department) {
+    console.error(`--owner needs "<PREFIX>=<department code>", not "${args[index + 1] ?? ""}".`);
+    process.exit(1);
+  }
+  ownerByPrefix.set(prefix, department);
+});
 if (!file || !by) {
   console.error("Usage: npx tsx scripts/add-new-programme-courses.ts --file <11_...xlsx> --by <admin email> [--report <file.md>] [--confirm]");
   process.exit(1);
@@ -106,7 +120,7 @@ async function main() {
         Ownership: "Department",
         Level: row.level,
         Semester: row.semester ?? "Sessional",
-        "Owner Department Code": owner.department.code,
+        "Owner Department Code": ownerByPrefix.get(row.code.replace(/^BU-/, "").split(" ")[0]) ?? owner.department.code,
         "Programme Codes": codes.join(" | "),
         "Curriculum Source": fromCcmas ? "CCMAS 2023" : "Curriculum document for a new programme (B18)",
         "Source Reference": fromCcmas ? "NUC CCMAS 2023 (package file 11)" : "Package file 11 (the programme's curriculum document)",
@@ -129,7 +143,7 @@ async function main() {
       "",
       `${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC. File: ${file!.split("/").pop()} (${rows.length} rows, ${programmes.length} programmes).`,
       "",
-      `- New Registry courses ${confirm && ready ? "added" : "to add"}: ${confirm && ready ? created : wanted.size}, each owned by its programme's department.`,
+      `- New Registry courses ${confirm && ready ? "added" : "to add"}: ${confirm && ready ? created : wanted.size}, each owned by its programme's department${ownerByPrefix.size ? ` or, by prefix, by ${[...ownerByPrefix].map(([prefix, department]) => `${department} (${prefix})`).join(", ")}` : ""}.`,
       `- Courses already in the Registry: linked as they are when the drafts are filled (owner, title and units unchanged).`,
       `- General Education codes left to the General Education desk: ${skippedGeneral.size}.`,
       invalid.length ? `- Rows with no valid course code: ${invalid.join("; ")}.` : "",
