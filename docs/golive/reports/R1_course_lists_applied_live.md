@@ -1,6 +1,6 @@
 # R1 (B18): the rest of the new programmes' course lists (applied, live)
 
-November 30, 2026, about 8:20 am WAT, after the 08:11 WAT backup (1.09 GB). File: 11b_Course_Structures_new_programmes_R1.xlsx (282 rows, 7 programmes), after its 43 new Registry courses (R1_new_courses_applied_live.md), Medicinal Chemistry's codes corrected (R1_registry_codes_applied_live.md) and Toxicology and Environmental Management set to 5 years. Before loading, every row was classified against live's Registry and drafts: the same 440 results as on the test site. 24 rows are held for DAP (R1_decisions_for_DAP_2026-11-30.xlsx, sheet B18 held). A second run adds nothing.
+November 30, 2026, about 9:15 am WAT, after the 09:11 WAT backup (1.09 GB). File: 11b_Course_Structures_new_programmes_R1.xlsx (282 rows, 7 programmes), after its 43 new Registry courses (R1_new_courses_applied_live.md), Medicinal Chemistry's codes corrected (R1_registry_codes_applied_live.md) and Toxicology and Environmental Management set to 5 years. Before loading, every row was classified against live's Registry and drafts: the same 440 results as on the test site. 24 rows are held for DAP (R1_decisions_for_DAP_2026-11-30.xlsx, sheet B18 held). A second run adds nothing.
 
 | Programme | Code | Levels | File rows | Added to the draft | General Education added | Not in Registry yet | Already in draft | Left out | Note |
 |---|---|---|---|---|---|---|---|---|---|
