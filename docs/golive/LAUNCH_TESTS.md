@@ -116,3 +116,22 @@ site: its Head sees "Extended to Thursday, February 11, 2027".
 | Package files 01A and 07 upload with no code errors | Database check (planned only) | Passes |
 | Package file 09 uploads with no code errors | B14 | R1 |
 | No screen shows HND or PHY as a department code | Database check | Passes |
+
+## Release R4: DAP Vetting (before Friday, February 19, 2027)
+
+Section 13 lists no test of its own for N1 to N3, so this one follows the vetting journey end to end. The automatic tests run on every push; the readiness check reads the live database and changes nothing (`scripts/r4-readiness.ts`).
+
+| Part | How it is checked | State |
+|---|---|---|
+| A programme the Dean approves goes to its officer's vetting queue, out of the Dean's and department's hands | Automatic tests (`vetting.test.ts`) | Passes |
+| The checklist (policy, GRACE, national curriculum, local arrangements, benchmarking) must be complete to approve; a concern says what it is | Automatic tests | Passes |
+| Request revision carries items, due at the end of Departmental Revision, with the check report and the text kept | Automatic tests | Passes |
+| The department changes only the flagged sections, marks items fixed and resubmits; the reviewer sees what changed, item by item | Automatic tests | Passes |
+| DAP verifies each item or reopens it with a note; Verify to Consolidation needs every item verified | Automatic tests | Passes |
+| A Dean's return after DCP2 (February 19, 2027) is refused without DAP's permission (test 5) | Automatic tests (`oversight.test.ts`) | Passes |
+| My desk: a DAP officer counts down to March 25, 2027; a Head in revision to April 16, 2027; DAP leadership keeps every phase | Automatic tests (`later-desks.test.ts`, `cycle-calendar.test.ts`) | Passes |
+| Desk status: revision measured by items fixed; an officer by programmes decided | Automatic tests (`later-desks.test.ts`) | Passes |
+| The reminder agent writes to officers about their queue (DAP leadership copied when overdue) and to Heads about their revision items | Automatic tests (`later-desks.test.ts`) | Passes; sending stays off until the invitations go out (T3) |
+| The control tower and the Monday summary show each officer's queue | Automatic tests (`later-desks.test.ts`) | Passes |
+| Every live programme has an officer to receive it; officers have signed in; Phases 3 and 4 have their dates and owners | Readiness check on live (report `reports/R4_readiness_live.md`) | All 66 have one (4 officers); one officer has not signed in yet |
+| A person runs the journey on the test site with the pretend clock set to March 2027 | U8 sessions on December 8 and 9 | To do |
