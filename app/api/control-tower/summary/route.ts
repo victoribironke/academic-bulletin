@@ -8,7 +8,7 @@ import { couldNot } from "@/lib/messages";
 export const maxDuration = 60;
 
 /**
- * Task L2: the weekly summary for the AVP.
+ * Task L2: the weekly summary for the Deputy Director (who handles the AVP's tasks).
  * PUT { recipients: [...] } sets who gets it (babcock.edu.ng addresses).
  * POST sends this week's summary now (it then isn't sent again on Monday).
  */

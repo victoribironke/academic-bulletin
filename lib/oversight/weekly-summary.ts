@@ -1,5 +1,6 @@
 /**
- * Task L2: a weekly summary for the AVP, sent every Monday at the morning
+ * Task L2: a weekly summary for the Deputy Director (who handles the AVP's
+ * tasks), sent every Monday at the morning
  * run, from the control tower's figures. Who gets it is a setting DAP
  * changes on the control tower (babcock.edu.ng addresses only, kept out of
  * the code); with nobody set, nothing is sent. One summary per week.

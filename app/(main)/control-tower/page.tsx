@@ -6,7 +6,7 @@
  * school-by-section grid; who has never signed in; drafts untouched for 7
  * days; missed checkpoints; GRACE pass rate by school; the Ask DAP queue and
  * reply times; the reminder agent's messages; and the weekly summary for the
- * AVP (who gets it, what it says, when it last went).
+ * Deputy Director, who handles the AVP's tasks (who gets it, what it says, when it last went).
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -381,7 +381,7 @@ export default function ControlTowerPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Weekly summary for the AVP</CardTitle>
+          <CardTitle className="text-base">Weekly summary for the Deputy Director</CardTitle>
           <CardDescription>
             Sent every Monday at 8:00 am to the people below.{" "}
             {summary.last ? `Last sent ${formatDateTime(summary.last.sentAt)} to ${summary.last.sent} of ${summary.last.recipients}.` : "Not sent yet."}

@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
   }
 
   // B12: the Heads of Department whose programmes use a course that changed
-  // in the Registry. L2: on Mondays, the weekly summary for the AVP.
+  // in the Registry. L2: on Mondays, the weekly summary for the Deputy Director.
   let registry: Record<string, unknown> = { ok: false };
   try {
     registry = { ok: true, ...(await tellHeadsAboutRegistryChanges()) };

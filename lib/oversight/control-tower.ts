@@ -4,7 +4,7 @@
  * with its status (section 7.2); a school-by-section grid; who has never
  * signed in; drafts untouched for 7 days; missed checkpoints; GRACE pass
  * rate by school; the Ask DAP queue and reply times; and the reminder
- * agent's messages. The weekly summary for the AVP is built from the same.
+ * agent's messages. The weekly summary for the Deputy Director is built from the same.
  */
 import prisma from "@/lib/prisma";
 import { calendarNow } from "@/lib/clock";

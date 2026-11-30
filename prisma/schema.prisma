@@ -1357,7 +1357,7 @@ model AppSetting {
   @@map("app_settings")
 }
 
-/// L2: one weekly summary for the AVP per week, sent on the Monday.
+/// L2: one weekly summary for the Deputy Director per week, sent on the Monday.
 model WeeklySummary {
   id         String   @id @default(cuid())
   weekOf     DateTime @unique @db.Date
