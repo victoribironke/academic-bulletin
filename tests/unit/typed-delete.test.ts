@@ -69,6 +69,7 @@ describe("every delete control opens the DELETE box", () => {
     "components/forms/dynamic-table.tsx": "a table; its pages pass confirmRemove (checked below)",
     "components/shared/delete-record-dialog.tsx": "the delete flow itself",
     "components/users/reset-two-step-dialog.tsx": "a reset, not a delete; asks for the person's email",
+    "components/submissions/sections/deans-hods-section.tsx": "a draft section; the page's removePhoto it is given asks with useConfirmDelete",
   };
   const USES_BOX = /useDeleteRecord|useConfirmDelete|TypedDeleteDialog/;
 
