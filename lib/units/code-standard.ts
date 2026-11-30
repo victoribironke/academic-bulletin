@@ -21,6 +21,8 @@ export const PROGRAMME_LENGTHS: Record<string, number> = {
   "SESC-ARC-ARC": 4,
   "SESC-ESM-ESM": 5,
   "SAHS-NUT-NUT": 5,
+  // R1 (B18), November 30, 2026: the handbook and the national programme run to 500 level.
+  "SBMS-BCH-TEM": 5,
 };
 /** Lengths the bulletin fixes for existing programmes (B15, decision DEC16). */
 export const B15_LENGTHS = ["SESC-ARC-ARC", "SESC-ESM-ESM", "SAHS-NUT-NUT"];

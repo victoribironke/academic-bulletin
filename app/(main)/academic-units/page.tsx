@@ -821,7 +821,9 @@ function NationalMatchLine({ code }: { code: string }) {
     match.status === "SAME_NAME"
       ? ""
       : match.status === "DISCIPLINE_ONLY"
-        ? " · for DAP to name"
+        ? approved
+          ? ""
+          : " · for DAP to name"
         : approved
           ? ""
           : " · proposed, waiting for DAP";

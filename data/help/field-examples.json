@@ -1,17 +1,50 @@
 {
-  "_about": "Task H4: 'See an example' for each field, from a strong 2023-2027 programme chosen by DAP. Each entry is { \"programme\": \"<name>\", \"text\": \"<the example>\" } or null until DAP picks one.",
-  "vision": null,
-  "mission": null,
+  "_about": "Task H4: 'See an example' for each field. DAP's picks were made from the 2023-2027 bulletin on November 30, 2026, for DAP to change at any time. Each entry is { \"programme\": \"<name>\", \"text\": \"<the example>\" }, copied word for word from the 2023-2027 text, or null where no 2023-2027 text is a good model yet.",
+  "vision": {
+    "programme": "B.Eng. (Hons.) Civil Engineering",
+    "text": "To produce Civil Engineers of high caliber, technical skills and ethical values to serve the society and nation and to be the best Civil Engineering Department nationwide."
+  },
+  "mission": {
+    "programme": "MBBS (Bachelor of Medicine, Bachelor of Surgery)",
+    "text": "To offer high quality medical education to students within a system of demonstrated Christian values and beliefs, that will foster the moulding of Christian physicians, educated to provide whole-person care to individuals, families, and communities."
+  },
   "philosophy": null,
-  "objectives": null,
-  "uniqueFeatures": null,
-  "employability": null,
-  "utmeRequirements": null,
-  "directEntryRequirements": null,
+  "objectives": {
+    "programme": "B.Sc. (Hons.) Computer Science",
+    "text": "Create in students the awareness of and enthusiasm for Computer Science and its capabilities\nProvide students with a broad and balanced foundation of Computer Science knowledge and practical skills\nPrepare students to formulate real world problems in Computer Science, employ problem-solving skills and use appropriate tools and technologies to obtain valid and realistic solutions\nDevelop in students the ability to analyse, evaluate and propose alternative solutions to given software and/or algorithm designs\nDevelop students’ abilities in self-management and teamwork\nPrepare students to be proficient, professional and ethical in their careers\nPrepare students to communicate effectively both orally and in writing\nDevelop in students the ability to engage in life-long learning and growth in Computer Science and to be potential job creators."
+  },
+  "uniqueFeatures": {
+    "programme": "B.A. (Hons.) Christian Theology",
+    "text": "Christo-centric and biblically-based critical thinking that will help the theology graduates to evaluate ideas and opinions that impinge on religious values\nComputer literacy and competencies in ICT usage necessary for virtual classroom interactions, church board meetings, and religious convocations\nSpiritual formation for graduates that will serve as catalysts for positive change when they occupy positions of influence\nEmphasis on the moral and ethical contents of the Bible that promote integrity and social justice, necessary for peaceful co-existence, particularly in Africa\nProject management skills that make mission initiatives viable. Project management offers a new skill set necessary for church planting and other mission projects such as schools and health institutions."
+  },
+  "employability": {
+    "programme": "B.MLS. (Hons.) Medical Laboratory Science",
+    "text": "1. Skills in safe handling of laboratory materials, taking into account specific and potential hazards\n2. Skills required for the conduct of standard laboratory procedures involved in analytical and diagnostic work\n3. Competence in planning, design and execution of practical investigation from the problem recognition stage through to the evaluation and appraisal of results and findings - i.e. also including the ability to select appropriate techniques and procedures\n4. Skills to operate standard laboratory instrumentation such as that used for laboratory investigations\n5. Ability to interpret data derived from laboratory investigations in terms of their significance\n6. Ability to conduct risk assessments concerning some laboratory reagents and procedures"
+  },
+  "utmeRequirements": {
+    "programme": "B.Agric. (Hons.) Agriculture",
+    "text": "In addition to the UTME score, the candidate should possess five credit passes in Senior Secondary Certificate (SSC) to include English Language, Mathematics, Biology or Agricultural Science, Chemistry and Physics in not more than two sittings."
+  },
+  "directEntryRequirements": {
+    "programme": "B.MLS. (Hons.) Medical Laboratory Science",
+    "text": "Candidates of Allied Health Science disciplines with BSc in courses such as Biochemistry, Anatomy, Physiology, Microbiology, Zoology, and candidates with GCE ‘A’ level with minimum of credit passes in Biology, Chemistry and Physics in addition to the above Senior Secondary Certificate (SSC) credit passes, may enter the Programme at 200 Level. Holders of Medical Laboratory Technician (MLT) certificate of the Medical Laboratory Science Council of Nigeria who have at least five Senior Secondary Certificate credit passes in Physics, Chemistry, Biology, Mathematics and English Language (WAEC, NECO and NABTEB) at no more than 2 sittings are eligible for direct entry at 200 level. The medical laboratory technician already has an appropriate academic knowledge and skill in Medical Laboratory Science."
+  },
   "transferRequirements": null,
-  "graduationRequirements": null,
-  "regulations": null,
+  "graduationRequirements": {
+    "programme": "B.A. (Hons.) Christian Theology",
+    "text": "A student shall qualify for the award of a degree in Theology when he/she has:\nCompleted and passed the prescribed number of courses including all compulsory courses.\nObtained a minimum CGPA specified by the University but not less than 2.50\nEarned the minimum credit units of not less than 120 for UTME and 90 for Direct entry."
+  },
+  "regulations": {
+    "programme": "MBBS (Bachelor of Medicine, Bachelor of Surgery)",
+    "text": "• Length of Courses and Examinations: The curriculum for the degree of Bachelor of Medicine, Bachelor of Surgery shall be for a period of six (6) years. For Direct Entry candidates it shall be for a period of five (5) years. Candidates may be permitted by Senate to extend the period of study on the grounds of absence from the school or from the relevant courses of instruction owing to ill-health or for other reasons as may be approved.\n\n• In order to proceed to 200 level of MBBS, a candidate must pass all core courses at 100 level on one and the same occasion. The score expected of such a candidate shall not be less than 50% or a C (letter grade). There will be no resit or carryover at the end of 100 level courses. Candidates who fall short of the requirement shall be advised to pursue a course in one of the natural sciences. After successfully passing the 100 level examinations, the examination for the degree of Bachelor of Medicine, Bachelor of Surgery shall be in four parts. The school shall place strong emphasis on continuous assessment to ensure that students demonstrate excellence throughout the entire period of their study."
+  },
   "summaryOfChanges": null,
-  "learningOutcomes": null,
-  "courseContent": null
+  "learningOutcomes": {
+    "programme": "B.Sc. (Hons.) Marketing, MKT 212 Business to Business Marketing",
+    "text": "1. demonstrate knowledge of industrial buying behaviour;\n2. describe the nature and scope of business-to-business marketing;\n3. formulate strategy for business-to-business markets;\n4. describe the characteristics of industrial buyers and buying process; and\n5. recognize current issues in business-to-business marketing."
+  },
+  "courseContent": {
+    "programme": "B.Sc. (Hons.) Public Administration, PAD 202 Nigeria Government and Administration",
+    "text": "The course consists of British conquest and colonial administration of Nigeria. Political and constitutional development in Nigeria. Federalism in Nigeria. Origin, structure and functions of the Civil Service. Composition and functions of other executive agencies. The relationships between the Civil Service, the Legislature and the Judiciary. The Electoral Process in Nigeria and the Civil Service Reforms. Public Accountability."
+  }
 }

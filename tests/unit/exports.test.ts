@@ -76,8 +76,10 @@ describe("bulletin exports", () => {
   it("follows the same page order on every programme (W14)", async () => {
     const order = (xml: string, labels: string[]) => labels.map((label) => xml.indexOf(label));
     const plain = await JSZip.loadAsync(await generateBulletinDocx(bulletin)).then((zip) => zip.file("word/document.xml")!.async("string"));
-    // No university wording yet: nothing is printed for it.
-    expect(plain).not.toContain("Babcock University: Vision and Mission");
+    // The university's vision and mission (W14, from the 2023-2027 bulletin) come first.
+    expect(plain.indexOf("Babcock University: Vision and Mission")).toBeGreaterThanOrEqual(0);
+    expect(plain).toContain("building servant-leaders for a better world");
+    expect(plain.indexOf("Babcock University: Vision and Mission")).toBeLessThan(plain.indexOf("1. Programme Vision, Mission, Philosophy and Objectives"));
     const positions = order(plain, [
       "1. Programme Vision, Mission, Philosophy and Objectives",
       "A complete programme vision.",

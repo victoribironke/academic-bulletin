@@ -31,6 +31,7 @@ import {
   type RevisionItemDraft,
 } from "@/components/submissions/revision-items-editor";
 import { SCHOOL_FINDING_LABELS, type SchoolFinding, type SchoolFindingKind } from "@/lib/oversight/school-labels";
+import { policyLinkFor } from "@/lib/checks/policy-links";
 import type { SchoolProgrammeRow } from "@/lib/oversight/school";
 import { turnaroundLabel } from "@/lib/submissions/turnaround-label";
 import { TRY_AGAIN } from "@/lib/messages";
@@ -286,6 +287,11 @@ export default function SchoolPage() {
               <section key={kind} aria-labelledby={`finding-${kind}`} className="space-y-1">
                 <h3 id={`finding-${kind}`} className="text-sm font-semibold">
                   {SCHOOL_FINDING_LABELS[kind]} ({items.length})
+                  {kind === "SEMESTER_LOAD" && (
+                    <a href={policyLinkFor("V3")?.href ?? "/policy"} target="_blank" rel="noopener noreferrer" className="ml-2 text-xs font-normal text-primary underline-offset-2 hover:underline">
+                      Policy: Academic Load
+                    </a>
+                  )}
                 </h3>
                 <ul className="space-y-1 text-sm">
                   {items.slice(0, 50).map((finding) => (

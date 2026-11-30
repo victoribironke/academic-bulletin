@@ -1,7 +1,7 @@
 {
-  "about": "Task B1: the national curriculum (NUC CCMAS 2023) each Babcock programme follows. SAME_NAME rows match a national programme by name. PROPOSED rows are this list's suggestion for DAP; DISCIPLINE_ONLY rows know the NUC document but not the national programme. wholeDocument means the document lists its programmes together, so its courses are not linked to the programme automatically. Nothing PROPOSED is used until DAP approves the list.",
-  "approvedBy": null,
-  "approvedOn": null,
+  "about": "Task B1: the national curriculum (NUC CCMAS 2023) each Babcock programme follows. SAME_NAME rows match a national programme by name. PROPOSED rows are this list's suggestion for DAP; DISCIPLINE_ONLY rows know the NUC document but not the national programme. wholeDocument means the document lists its programmes together, so its courses are not linked to the programme automatically. Nothing PROPOSED is used until DAP approves the list. November 30, 2026: DAP's decisions recorded from the 2023-2027 bulletin, the new programmes' documents and the catalogue (reasons in each note; R1_decisions_for_DAP workbook). nationalName is the national programme where the extracted catalogue has no heading of its own; linkCourses false keeps the sync from linking a mixed national list.",
+  "approvedBy": "Directorate of Academic Planning",
+  "approvedOn": "2026-11-30",
   "programmes": [
     {
       "code": "SAHS-NUT-NUT",
@@ -10,7 +10,8 @@
       "discipline": "Allied Health Sciences",
       "status": "DISCIPLINE_ONLY",
       "wholeDocument": false,
-      "note": "The Allied Health Sciences document's programme list was not split in the extracted catalogue; DAP to name the national programme (Human Nutrition and Dietetics)."
+      "note": "Named November 30, 2026: Babcock's file uses 21 of the 25 national NUT courses (e.g. NUT 101 Introduction to Human Nutrition and Dietetics) from the Allied Health Sciences document; the national programme is Human Nutrition and Dietetics, but the catalogue files its courses under 'Medical Laboratory Science', so the name is not usable yet: keep the A...",
+      "nationalName": "Human Nutrition and Dietetics"
     },
     {
       "code": "SAHS-MLS-MLS",
@@ -43,7 +44,7 @@
       "discipline": "Basic Medical Sciences",
       "status": "PROPOSED",
       "wholeDocument": false,
-      "note": "National name is Human Anatomy."
+      "note": "Approved November 30, 2026: Babcock's Anatomy file uses all 19 of the national Human Anatomy programme's own ANA courses; Human Anatomy is the Basic Medical Sciences document's name for it."
     },
     {
       "code": "SBMS-BCH-BCH",
@@ -65,7 +66,8 @@
       "discipline": "Sciences",
       "status": "PROPOSED",
       "wholeDocument": false,
-      "note": "Same subject, words in the other order."
+      "note": "Approved November 30, 2026: The new-programme handbook is titled 'B.Sc. (Hons.) Environmental Management and Toxicology' and uses 22 of the national programme's 25 EMT courses. Courses are not linked automatically: the extracted national list under this name also holds other programmes' courses.",
+      "linkCourses": false
     },
     {
       "code": "SBMS-PIO-PIO",
@@ -87,7 +89,8 @@
       "discipline": "Medicine and Dentistry",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Medicine and Dentistry document covers MBBS and BDS together."
+      "note": "Approved November 30, 2026: The catalogue holds the Medicine and Dentistry document under one name (282 courses) with no separate MBBS programme, so the whole-document match is the only one available.",
+      "nationalName": "Medicine and Surgery (MBBS)"
     },
     {
       "code": "SBMS-DEN-BDS",
@@ -98,7 +101,8 @@
       "discipline": "Medicine and Dentistry",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Medicine and Dentistry document covers MBBS and BDS together."
+      "note": "Approved November 30, 2026: The BDS NUC curriculum shares 170 course codes with the Medicine and Dentistry document, which the catalogue holds under one name with no separate BDS programme.",
+      "nationalName": "Dental Surgery (BDS)"
     },
     {
       "code": "JSEH-EDU-BED",
@@ -109,7 +113,8 @@
       "discipline": "Education",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Education document covers all the education programmes together."
+      "note": "Approved November 30, 2026: The catalogue does not split the Education document into its programmes: its courses sit under 'education' (mostly Adult and Agricultural Education courses) and a mislabelled 'Arabic' block of 851 courses; no 'Business Education' name exists, so the whole-document match is the only one available. Babcock's file uses 21 nation...",
+      "nationalName": "Business Education"
     },
     {
       "code": "JSEH-EDU-ECE",
@@ -120,7 +125,8 @@
       "discipline": "Education",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Education document covers all the education programmes together."
+      "note": "Approved November 30, 2026: The catalogue does not split the Education document into its programmes: its courses sit under 'education' (mostly Adult and Agricultural Education courses) and a mislabelled 'Arabic' block of 851 courses; no 'Economics Education' name exists, so the whole-document match is the only one available. Babcock's file uses the EDU ...",
+      "nationalName": "Economics Education"
     },
     {
       "code": "JSEH-EDU-EMG",
@@ -131,7 +137,8 @@
       "discipline": "Education",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Education document covers all the education programmes together."
+      "note": "Approved November 30, 2026: The catalogue does not split the Education document into its programmes: its courses sit under 'education' (mostly Adult and Agricultural Education courses) and a mislabelled 'Arabic' block of 851 courses; no 'Educational Management' name exists, so the whole-document match is the only one available. Babcock's file uses 18 na...",
+      "nationalName": "Educational Management"
     },
     {
       "code": "JSEH-EDU-ENE",
@@ -142,7 +149,8 @@
       "discipline": "Education",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Education document covers all the education programmes together."
+      "note": "Approved November 30, 2026: The catalogue does not split the Education document into its programmes: its courses sit under 'education' (mostly Adult and Agricultural Education courses) and a mislabelled 'Arabic' block of 851 courses; no 'English Education' name exists, so the whole-document match is the only one available. Babcock's file uses the EDU co...",
+      "nationalName": "English Education"
     },
     {
       "code": "JSEH-EDU-GNC",
@@ -153,7 +161,8 @@
       "discipline": "Education",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Education document covers all the education programmes together."
+      "note": "Approved November 30, 2026: The catalogue does not split the Education document into its programmes: its courses sit under 'education' (mostly Adult and Agricultural Education courses) and a mislabelled 'Arabic' block of 851 courses; no 'Guidance and Counselling' name exists, so the whole-document match is the only one available. Babcock's file uses 18 ...",
+      "nationalName": "Guidance and Counselling"
     },
     {
       "code": "JSEH-EDU-CSE",
@@ -164,7 +173,8 @@
       "discipline": "Education",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Education document covers all the education programmes together."
+      "note": "Approved November 30, 2026: The catalogue does not split the Education document into its programmes: its courses sit under 'education' (mostly Adult and Agricultural Education courses) and a mislabelled 'Arabic' block of 851 courses; no 'Computer Science Education' name exists, so the whole-document match is the only one available. The NUC proposal says...",
+      "nationalName": "Computer Science Education"
     },
     {
       "code": "JSEH-EDU-HED",
@@ -175,7 +185,8 @@
       "discipline": "Education",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Education document covers all the education programmes together."
+      "note": "Approved November 30, 2026: The catalogue does not split the Education document into its programmes: its courses sit under 'education' (mostly Adult and Agricultural Education courses) and a mislabelled 'Arabic' block of 851 courses; no 'Health Education' name exists, so the whole-document match is the only one available. The NUC proposal says its conte...",
+      "nationalName": "Health Education"
     },
     {
       "code": "JSEH-HIS-HIS",
@@ -186,7 +197,7 @@
       "discipline": "Arts",
       "status": "PROPOSED",
       "wholeDocument": false,
-      "note": "Closest national programme; Babcock adds International Studies."
+      "note": "Approved November 30, 2026: Babcock's History and International Studies file uses 21 of the national programme's 23 HIS courses; International Studies is Babcock's added emphasis."
     },
     {
       "code": "JSEH-LLS-ENG",
@@ -197,7 +208,7 @@
       "discipline": "Arts",
       "status": "PROPOSED",
       "wholeDocument": false,
-      "note": "Closest national programme."
+      "note": "Approved November 30, 2026: Babcock's English Studies file uses all 42 of English Language and Literature's own ENG and LIT courses."
     },
     {
       "code": "JSEH-LLS-FFS",
@@ -208,7 +219,8 @@
       "discipline": "Arts",
       "status": "PROPOSED",
       "wholeDocument": false,
-      "note": "French sits under Modern European Languages nationally."
+      "note": "Approved November 30, 2026: Babcock's French and Foreign Studies file uses 27 of the 30 national French (FRE) courses, which sit under Modern European Languages B.A in the Arts document. Courses are not linked automatically: the extracted national list under this name also holds other programmes' courses.",
+      "linkCourses": false
     },
     {
       "code": "JSEH-MCA-MUS",
@@ -246,13 +258,12 @@
     {
       "code": "SESC-ARC-ARC",
       "name": "B.Sc. (Hons.) Architecture",
-      "national": [
-        "Tech. Architecture"
-      ],
+      "national": [],
       "discipline": "Architecture",
-      "status": "PROPOSED",
+      "status": "DISCIPLINE_ONLY",
       "wholeDocument": false,
-      "note": "The Architecture document's programme is listed as Tech. Architecture in the extracted catalogue; DAP to confirm."
+      "note": "Left unmatched November 30, 2026: 'Tech. Architecture' in the catalogue is the Architectural Science and Technology programme (ARST) plus Furniture Design (FUD), none of which Babcock uses; Babcock's file uses all 23 national ARC courses, which the catalogue files under 'Landscape Architecture' with Landscape (LAA) and Naval Architecture (NARC) courses. No ca...",
+      "nationalName": "Architecture"
     },
     {
       "code": "SESC-ESM-ESM",
@@ -263,7 +274,8 @@
       "discipline": "Environmental Sciences",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Environmental Sciences document covers Estate Management with the other environmental programmes."
+      "note": "Approved November 30, 2026: The catalogue does not split the Environmental Sciences document: Babcock's file uses all 23 national ESM courses, which sit in a 510-course 'Clothing and Textile Design' block, and the 'environmental sciences' name holds Building (BUD) courses; with no 'Estate Management' name, the whole-document match stays.",
+      "nationalName": "Estate Management"
     },
     {
       "code": "SLSS-LAW-LAW",
@@ -329,7 +341,7 @@
       "discipline": "Administration and Management",
       "status": "PROPOSED",
       "wholeDocument": false,
-      "note": "National name is Finance/Banking and Finance."
+      "note": "Approved November 30, 2026: Babcock's Finance file follows the national Finance/Banking and Finance programme (FIN courses) in the Administration and Management document."
     },
     {
       "code": "SMSC-FIN-SIM",
@@ -340,7 +352,7 @@
       "discipline": "Administration and Management",
       "status": "PROPOSED",
       "wholeDocument": false,
-      "note": "National name is Securities and Investments Management; confirms the spelling question in the code standard."
+      "note": "Approved November 30, 2026: The SIM curriculum uses all 24 national SIM courses; this confirms the national spelling 'Securities and Investments Management'."
     },
     {
       "code": "SMSC-IRM-IRM",
@@ -371,7 +383,8 @@
       "discipline": "Allied Health Sciences",
       "status": "DISCIPLINE_ONLY",
       "wholeDocument": false,
-      "note": "Nursing Science is not among the extracted national programmes; DAP to name the national curriculum it follows."
+      "note": "Named November 30, 2026: Babcock's file uses 30 of the 31 national NSC courses from the Allied Health Sciences document; the national programme is Nursing Science, but the catalogue files its courses under 'Medical Laboratory Science', so the name is not usable yet: keep the Allied Health Sciences document and record the name in the note. This is a m...",
+      "nationalName": "Nursing Science"
     },
     {
       "code": "SOCO-COS-COS",
@@ -402,7 +415,8 @@
       "discipline": "Computing",
       "status": "DISCIPLINE_ONLY",
       "wholeDocument": false,
-      "note": "Artificial Intelligence is not among the extracted Computing programmes; DAP to confirm whether it has a national curriculum."
+      "note": "Left unmatched November 30, 2026: The 2023 Computing document has seven programmes (Computer Science, Cybersecurity, Data Science, Information Systems, Information Technology, Information and Communication Technology, Software Engineering) and no Artificial Intelligence; the AI handbook's AIT courses are not in the catalogue. Record the Computing document onl...",
+      "nationalName": null
     },
     {
       "code": "SOCO-IFT-CYS",
@@ -479,7 +493,7 @@
       "discipline": "Engineering and Technology",
       "status": "PROPOSED",
       "wholeDocument": false,
-      "note": "National name is Electrical and Electronic Engineering."
+      "note": "Approved November 30, 2026: Babcock's file uses all 7 of the national programme's own EEE courses; the national name is Electrical and Electronic Engineering."
     },
     {
       "code": "SOEN-MEE-MEE",
@@ -495,14 +509,12 @@
     {
       "code": "SSAT-AIT-AGE",
       "name": "B.Agric. (Hons.) Agricultural Economics and Extension",
-      "national": [
-        "Agricultural Economics",
-        "Agricultural Extension"
-      ],
+      "national": [],
       "discipline": "Agriculture",
-      "status": "PROPOSED",
+      "status": "DISCIPLINE_ONLY",
       "wholeDocument": false,
-      "note": "Babcock's one programme follows two national programmes (rule W18)."
+      "note": "Left unmatched November 30, 2026: The 2023-2027 B.Agric. file is the CCMAS 'B. Agriculture' programme (it quotes the CCMAS text keeping B. Agriculture beside the unbundled programmes): shared 100 to 400 level, options at 500 level. Its 500-level option courses (AGE 501, AGE 505, AGX 503, AGX 504) appear in the catalogue only inside 'Agribusiness', while the p...",
+      "nationalName": "B. Agriculture (Agricultural Economics and Extension option)"
     },
     {
       "code": "SSAT-AIT-ANS",
@@ -518,14 +530,12 @@
     {
       "code": "SSAT-AIT-CSS",
       "name": "B.Agric. (Hons.) Crop Science and Soil Science",
-      "national": [
-        "Crop Science",
-        "Soil Science"
-      ],
+      "national": [],
       "discipline": "Agriculture",
-      "status": "PROPOSED",
+      "status": "DISCIPLINE_ONLY",
       "wholeDocument": false,
-      "note": "Babcock's one programme follows two national programmes (rule W18)."
+      "note": "Left unmatched November 30, 2026: The 2023-2027 B.Agric. file is the CCMAS 'B. Agriculture' programme with options at 500 level; its Crop and Soil option courses (CPS 503, CPS 505, SOS 502) appear in the catalogue only inside 'Agribusiness', while the proposed Crop Science and Soil Science are separate programmes that end at 400 level (final projects CPS 499 ...",
+      "nationalName": "B. Agriculture (Crop Science and Soil Science option)"
     },
     {
       "code": "SSAT-AIT-FST",
@@ -556,7 +566,8 @@
       "discipline": "Sciences",
       "status": "DISCIPLINE_ONLY",
       "wholeDocument": false,
-      "note": "Chemistry is not among the extracted Sciences programmes (only Industrial and Petroleum Chemistry); DAP to confirm."
+      "note": "Named November 30, 2026: Babcock's file ('B.Sc. Chemistry, 100% CCMAS courses') uses the Sciences document's Chemistry courses (all 26 CHM courses the catalogue files under 'Botany', e.g. CHM 314 Entrepreneurship Skills in Chemistry, CHM 401 Research Project); the national programme is Chemistry, but the name is not usable yet: keep the Sciences docu...",
+      "nationalName": "Chemistry"
     },
     {
       "code": "SSAT-BAS-MAT",
@@ -600,7 +611,8 @@
       "discipline": "Sciences",
       "status": "PROPOSED",
       "wholeDocument": false,
-      "note": "Closest national programme; DAP to confirm Industrial Physics."
+      "note": "Approved November 30, 2026: The NUC application says the programme adopts the CCMAS and lists only BU-PHY additions; the catalogue has no Industrial Physics programme or IPH courses, so Physics is its national base. Courses are not linked automatically: the extracted national list under this name also holds other programmes' courses.",
+      "linkCourses": false
     },
     {
       "code": "SSAT-BAS-MDC",
@@ -609,18 +621,18 @@
       "discipline": "Sciences",
       "status": "DISCIPLINE_ONLY",
       "wholeDocument": false,
-      "note": "Medicinal Chemistry is not among the extracted national programmes; DAP to confirm."
+      "note": "Named November 30, 2026: The NUC application ('100% CCMAS courses') uses all 8 national MCM courses (MCM 211 to MCM 499) and 15 CHM courses, all of which the catalogue files under 'Mathematics'; the national programme is Medicinal Chemistry, but the name is not usable yet: keep the Sciences document and record the name in the note.",
+      "nationalName": "Medicinal Chemistry"
     },
     {
       "code": "SSAT-BAS-MPY",
       "name": "B.Sc. (Hons.) Medical Physics",
-      "national": [
-        "Physics"
-      ],
+      "national": [],
       "discipline": "Sciences",
-      "status": "PROPOSED",
+      "status": "DISCIPLINE_ONLY",
       "wholeDocument": false,
-      "note": "Closest national programme; DAP to confirm Medical Physics."
+      "note": "Left unmatched November 30, 2026: The Sciences document has its own Medical Physics programme (MPH 323, 326, 525, 529 and 555 are in the catalogue, filed under 'Mathematics'), and Babcock's application has 500-level MPH courses, so Physics is not its national programme. Record the Sciences document; national programme Medical Physics.",
+      "nationalName": "Medical Physics"
     },
     {
       "code": "SSAT-MCB-MCB",
@@ -664,7 +676,8 @@
       "discipline": "Communication and Media Studies",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Communication and Media Studies document covers Mass Communication, Advertising and Broadcasting."
+      "note": "Approved November 30, 2026: Babcock's file uses all 44 national MCM courses plus the CMS core; these appear to be the document's own Mass Communication programme but the catalogue files them under 'Journalism and Media Studies' with that programme's JMS, Public Relations (PRS) and STC courses, none of which Babcock uses. With no 'Mass Communication' nam...",
+      "nationalName": "Mass Communication"
     },
     {
       "code": "VSSS-MCM-ADV",
@@ -675,7 +688,8 @@
       "discipline": "Communication and Media Studies",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Communication and Media Studies document covers Mass Communication, Advertising and Broadcasting."
+      "note": "Approved November 30, 2026: The Advertising curriculum uses 27 of the 29 national ADV courses, which the catalogue holds with the Broadcasting (BCJ) courses under the one name 'communication and media studies'; with no 'Advertising' name, keep the whole-document match (a specific match would link Broadcasting courses too).",
+      "nationalName": "Advertising"
     },
     {
       "code": "VSSS-MCM-BRD",
@@ -686,7 +700,8 @@
       "discipline": "Communication and Media Studies",
       "status": "PROPOSED",
       "wholeDocument": true,
-      "note": "The Communication and Media Studies document covers Mass Communication, Advertising and Broadcasting."
+      "note": "Approved November 30, 2026: The Broadcasting curriculum uses all 30 national BCJ courses, which the catalogue holds with the Advertising (ADV) courses under the one name 'communication and media studies'; with no 'Broadcasting' name, keep the whole-document match (a specific match would link Advertising courses too).",
+      "nationalName": "Broadcasting"
     },
     {
       "code": "VSSS-PSP-PAD",
@@ -725,12 +740,12 @@
       "code": "VSSS-PSP-ILD",
       "name": "B.Sc. (Hons.) International Law and Diplomacy",
       "national": [
-        "International Relations"
+        "Political Science"
       ],
       "discipline": "Social Sciences",
       "status": "PROPOSED",
       "wholeDocument": false,
-      "note": "Closest national programme. Programme hidden until DAP confirms it (code standard)."
+      "note": "Approved November 30, 2026: The 2023-2027 file is titled 'B.Sc. Political Science (International Law and Diplomacy)', says it meets the CCMAS for the Social Sciences, and uses 30 of Political Science's 31 POL courses and none of International Relations' 26 IRS courses."
     },
     {
       "code": "VSSS-SOW-SOW",
@@ -739,7 +754,8 @@
       "discipline": "Social Sciences",
       "status": "DISCIPLINE_ONLY",
       "wholeDocument": false,
-      "note": "Social Work is not among the extracted Social Sciences programmes; DAP to confirm."
+      "note": "Named November 30, 2026: Babcock's file ('Social Work department, 100% CCMAS courses') uses all 16 national SWK courses, which the catalogue files under 'Social Standards' (a separate national programme with SST courses); the national programme is Social Work, but the name is not usable yet: keep the Social Sciences document and record the name in th...",
+      "nationalName": "Social Work"
     }
   ]
 }

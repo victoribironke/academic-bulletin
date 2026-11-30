@@ -29,6 +29,17 @@ export type NationalMatch = {
   status: NationalMatchStatus;
   wholeDocument: boolean;
   note: string | null;
+  /**
+   * The national programme DAP named where the extracted catalogue does not
+   * list it under its own heading (B1, November 30, 2026).
+   */
+  nationalName?: string | null;
+  /**
+   * False when the catalogue's list under that national name also holds
+   * other programmes' courses: the sync then links none of them to this
+   * programme automatically.
+   */
+  linkCourses?: boolean;
 };
 
 type MatchFile = { approvedBy: string | null; approvedOn: string | null; programmes: NationalMatch[] };
@@ -49,9 +60,19 @@ export function nationalMatchFor(programmeCode: string | null | undefined): Nati
 
 /** How a match reads on screen and in reports. */
 export function nationalMatchText(match: NationalMatch): string {
-  if (match.national.length === 0) return `${match.discipline} document; the national programme is for DAP to name`;
+  if (match.national.length === 0) {
+    if (match.nationalName) return `${match.nationalName} (${match.discipline} document; not listed separately in the national course list)`;
+    return nationalMatchesApproved()
+      ? `${match.discipline} document`
+      : `${match.discipline} document; the national programme is for DAP to name`;
+  }
   const names = match.national.join(" and ");
-  return match.wholeDocument ? `${match.discipline} document (it lists its programmes together)` : `${names} (${match.discipline})`;
+  if (match.wholeDocument) {
+    return match.nationalName
+      ? `${match.nationalName} (${match.discipline} document as a whole)`
+      : `${match.discipline} document (its programmes are not listed separately)`;
+  }
+  return `${names} (${match.discipline})`;
 }
 
 /**
@@ -62,7 +83,7 @@ export function approvedNationalLinks(): Map<string, string[]> {
   const links = new Map<string, string[]>();
   if (!nationalMatchesApproved()) return links;
   for (const match of NATIONAL_MATCHES) {
-    if (match.status !== "PROPOSED" || match.wholeDocument) continue;
+    if (match.status !== "PROPOSED" || match.wholeDocument || match.linkCourses === false) continue;
     for (const name of match.national) links.set(name, [...(links.get(name) ?? []), match.code]);
   }
   return links;

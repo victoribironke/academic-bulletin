@@ -10,6 +10,18 @@
   },
   "summaryOfChangesMinWords": 50,
   "learningOutcomesMin": 3,
+  "policySectionsAbout": "Task H9 (R1): the Academic Policy section behind each check (package file 05), by its heading in the policy. Each check message links to it. Checks that come from the bulletin rules (section 6.2 of the work order) rather than the policy have none.",
+  "policySections": {
+    "V1": "Graduation Requirements",
+    "V3": "Academic Load",
+    "V4": "Graduation Requirements",
+    "V7": "Admission Through Transfer and Direct Entry",
+    "V16": "Course Abbreviations",
+    "V21": "Duration of Programmes",
+    "V22": "Course Credit System and Course Number Series",
+    "V24": "Graduation Requirements",
+    "V26": "Graduation Requirements"
+  },
   "approvedLoadExceptions": [
     {
       "programme": "Chemistry",

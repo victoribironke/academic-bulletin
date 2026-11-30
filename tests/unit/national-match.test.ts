@@ -24,7 +24,7 @@ describe("programmes matched to the national curriculum (B1)", () => {
   it("covers every programme in the code standard once", () => {
     expect(NATIONAL_MATCHES).toHaveLength(68);
     expect(new Set(NATIONAL_MATCHES.map((match) => match.code)).size).toBe(68);
-    expect(nationalMatchCounts()).toEqual({ total: 68, SAME_NAME: 35, PROPOSED: 27, DISCIPLINE_ONLY: 6 });
+    expect(nationalMatchCounts()).toEqual({ total: 68, SAME_NAME: 35, PROPOSED: 23, DISCIPLINE_ONLY: 10 });
   });
 
   it("uses only national programmes and NUC documents that exist", () => {
@@ -36,18 +36,39 @@ describe("programmes matched to the national curriculum (B1)", () => {
     }
   });
 
-  it("links nothing new until DAP approves the list", () => {
-    expect(nationalMatchesApproved()).toBeNull();
-    expect(approvedNationalLinks().size).toBe(0);
+  it("links only DAP's approved, specific matches whose national list is clean", () => {
+    expect(nationalMatchesApproved()).toEqual({ by: "Directorate of Academic Planning", on: "2026-11-30" });
+    const links = approvedNationalLinks();
+    expect(links.get("Human Anatomy")).toEqual(["SBMS-ANA-ANA"]);
+    expect(links.get("Political Science")).toEqual(["VSSS-PSP-ILD"]);
+    // Whole-document matches and mixed national lists link nothing automatically.
+    expect(links.has("education")).toBe(false);
+    expect(links.has("Physics")).toBe(false);
+    expect(links.has("Environmental Management and Toxicology")).toBe(false);
+    expect(links.has("Modern European Languages B.A")).toBe(false);
+    for (const codes of links.values()) for (const code of codes) expect(nationalMatchFor(code)?.status).toBe("PROPOSED");
+  });
+
+  it("keeps a reason for every decision", () => {
+    for (const match of NATIONAL_MATCHES.filter((item) => item.status !== "SAME_NAME")) {
+      expect(match.note, match.code).toMatch(/November 30, 2026/);
+    }
   });
 
   it("matches the B.Agric. options to their national programmes", () => {
     for (const programme of optionFamilies.families.flatMap((family) => family.programmes)) {
       expect(nationalMatchFor(programme.code), programme.code).not.toBeNull();
     }
-    expect(nationalMatchFor("SSAT-AIT-AGE")?.national).toEqual(["Agricultural Economics", "Agricultural Extension"]);
+    // The 2023-2027 B.Agric. is the national B. Agriculture with options at 500 level, not the separate programmes.
+    expect(nationalMatchFor("SSAT-AIT-AGE")?.national).toEqual([]);
+    expect(nationalMatchText(nationalMatchFor("SSAT-AIT-AGE")!)).toBe(
+      "B. Agriculture (Agricultural Economics and Extension option) (Agriculture document; not listed separately in the national course list)",
+    );
     expect(nationalMatchText(nationalMatchFor("ssat-ait-ans")!)).toBe("Animal Science (Agriculture)");
-    expect(nationalMatchText(nationalMatchFor("JSEH-EDU-BED")!)).toBe("Education document (it lists its programmes together)");
-    expect(nationalMatchText(nationalMatchFor("SNSC-NRS-NRS")!)).toBe("Allied Health Sciences document; the national programme is for DAP to name");
+    expect(nationalMatchText(nationalMatchFor("JSEH-EDU-BED")!)).toBe("Business Education (Education document as a whole)");
+    expect(nationalMatchText(nationalMatchFor("SNSC-NRS-NRS")!)).toBe(
+      "Nursing Science (Allied Health Sciences document; not listed separately in the national course list)",
+    );
+    expect(nationalMatchText(nationalMatchFor("SOCO-COS-AIN")!)).toBe("Computing document");
   });
 });

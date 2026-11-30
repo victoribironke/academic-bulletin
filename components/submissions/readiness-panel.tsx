@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { TitleFitCheck } from "@/components/submissions/title-fit-check";
 import { Textarea } from "@/components/ui/textarea";
+import { policyLinkFor } from "@/lib/checks/policy-links";
 import { TRY_AGAIN } from "@/lib/messages";
 
 type Result = {
@@ -158,6 +159,7 @@ export function ReadinessPanel({
                             <span className="sr-only">{result.level === "MUST" ? "Must fix: " : "Please check: "}</span>
                             {result.message}{" "}
                             <span className="text-xs text-muted-foreground">({result.rule === "Required" ? "required" : result.rule})</span>
+                            <PolicyLink rule={result.rule} />
                           </span>
                         </span>
                         <span className="flex shrink-0 gap-1">
@@ -216,5 +218,25 @@ export function ReadinessPanel({
         </div>
       )}
     </section>
+  );
+}
+
+/** H9: the Academic Policy section behind a check, opened in a new tab so the draft stays open. */
+function PolicyLink({ rule }: { rule: string }) {
+  const link = policyLinkFor(rule);
+  if (!link) return null;
+  return (
+    <>
+      {" "}
+      <a
+        href={link.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-xs text-primary underline-offset-2 hover:underline"
+        aria-label={`Academic Policy: ${link.title} (opens in a new tab)`}
+      >
+        Policy: {link.title}
+      </a>
+    </>
   );
 }

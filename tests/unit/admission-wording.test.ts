@@ -9,11 +9,13 @@ import type { BulletinData } from "@/lib/bulletin/generation";
 
 describe("admission wording (W13, V7)", () => {
   it("states the Academic Policy's university-wide rules", () => {
-    expect(UNIVERSITY_ADMISSION.utme.text).toContain("five credit passes (C6 or better)");
-    expect(UNIVERSITY_ADMISSION.utme.text).toContain("English Language for every programme");
+    expect(UNIVERSITY_ADMISSION.utme.text).toContain("five (5) credit-level passes (grade C6 or higher)");
+    expect(UNIVERSITY_ADMISSION.utme.text).toContain("English Language (compulsory for all programmes)");
+    expect(UNIVERSITY_ADMISSION.directEntry.text).toContain("Direct Entry candidates must submit full transcripts");
     expect(UNIVERSITY_ADMISSION.directEntry.text).toContain("100 or 200 level");
-    expect(UNIVERSITY_ADMISSION.transfer.text).toContain("Up to 84 credits");
-    expect(UNIVERSITY_ADMISSION.transfer.text).toContain("three years at Babcock University");
+    expect(UNIVERSITY_ADMISSION.transfer.text).toContain("A maximum of 84 credits");
+    expect(UNIVERSITY_ADMISSION.transfer.text).toContain("three years of residency at Babcock University before graduation");
+    expect(UNIVERSITY_ADMISSION.transfer.text).toContain("currently on probation are not eligible");
   });
 
   it("flags Direct Entry or Transfer wording that only repeats UTME", () => {
@@ -40,10 +42,10 @@ describe("admission wording (W13, V7)", () => {
       summary: { totalProgrammes: 1, totalCourses: 0, totalStaff: 0 },
     };
     const xml = await JSZip.loadAsync(await generateBulletinDocx(data)).then((zip) => zip.file("word/document.xml")!.async("string"));
-    const university = xml.indexOf("five credit passes (C6 or better)");
+    const university = xml.indexOf("credit-level passes (grade C6 or higher)");
     const programme = xml.indexOf("Credits in Physics, Chemistry and Biology.");
     expect(university).toBeGreaterThan(0);
     expect(programme).toBeGreaterThan(university);
-    expect(xml).toContain("three years at Babcock University");
+    expect(xml).toContain("three years of residency at Babcock University");
   });
 });

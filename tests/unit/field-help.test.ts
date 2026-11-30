@@ -32,7 +32,10 @@ describe("field help (H4)", () => {
     expect(lengthLine(3, { unit: "items", min: 3, max: 8 })).toBe("3 items · aim for 3 to 8");
   });
 
-  it("shows an example only once DAP has chosen one", () => {
-    expect(fieldExample("vision")).toBeNull();
+  it("shows DAP's example from the 2023-2027 bulletin, and none where DAP has not chosen one", () => {
+    expect(fieldExample("vision")).toMatchObject({ programme: "B.Eng. (Hons.) Civil Engineering" });
+    expect(fieldExample("courseContent")?.programme).toMatch(/PAD 202/);
+    expect(fieldExample("philosophy")).toBeNull();
+    expect(fieldExample("summaryOfChanges")).toBeNull();
   });
 });
