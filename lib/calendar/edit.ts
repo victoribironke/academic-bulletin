@@ -167,7 +167,7 @@ async function tell(people: { email: string; firstName: string }[], heading: str
 export async function changePhaseDates(
   cycleId: string,
   phase: number,
-  input: { opensAt?: unknown; dueAt?: unknown; reason?: unknown; notify?: unknown },
+  input: { opensAt?: unknown; formalOpensAt?: unknown; dueAt?: unknown; reason?: unknown; notify?: unknown },
   actorId: string,
 ) {
   const reason = needReason(input.reason);
@@ -176,17 +176,26 @@ export async function changePhaseDates(
   const opensAt = input.opensAt === null || input.opensAt === "" ? null : needDate(input.opensAt, "the opening date");
   const dueAt = needDate(input.dueAt, "the due date");
   if (opensAt && opensAt > dueAt) throw new CalendarEditError("The phase must open on or before its due date.");
-  const before = { opensAt: keyOf(row.opensAt ?? row.baselineOpensAt), dueAt: keyOf(row.dueAt ?? row.baselineDueAt) };
+  // The formal opening (phases that also open early, programme by programme)
+  // changes only when it is sent; left out, it stays as it is.
+  const changesFormal = input.formalOpensAt !== undefined;
+  const formalOpensAt = !changesFormal || input.formalOpensAt === null || input.formalOpensAt === "" ? null : needDate(input.formalOpensAt, "the formal opening date");
+  if (formalOpensAt && formalOpensAt > dueAt) throw new CalendarEditError("The phase must formally open on or before its due date.");
+  const before = { opensAt: keyOf(row.opensAt ?? row.baselineOpensAt), formalOpensAt: keyOf(row.formalOpensAt), dueAt: keyOf(row.dueAt ?? row.baselineDueAt) };
+  const formalWords = changesFormal && formalOpensAt !== before.formalOpensAt ? `, formally opens ${formalOpensAt ? formatLongDate(formalOpensAt) : "with no date"}` : "";
   await prisma.$transaction(async (tx) => {
-    await tx.cyclePhase.update({ where: { id: row.id }, data: { opensAt: opensAt ? dateOnly(opensAt) : null, dueAt: dateOnly(dueAt) } });
+    await tx.cyclePhase.update({
+      where: { id: row.id },
+      data: { opensAt: opensAt ? dateOnly(opensAt) : null, dueAt: dateOnly(dueAt), ...(changesFormal && { formalOpensAt: formalOpensAt ? dateOnly(formalOpensAt) : null }) },
+    });
     await recordActivity(
       {
         actorId,
         action: "CALENDAR_PHASE_CHANGED",
         entityType: "REVIEW_CYCLE",
         entityId: cycleId,
-        description: `Changed Phase ${phase} (${row.name}): due ${before.dueAt ? formatLongDate(before.dueAt) : "no date"} to ${formatLongDate(dueAt)}${opensAt !== before.opensAt ? `, opens ${opensAt ? formatLongDate(opensAt) : "with no date"}` : ""}. Reason: ${reason}`,
-        metadata: { phase, before, after: { opensAt, dueAt }, reason },
+        description: `Changed Phase ${phase} (${row.name}): due ${before.dueAt ? formatLongDate(before.dueAt) : "no date"} to ${formatLongDate(dueAt)}${opensAt !== before.opensAt ? `, opens ${opensAt ? formatLongDate(opensAt) : "with no date"}` : ""}${formalWords}. Reason: ${reason}`,
+        metadata: { phase, before, after: { opensAt, ...(changesFormal && { formalOpensAt }), dueAt }, reason },
       },
       tx,
     );

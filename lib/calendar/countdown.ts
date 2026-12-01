@@ -1,8 +1,8 @@
 /**
  * The countdown every desk sees (work order task C2):
  *
- *   70 days left · Due Thursday, February 4, 2027, 11:59 pm
- *   Next: CP1 on Friday, December 11, 2026 (15 days) · 44 working days left
+ *   70 days left · Due Tuesday, February 16, 2027, 11:59 pm
+ *   Next: CP1 on Wednesday, December 23, 2026 (15 days) · 44 working days left
  *
  * Days left are the due date minus today, both in West Africa Time. On the
  * due date it reads "Due today at 11:59 pm"; after the deadline, "Overdue by

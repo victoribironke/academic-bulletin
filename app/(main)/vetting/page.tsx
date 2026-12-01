@@ -5,7 +5,8 @@
  * vetting (Phase 3) or in Departmental Revision (Phase 4), with its
  * officer, when it arrived, days left, the checklist's progress and the
  * revision items. An officer sees their own queue; DAP hands programmes to
- * officers here.
+ * officers here. Below it, the drafting watch: the programmes still with
+ * their department or Dean, followed without disturbing them.
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -22,6 +23,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { QueueRow } from "@/lib/vetting/queue";
 import { formatDate } from "@/lib/dates/format";
 import { TRY_AGAIN } from "@/lib/messages";
+import { DraftingWatch } from "@/components/vetting/drafting-watch";
 
 type Officer = { id: string; name: string; school: string | null; role: string };
 type Data = { rows: QueueRow[]; officers: Officer[]; me: string };
@@ -82,7 +84,7 @@ export default function VettingQueuePage() {
     <div className="space-y-4">
       <PageHeader
         title="Vetting Queue"
-        description="Programmes waiting for Academic Planning's vetting, and those in Departmental Revision. Open one to fill in its checklist and decide: Approve to Consolidation, or Request revision."
+        description="Programmes waiting for Academic Planning's vetting, and those in Departmental Revision. Open one to fill in its checklist and decide: Approve to Consolidation, or Request revision. The drafting watch below follows programmes still being drafted."
       />
       <Tabs value={scope} onValueChange={(value) => setScope(value as "mine" | "all")}>
         <TabsList>
@@ -168,6 +170,7 @@ export default function VettingQueuePage() {
           </Table>
         </TableCard>
       )}
+      <DraftingWatch scope={scope} />
     </div>
   );
 }

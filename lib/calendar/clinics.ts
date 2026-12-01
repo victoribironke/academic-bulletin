@@ -1,7 +1,7 @@
 /**
  * Task H8: the clinics card on the Head of Department home page. The next
  * sessions of the active cycle's clinics, with their joining links, until
- * the last clinic day (Friday, January 29, 2027 by default).
+ * the last clinic day (Wednesday, February 10, 2027, CP4, by default).
  */
 import prisma from "@/lib/prisma";
 import type { Weekday } from "@/lib/calendar/dates";

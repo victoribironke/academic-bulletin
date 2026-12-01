@@ -5602,7 +5602,8 @@ describe("cycle calendar (C1) and countdowns (C3)", () => {
 
   it("shows each person their own deadline on launch day", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-26T08:00:00+01:00"));
+    // Launch day, re-planned on December 1, 2026 (was November 26).
+    vi.setSystemTime(new Date("2026-12-08T08:00:00+01:00"));
     // Two-step checks last 12 hours, so the sessions are verified "today".
     for (const id of [ids.hod, ids.dean]) {
       await prisma.mfaVerification.upsert({
@@ -5617,7 +5618,7 @@ describe("cycle calendar (C1) and countdowns (C3)", () => {
       expect(head.desk).toMatchObject({
         label: "Departmental Drafting",
         headline: "70 days left",
-        nextLine: "Next: CP1 on Friday, December 11, 2026 (15 days)",
+        nextLine: "Next: Submissions open on Monday, December 14, 2026 (6 days)",
         workingDaysLine: "44 working days left",
         statusLabel: "On track",
       });
@@ -5642,7 +5643,7 @@ describe("cycle calendar (C1) and countdowns (C3)", () => {
     // An admin's two-step check runs on the real clock, so the list is read today.
     const admin = await deadlinesFor(ids.admin);
     expect(admin.phases).toHaveLength(10);
-    expect(admin.phases[0]).toMatchObject({ name: "Departmental Drafting", due: "Thursday, February 4, 2027" });
+    expect(admin.phases[0]).toMatchObject({ name: "Departmental Drafting", due: "Tuesday, February 16, 2027" });
     expect(admin.programmes).toBeUndefined();
   });
 });
@@ -5801,11 +5802,11 @@ describe("invitations and sign-in tracking (D3)", () => {
     });
   });
 
-  it("waits for 8:00 am WAT on November 26 before sending the rest", async () => {
+  it("waits for 8:00 am WAT on December 8 (re-planned from November 26) before sending the rest", async () => {
     await withEmail(async (sent) => {
-      expect(await sendDueInvitations(new Date("2026-11-26T07:59:00+01:00"))).toEqual({ due: false, held: false, results: [] });
+      expect(await sendDueInvitations(new Date("2026-12-08T07:59:00+01:00"))).toEqual({ due: false, held: false, results: [] });
       expect(sent).toHaveLength(0);
-      const later = await sendDueInvitations(new Date("2026-11-26T08:00:00+01:00"));
+      const later = await sendDueInvitations(new Date("2026-12-08T08:00:00+01:00"));
       expect(later.due).toBe(true);
       // The head was invited already; nobody is sent a second one this way.
       expect(later.results.map((result) => result.email)).not.toContain(people.head.email);
@@ -6893,14 +6894,24 @@ describe("calendar settings screen (C4, C6)", () => {
 
   it("moves a phase or checkpoint only with a reason, logs it, and moves Submit's opening with it", async () => {
     authState.userId = ids.admin;
-    expect((await change({ action: "phase", phase: 1, opensAt: "2026-11-26", dueAt: "2027-02-11", reason: "short" })).status).toBe(400);
-    expect((await change({ action: "phase", phase: 1, opensAt: "2027-03-01", dueAt: "2027-02-11", reason: "Senate asked for a week more." })).status).toBe(400);
-    const moved = await change({ action: "phase", phase: 1, opensAt: "2026-11-26", dueAt: "2027-02-11", reason: "Senate asked for a week more.", notify: false });
+    expect((await change({ action: "phase", phase: 1, opensAt: "2026-12-08", dueAt: "2027-02-23", reason: "short" })).status).toBe(400);
+    expect((await change({ action: "phase", phase: 1, opensAt: "2027-03-01", dueAt: "2027-02-23", reason: "Senate asked for a week more." })).status).toBe(400);
+    const moved = await change({ action: "phase", phase: 1, opensAt: "2026-12-08", dueAt: "2027-02-23", reason: "Senate asked for a week more.", notify: false });
     expect(moved.status).toBe(200);
-    expect((await moved.json()).calendar.phases[0]).toMatchObject({ phase: 1, dueAt: "2027-02-11" });
+    expect((await moved.json()).calendar.phases[0]).toMatchObject({ phase: 1, dueAt: "2027-02-23" });
     expect((await log("CALENDAR_PHASE_CHANGED"))?.description).toBe(
-      "Changed Phase 1 (Departmental Drafting): due Thursday, February 4, 2027 to Thursday, February 11, 2027. Reason: Senate asked for a week more.",
+      "Changed Phase 1 (Departmental Drafting): due Tuesday, February 16, 2027 to Tuesday, February 23, 2027. Reason: Senate asked for a week more.",
     );
+    // A phase that opens early also has a formal opening, which moves only when sent.
+    expect((await change({ action: "phase", phase: 2, opensAt: "2026-12-14", formalOpensAt: "2027-03-20", dueAt: "2027-03-16", reason: "The Deans start a week later." })).status).toBe(400);
+    const formal = await change({ action: "phase", phase: 2, opensAt: "2026-12-14", formalOpensAt: "2027-02-24", dueAt: "2027-03-16", reason: "The Deans start a week later.", notify: false });
+    expect(formal.status).toBe(200);
+    expect((await log("CALENDAR_PHASE_CHANGED"))?.description).toBe(
+      "Changed Phase 2 (School Board Harmonisation): due Tuesday, March 9, 2027 to Tuesday, March 16, 2027, formally opens Wednesday, February 24, 2027. Reason: The Deans start a week later.",
+    );
+    const unchanged = await change({ action: "phase", phase: 2, opensAt: "2026-12-14", dueAt: "2027-03-16", reason: "The Deans start a week later.", notify: false });
+    expect((await unchanged.json()).calendar.phases[1]).toMatchObject({ phase: 2, dueAt: "2027-03-16" });
+    expect((await prisma.cyclePhase.findFirstOrThrow({ where: { cycleId, phase: 2 } })).formalOpensAt?.toISOString().slice(0, 10)).toBe("2027-02-24");
 
     expect((await change({ action: "checkpoint", code: "SUBMIT_OPEN", dueAt: "2026-12-15", reason: "The checks go live a day later.", notify: false })).status).toBe(200);
     const cycle = await prisma.reviewCycle.findUniqueOrThrow({ where: { id: cycleId } });
@@ -6930,13 +6941,13 @@ describe("calendar settings screen (C4, C6)", () => {
 
   it("grants an extension later than the phase's date, with a reason (C6: nothing locks, the date moves)", async () => {
     authState.userId = ids.admin;
-    expect((await change({ action: "extension", scope: "DEPARTMENT", targetId: ids.departmentA, phase: 1, newDueAt: "2027-02-01", reason: "Head of Department was ill for a week." })).status).toBe(400);
-    expect((await change({ action: "extension", scope: "DEPARTMENT", targetId: ids.departmentA, phase: 1, newDueAt: "2027-02-18", reason: "x" })).status).toBe(400);
-    const granted = await change({ action: "extension", scope: "DEPARTMENT", targetId: ids.departmentA, phase: 1, newDueAt: "2027-02-18", reason: "Head of Department was ill for a week." });
+    expect((await change({ action: "extension", scope: "DEPARTMENT", targetId: ids.departmentA, phase: 1, newDueAt: "2027-02-19", reason: "Head of Department was ill for a week." })).status).toBe(400);
+    expect((await change({ action: "extension", scope: "DEPARTMENT", targetId: ids.departmentA, phase: 1, newDueAt: "2027-03-02", reason: "x" })).status).toBe(400);
+    const granted = await change({ action: "extension", scope: "DEPARTMENT", targetId: ids.departmentA, phase: 1, newDueAt: "2027-03-02", reason: "Head of Department was ill for a week." });
     expect(granted.status).toBe(200);
     const extension = (await granted.json()).calendar.extensions[0];
-    expect(extension).toMatchObject({ scope: "DEPARTMENT", targetId: ids.departmentA, newDueAt: "2027-02-18", approvedBy: "Academic Admin" });
-    expect((await log("CALENDAR_EXTENSION_GRANTED"))?.description).toContain("to Thursday, February 18, 2027. Reason: Head of Department was ill for a week.");
+    expect(extension).toMatchObject({ scope: "DEPARTMENT", targetId: ids.departmentA, newDueAt: "2027-03-02", approvedBy: "Academic Admin" });
+    expect((await log("CALENDAR_EXTENSION_GRANTED"))?.description).toContain("to Tuesday, March 2, 2027. Reason: Head of Department was ill for a week.");
   });
 });
 
@@ -6961,36 +6972,37 @@ describe("the reminder agent (T3 to T6)", () => {
   const control = (body: object) => controlAgent(new Request("http://localhost/api/agent", { method: "POST", body: JSON.stringify(body) }));
 
   it("dry-runs a date: who hears from it and why, writing nothing", async () => {
-    const plan = await planDay("2026-12-04");
+    const plan = await planDay("2026-12-16");
     const head = plan.find((item) => item.facts.deskKey === `HOD:${ids.hod}`);
     // The test Head never signed in and the draft is empty, so the desk is At risk too.
     expect(head?.decision).toMatchObject({ write: true, reasons: ["CP1 in 7 days", "At risk (every second working day)"] });
-    expect(head?.preview.body).toContain("CP1 is in 7 days (Friday, December 11, 2026).");
+    expect(head?.preview.body).toContain("CP1 is in 7 days (Wednesday, December 23, 2026).");
     expect(head?.preview.body).toContain(`/submissions/${submissionId}`);
     // A Saturday: nobody.
-    expect((await planDay("2026-12-05")).every((item) => !item.decision.write)).toBe(true);
+    expect((await planDay("2026-12-19")).every((item) => !item.decision.write)).toBe(true);
     expect(await prisma.agentMessage.count()).toBe(0);
 
     authState.userId = ids.hod;
-    expect((await readAgent(new Request("http://localhost/api/agent?date=2026-12-04"))).status).toBe(403);
+    expect((await readAgent(new Request("http://localhost/api/agent?date=2026-12-16"))).status).toBe(403);
     authState.userId = ids.admin;
-    const view = await (await readAgent(new Request("http://localhost/api/agent?date=2026-12-04"))).json();
+    const view = await (await readAgent(new Request("http://localhost/api/agent?date=2026-12-16"))).json();
     expect(view.plan.find((item: { deskKey: string }) => item.deskKey === `HOD:${ids.hod}`)).toMatchObject({ write: true, status: { status: "AT_RISK" } });
     expect(view.controls).toMatchObject({ sending: false, pausedAll: false });
   });
 
   it("prepares once, holds a paused desk, and never touches the drafts (T6)", async () => {
     const before = await prisma.submission.findUniqueOrThrow({ where: { id: submissionId }, select: { updatedAt: true } });
-    expect((await prepareDay("2026-12-04", { useAi: false })).prepared).toBeGreaterThan(0);
-    expect((await prepareDay("2026-12-04", { useAi: false })).prepared).toBe(0);
+    expect((await prepareDay("2026-12-16", { useAi: false })).prepared).toBeGreaterThan(0);
+    expect((await prepareDay("2026-12-16", { useAi: false })).prepared).toBe(0);
     const message = await prisma.agentMessage.findFirstOrThrow({ where: { deskKey: `HOD:${ids.hod}` } });
     expect(message).toMatchObject({ status: "PREPARED", writtenBy: "TEMPLATE" });
     expect(message.reasons).toContain("CP1 in 7 days");
 
     authState.userId = ids.admin;
     expect((await control({ action: "pause", deskKey: `HOD:${ids.hod}`, reason: "Head on leave this week" })).status).toBe(200);
-    await prepareDay("2026-12-09", { useAi: false });
-    expect((await prisma.agentMessage.findFirstOrThrow({ where: { deskKey: `HOD:${ids.hod}`, forDate: new Date("2026-12-09T00:00:00Z") } })).status).toBe("HELD");
+    // CP1 in 2 days (Monday, December 21): written, but held while the desk is paused.
+    await prepareDay("2026-12-21", { useAi: false });
+    expect((await prisma.agentMessage.findFirstOrThrow({ where: { deskKey: `HOD:${ids.hod}`, forDate: new Date("2026-12-21T00:00:00Z") } })).status).toBe("HELD");
     expect((await control({ action: "resume", deskKey: `HOD:${ids.hod}` })).status).toBe(200);
 
     const after = await prisma.submission.findUniqueOrThrow({ where: { id: submissionId }, select: { updatedAt: true } });
@@ -6998,8 +7010,8 @@ describe("the reminder agent (T3 to T6)", () => {
   });
 
   it("sends only when a Super Administrator has switched sending on, after the hour's hold", async () => {
-    const at = new Date("2026-12-04T09:00:00+01:00");
-    await prisma.agentMessage.updateMany({ where: { forDate: new Date("2026-12-04T00:00:00Z") }, data: { preparedAt: new Date("2026-12-04T07:00:00+01:00") } });
+    const at = new Date("2026-12-16T09:00:00+01:00");
+    await prisma.agentMessage.updateMany({ where: { forDate: new Date("2026-12-16T00:00:00Z") }, data: { preparedAt: new Date("2026-12-16T07:00:00+01:00") } });
     expect(await sendDue(at)).toMatchObject({ sent: 0, because: "Sending is switched off." });
 
     authState.userId = ids.admin;
@@ -7007,10 +7019,10 @@ describe("the reminder agent (T3 to T6)", () => {
     authState.userId = ids.super;
     expect((await control({ action: "sending", value: "on" })).status).toBe(200);
     // Not in quiet hours (7:30 am is before 8:00).
-    expect(await sendDue(new Date("2026-12-04T07:30:00+01:00"))).toMatchObject({ sent: 0, because: "It is outside 8:00 am to 6:00 pm." });
+    expect(await sendDue(new Date("2026-12-16T07:30:00+01:00"))).toMatchObject({ sent: 0, because: "It is outside 8:00 am to 6:00 pm." });
     // The test site has no email service, so the try is recorded as not sent.
     await sendDue(at);
-    const tried = await prisma.agentMessage.findFirstOrThrow({ where: { deskKey: `HOD:${ids.hod}`, forDate: new Date("2026-12-04T00:00:00Z") } });
+    const tried = await prisma.agentMessage.findFirstOrThrow({ where: { deskKey: `HOD:${ids.hod}`, forDate: new Date("2026-12-16T00:00:00Z") } });
     expect(tried.status).toBe("FAILED");
     expect(await prisma.activityLog.count({ where: { action: "AGENT_MESSAGE_FAILED", entityId: tried.id } })).toBe(1);
 

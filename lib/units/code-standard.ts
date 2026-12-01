@@ -12,7 +12,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 
 /** Old codes are accepted, with a warning, until the end of Departmental Drafting. */
-export const ALIAS_VALID_UNTIL = new Date("2027-02-04T23:59:59+01:00");
+export const ALIAS_VALID_UNTIL = new Date("2027-02-16T23:59:59+01:00");
 
 /** Programme lengths that differ from the 4-year default (section 6.3, B15/DEC16). */
 export const PROGRAMME_LENGTHS: Record<string, number> = {
@@ -297,7 +297,7 @@ export function describeCodeStandardPlan(plan: CodeStandardPlan, title: string):
     `- Schools: ${count(plan.schools, "update")} changed, ${count(plan.schools, "unchanged")} already right.`,
     `- Departments: ${count(plan.departments, "update")} changed, ${count(plan.departments, "create")} added, ${count(plan.departments, "unchanged")} already right.`,
     `- Programmes: ${count(plan.programmes, "update")} changed, ${count(plan.programmes, "create")} added, ${count(plan.programmes, "unchanged")} already right.`,
-    `- Old codes kept as aliases until February 4, 2027: ${plan.aliases.length}.`,
+    `- Old codes kept as aliases until February 16, 2027: ${plan.aliases.length}.`,
     `- Courses changing owner: ${plan.courseMoves.reduce((sum, move) => sum + move.courseIds.length, 0)}.`,
     "",
   );

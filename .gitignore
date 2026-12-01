@@ -127,3 +127,5 @@ updates-2-feb-2026.md
 !prisma/migrations/20261125170000_cycle_clinics/migration.sql
 !prisma/migrations/20261201090000_r5_final_sign_off/
 !prisma/migrations/20261201090000_r5_final_sign_off/migration.sql
+!prisma/migrations/20261201120000_dap_observations/
+!prisma/migrations/20261201120000_dap_observations/migration.sql

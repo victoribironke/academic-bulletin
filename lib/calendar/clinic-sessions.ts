@@ -18,8 +18,8 @@ import {
   type Weekday,
 } from "@/lib/calendar/dates";
 
-/** Work order task H8: the clinics run until Friday, January 29, 2027. */
-export const CLINICS_END: DateKey = "2027-01-29";
+/** Work order task H8: the clinics run until CP4, Wednesday, February 10, 2027 (re-planned December 1). */
+export const CLINICS_END: DateKey = "2027-02-10";
 export const CLINIC_MINUTES = 30;
 export const CLINIC_TITLE = "Clinic for Heads of Department";
 /** Every day but Saturday, the Sabbath. */

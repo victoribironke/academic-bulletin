@@ -118,6 +118,7 @@ const LateReturnControl = dynamic(() => import("@/components/submissions/late-re
 const ChangesSinceReturn = dynamic(() => import("@/components/submissions/changes-since-return").then((m) => m.ChangesSinceReturn));
 const VettingPanel = dynamic(() => import("@/components/vetting/vetting-panel").then((m) => m.VettingPanel));
 const FinalSignOff = dynamic(() => import("@/components/submissions/final-sign-off").then((m) => m.FinalSignOff));
+const ObservationsPanel = dynamic(() => import("@/components/vetting/observations-panel").then((m) => m.ObservationsPanel));
 const CopySection = dynamic(() => import("@/components/submissions/copy-section").then((m) => m.CopySection));
 const RevisionItemsEditor = dynamic(() => import("@/components/submissions/revision-items-editor").then((m) => m.RevisionItemsEditor));
 // S3: the draft's own sections load when they open.
@@ -1327,6 +1328,9 @@ export default function SubmissionDetailPage({
 
       {/* N1: the vetting checklist, while in vetting or revision. */}
       {isAcademicPlanning && submission.workflow?.vetting && <VettingPanel submissionId={submission.id} />}
+
+      {/* DAP officers' private observations, from drafting on; the department never sees them. */}
+      {isAcademicPlanning && submission.currentPhase <= 5 && <ObservationsPanel submissionId={submission.id} defaultSection={activeSection} />}
 
       {/* R5: the final sign-off by the Head and the Dean, in Consolidation and Sign-off. */}
       {submission.currentPhase === 5 && submission.status === "IN_REVIEW" && (

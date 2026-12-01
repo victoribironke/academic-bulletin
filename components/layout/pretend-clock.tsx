@@ -22,7 +22,7 @@ export function PretendClock() {
   const raw = useSyncExternalStore(subscribe, readCookie, () => "");
   const pretend = parsePretendNow(raw);
   const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState("2026-11-26T08:00");
+  const [value, setValue] = useState("2026-12-08T08:00");
   const [error, setError] = useState("");
 
   const save = (iso: string | null) => {

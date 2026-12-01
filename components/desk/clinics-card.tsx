@@ -3,7 +3,7 @@
 /**
  * Task H8: the clinics card on the Head of Department home page. The next
  * two online clinics with DAP and their joining links, until the clinics end
- * (Friday, January 29, 2027). DAP sets them on the cycle's Calendar screen.
+ * (CP4, Wednesday, February 10, 2027). DAP sets them on the cycle's Calendar screen.
  */
 import { useEffect, useState } from "react";
 import { ExternalLink, Video } from "lucide-react";

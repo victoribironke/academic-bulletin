@@ -1,9 +1,9 @@
 /**
  * Task D7: a Dean's return creates revision items, each tied to a section and
  * field, with a turnaround for the Head of Department (3 working days by
- * default) shown as a small countdown. After DCP2 (Friday, February 19, 2027)
+ * default) shown as a small countdown. After DCP2 (Wednesday, March 3, 2027)
  * a Dean can return a programme only while DAP allows it, so every regular
- * turnaround ends by Wednesday, February 24, 2027.
+ * turnaround ends by Monday, March 8, 2027.
  *
  * Revision items are comments of type REVISION: they show in the comments
  * view, count as open comments (V13) until the Head marks each one done, and

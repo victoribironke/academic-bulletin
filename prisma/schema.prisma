@@ -437,6 +437,7 @@ model User {
   registryVersionsMade    MasterCourseVersion[]    @relation("RegistryVersionAuthor")
   vettingQueue            Submission[]             @relation("VettingOfficer")
   programmeSignOffs       ProgrammeSignOff[]
+  dapObservations         DapObservation[]         @relation("DapObservationAuthor")
   editionEvents           EditionEvent[]           @relation("EditionEventActor")
   officerProgrammes       Programme[]              @relation("ProgrammeDapOfficer")
 
@@ -609,6 +610,7 @@ model Submission {
   vettingReview          VettingReview?
   snapshots              SubmissionSnapshot[]
   signOffs               ProgrammeSignOff[]
+  dapObservations        DapObservation[]
 
   @@unique([programmeId, cycleId])
   @@map("submissions")
@@ -1610,4 +1612,31 @@ model ProgrammeSignOff {
 
   @@index([submissionId, role, signedAt])
   @@map("programme_sign_offs")
+}
+
+/// DAP officers' notes and observations on a programme while it is drafted
+/// (and later). Seen by Academic Planning only: the department is never told
+/// and its desk, progress and activity are untouched. OPEN while it still
+/// matters; SETTLED once dealt with or no longer relevant. Never deleted.
+model DapObservation {
+  id           String    @id @default(cuid())
+  submissionId String
+  authorId     String
+  /// The draft section it is about (lib/submissions/section-titles.ts), or none for the whole programme.
+  section      String?
+  /// The phase the programme was in when it was noted.
+  phase        Int
+  note         String
+  /// OPEN or SETTLED
+  status       String    @default("OPEN")
+  settledAt    DateTime?
+  settledById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  author     User       @relation("DapObservationAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([submissionId, createdAt])
+  @@map("dap_observations")
 }

@@ -1,5 +1,5 @@
 {
-  "source": "ABRS HoD Go-Live Work Order v2.1, section 4.6 (November 23, 2026)",
+  "source": "ABRS HoD Go-Live Work Order v2.1, section 4.6 (November 23, 2026), re-planned December 1, 2026: Departmental Drafting from Tuesday, December 8, 2026 for 70 days; School Board Harmonisation the 3 weeks after; DAP Vetting shortened to keep Revision, Consolidation, Senate and Babcock Press dates",
   "cycle": {
     "name": "2027-2031 Bulletin Development Cycle",
     "bulletinPeriod": "2027-2031",
@@ -18,9 +18,9 @@
     ]
   },
   "phases": [
-    { "no": 1, "name": "Departmental Drafting", "label": "Departmental Drafting", "scope": "PROGRAMME", "desk": "HOD", "opensAt": "2026-11-26", "dueAt": "2027-02-04" },
-    { "no": 2, "name": "School Board Harmonisation", "label": "School Board", "scope": "PROGRAMME", "desk": "DEAN", "opensAt": "2026-12-14", "formalOpensAt": "2027-02-05", "dueAt": "2027-02-25" },
-    { "no": 3, "name": "Academic Planning Vetting", "label": "DAP Vetting", "scope": "PROGRAMME", "desk": "DAP_OFFICER", "opensAt": "2026-12-14", "formalOpensAt": "2027-02-26", "dueAt": "2027-03-25" },
+    { "no": 1, "name": "Departmental Drafting", "label": "Departmental Drafting", "scope": "PROGRAMME", "desk": "HOD", "opensAt": "2026-12-08", "dueAt": "2027-02-16" },
+    { "no": 2, "name": "School Board Harmonisation", "label": "School Board", "scope": "PROGRAMME", "desk": "DEAN", "opensAt": "2026-12-14", "formalOpensAt": "2027-02-17", "dueAt": "2027-03-09" },
+    { "no": 3, "name": "Academic Planning Vetting", "label": "DAP Vetting", "scope": "PROGRAMME", "desk": "DAP_OFFICER", "opensAt": "2026-12-14", "formalOpensAt": "2027-03-10", "dueAt": "2027-03-25" },
     { "no": 4, "name": "Departmental Revision", "label": "Revision", "scope": "PROGRAMME", "desk": "HOD", "opensAt": "2026-12-14", "formalOpensAt": "2027-03-30", "dueAt": "2027-04-16" },
     { "no": 5, "name": "Consolidation and Sign-off", "label": "Consolidation", "scope": "PROGRAMME", "desk": "DAP_OFFICER", "opensAt": "2027-04-19", "dueAt": "2027-05-21" },
     { "no": 6, "name": "Senate Approval", "label": "Senate Approval", "scope": "CYCLE", "desk": "REGISTRY", "opensAt": "2027-05-24", "targetAt": "2027-06-11", "dueAt": "2027-06-18" },
@@ -30,15 +30,15 @@
     { "no": 10, "name": "Errata and Archiving", "label": "Errata and Archive", "scope": "CYCLE", "desk": "PRESS", "opensAt": "2027-07-01", "dueAt": "2027-08-27" }
   ],
   "checkpoints": [
-    { "phase": 1, "code": "CP1", "name": "Course list and profile sections", "dueAt": "2026-12-11", "sections": [1, 2, 3], "requires": ["COURSE_LIST_CONFIRMED"] },
+    { "phase": 1, "code": "CP1", "name": "Course list and profile sections", "dueAt": "2026-12-23", "sections": [1, 2, 3], "requires": ["COURSE_LIST_CONFIRMED"] },
     { "phase": 1, "code": "SUBMIT_OPEN", "name": "Submissions open", "dueAt": "2026-12-14", "type": "MILESTONE" },
-    { "phase": 1, "code": "CP2", "name": "Lecturers assigned; admission and graduation", "dueAt": "2026-12-18", "sections": [4, 5], "requires": ["ALL_COURSES_ASSIGNED", "V4", "V7"] },
-    { "phase": 1, "code": "CP3", "name": "Course structure; half of course details", "dueAt": "2027-01-15", "sections": [6, 7], "requires": ["V1", "V2", "V3", "V5", "COURSE_DETAILS_50_PERCENT"] },
-    { "phase": 1, "code": "CP4", "name": "All course details", "dueAt": "2027-01-29", "sections": [7], "requires": ["ALL_COURSE_DETAILS", "GRACE_RUN_ALL"] },
-    { "phase": 1, "code": "FINAL", "name": "Submit to School", "dueAt": "2027-02-04", "sections": [8], "requires": ["READINESS_GREEN", "SUBMITTED"] },
-    { "phase": 2, "code": "DCP1", "name": "Dean first pass", "dueAt": "2027-02-12", "requires": ["ALL_SUBMITTED_OPENED", "HARMONISATION_RUN"] },
-    { "phase": 2, "code": "DCP2", "name": "Last day to send back", "dueAt": "2027-02-19", "type": "MILESTONE" },
-    { "phase": 2, "code": "DEAN_FINAL", "name": "Approve to Academic Planning", "dueAt": "2027-02-25", "requires": ["ALL_APPROVED", "SCHOOL_BOARD_EVIDENCE"] },
+    { "phase": 1, "code": "CP2", "name": "Lecturers assigned; admission and graduation", "dueAt": "2027-01-08", "sections": [4, 5], "requires": ["ALL_COURSES_ASSIGNED", "V4", "V7"] },
+    { "phase": 1, "code": "CP3", "name": "Course structure; half of course details", "dueAt": "2027-01-27", "sections": [6, 7], "requires": ["V1", "V2", "V3", "V5", "COURSE_DETAILS_50_PERCENT"] },
+    { "phase": 1, "code": "CP4", "name": "All course details", "dueAt": "2027-02-10", "sections": [7], "requires": ["ALL_COURSE_DETAILS", "GRACE_RUN_ALL"] },
+    { "phase": 1, "code": "FINAL", "name": "Submit to School", "dueAt": "2027-02-16", "sections": [8], "requires": ["READINESS_GREEN", "SUBMITTED"] },
+    { "phase": 2, "code": "DCP1", "name": "Dean first pass", "dueAt": "2027-02-24", "requires": ["ALL_SUBMITTED_OPENED", "HARMONISATION_RUN"] },
+    { "phase": 2, "code": "DCP2", "name": "Last day to send back", "dueAt": "2027-03-03", "type": "MILESTONE" },
+    { "phase": 2, "code": "DEAN_FINAL", "name": "Approve to Academic Planning", "dueAt": "2027-03-09", "requires": ["ALL_APPROVED", "SCHOOL_BOARD_EVIDENCE"] },
     { "phase": 5, "code": "CONSOLIDATED_DRAFT", "name": "Consolidated draft", "dueAt": "2027-04-30" },
     { "phase": 5, "code": "CONTENT_EDIT", "name": "DAP content edit", "dueAt": "2027-05-14" },
     { "phase": 5, "code": "CONTENT_SIGNOFF", "name": "Final sign-off by Heads and Deans", "dueAt": "2027-05-19", "desks": ["HOD", "DEAN"] },

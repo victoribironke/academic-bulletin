@@ -42,9 +42,10 @@ const calendar: CycleCalendar = {
       requires: checkpoint.requires ?? [],
     }))
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt)),
-  extensions: [{ scope: "DEPARTMENT", targetId: "dept-late", phase: 1, newDueAt: "2027-02-12" }],
+  extensions: [{ scope: "DEPARTMENT", targetId: "dept-late", phase: 1, newDueAt: "2027-02-24" }],
 };
-const launch = new Date("2026-11-26T08:00:00+01:00");
+// Launch day, re-planned on December 1, 2026 (was November 26).
+const launch = new Date("2026-12-08T08:00:00+01:00");
 const person = (role: "HOD" | "DEAN" | "ADMIN" | "SUPER_ADMIN" | "REGISTRY" | "PRESS", departmentId: string | null = "dept-a") => ({
   id: `u-${role}`,
   role,
@@ -79,7 +80,9 @@ describe("whose deadline is whose (C3)", () => {
     const countdown = deskCountdown(calendar, person("HOD"), launch)!;
     expect(countdown.label).toBe("Departmental Drafting");
     expect(countdown.headline).toBe("70 days left");
-    expect(countdown.nextLine).toBe("Next: CP1 on Friday, December 11, 2026 (15 days)");
+    // Submit to School still opens on Monday, December 14, then CP1 is the next date.
+    expect(countdown.nextLine).toBe("Next: Submissions open on Monday, December 14, 2026 (6 days)");
+    expect(deskCountdown(calendar, person("HOD"), new Date("2026-12-15T09:00:00+01:00"))!.nextLine).toBe("Next: CP1 on Wednesday, December 23, 2026 (8 days)");
     expect(countdown.workingDaysLine).toBe("44 working days left");
   });
 
@@ -89,25 +92,25 @@ describe("whose deadline is whose (C3)", () => {
   });
 
   it("lets an extension for the department take precedence over the cycle date", () => {
-    expect(extensionFor(calendar, 1, { departmentIds: ["dept-late"] })).toBe("2027-02-12");
+    expect(extensionFor(calendar, 1, { departmentIds: ["dept-late"] })).toBe("2027-02-24");
     const extended = deskCountdown(calendar, person("HOD", "dept-late"), launch)!;
-    expect(extended.extendedLine).toBe("Extended to Friday, February 12, 2027");
+    expect(extended.extendedLine).toBe("Extended to Wednesday, February 24, 2027");
     expect(extended.headline).toBe("78 days left");
     expect(deskCountdown(calendar, person("HOD", "dept-a"), launch)!.extendedLine).toBeNull();
   });
 
   it("gives a Dean School Board Harmonisation and the Dean's checkpoints", () => {
-    const countdown = deskCountdown(calendar, person("DEAN"), new Date("2027-02-05T09:00:00+01:00"))!;
+    const countdown = deskCountdown(calendar, person("DEAN"), new Date("2027-02-17T09:00:00+01:00"))!;
     expect(countdown.label).toBe("School Board Harmonisation");
-    expect(countdown.dueLine).toBe("Due Thursday, February 25, 2027, 11:59 pm");
-    expect(countdown.nextLine).toBe("Next: DCP1 on Friday, February 12, 2027 (7 days)");
+    expect(countdown.dueLine).toBe("Due Tuesday, March 9, 2027, 11:59 pm");
+    expect(countdown.nextLine).toBe("Next: DCP1 on Wednesday, February 24, 2027 (7 days)");
   });
 
   it("gives DAP leadership the next phase to close and all ten phases", () => {
     expect(deskCountdown(calendar, person("SUPER_ADMIN", null), launch)!.label).toBe("Departmental Drafting");
     const phases = phaseList(calendar, launch);
     expect(phases).toHaveLength(10);
-    expect(phases[0]).toMatchObject({ name: "Departmental Drafting", due: "Thursday, February 4, 2027", daysLeft: 70 });
+    expect(phases[0]).toMatchObject({ name: "Departmental Drafting", due: "Tuesday, February 16, 2027", daysLeft: 70 });
     expect(phases[8]).toMatchObject({ due: "Wednesday, June 30, 2027", hardStop: true });
   });
 
@@ -118,7 +121,7 @@ describe("whose deadline is whose (C3)", () => {
     expect(deskCountdown(calendar, head, launch, [4])).toMatchObject({ label: "Departmental Revision", dueDate: "2027-04-16" });
     expect(deskCountdown(calendar, head, launch, [1, 4])!.label).toBe("Departmental Drafting");
     expect(deskCountdown(calendar, head, launch, [])!.label).toBe("Departmental Drafting");
-    expect(deskCountdown(calendar, head, new Date("2027-02-10T09:00:00Z"), [])!.label).toBe("Departmental Revision");
+    expect(deskCountdown(calendar, head, new Date("2027-02-20T09:00:00Z"), [])!.label).toBe("Departmental Revision");
   });
 
   it("gives the R5 desks their own dates: sign-off, content edit, the Senate and Babcock Press (section 7.1)", () => {
@@ -130,6 +133,6 @@ describe("whose deadline is whose (C3)", () => {
     expect(deskCountdown(calendar, person("REGISTRY", null), new Date("2027-05-24T09:00:00Z"))).toMatchObject({ label: "Senate Approval", dueDate: "2027-06-18" });
     const press = deskCountdown(calendar, person("PRESS", null), launch)!;
     expect(press).toMatchObject({ label: "Digital Publication", dueDate: "2027-06-30" });
-    expect(press.nextLine).toBe("Next: Press proofs round 1 on Friday, June 4, 2027 (190 days)");
+    expect(press.nextLine).toBe("Next: Press proofs round 1 on Friday, June 4, 2027 (178 days)");
   });
 });
