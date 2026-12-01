@@ -147,7 +147,7 @@ footer { font-size: 0.86rem; color: var(--muted); display: grid; gap: 0.4rem; bo
     <p class="lede">Every task in the work order, release by release: what is live on academicplanning.app, what is built and waiting to run, and what each remaining task is waiting on.</p>
     <div class="meta">
       <span class="deadline">R0 launch due Wednesday, November 25, 6:00 pm WAT <strong id="countdown"></strong></span>
-      <span>Updated Monday, November 30, 2026, 11:45 pm WAT</span>
+      <span>Updated Tuesday, December 1, 2026, 6:00 am WAT</span>
       <span>Live code: <span class="mono">a4f3445</span></span>
     </div>
     <div class="legend" aria-label="What the statuses mean">
@@ -422,6 +422,9 @@ const GROUPS = [
     ["N7", "Babcock Press workspace", "CODE", "live", "Live since November 29 (deb8e62): Press uploads proofs (rounds 1 and 2, even before the vote, DEC14) and DAP comments on each. After the vote the words change only through a Senate amendment or a correction DAP approved; applying one changes the text in the app. A comparison lists every difference between the approved master and the text now, each with the amendment or correction behind it; DAP cannot sign off the final proof while any has none. Copy-Editing closes only with every amendment applied; Typesetting only with DAP's sign-off.", ""],
     ["N8", "Digital publication record", "CODE", "live", "Live since November 29 (deb8e62): Press (or DAP) records the version, the date the copies went out, the links (full PDF, school PDFs, web edition, staff and student portals) and who received them; Digital Publication closes only with this record. Published PDFs can be kept here too. The public web edition itself (DEC13) is recorded as a link.", ""],
     ["N9", "Errata and archiving", "CODE", "live", "Live since November 29 (deb8e62): a numbered errata log in Phase 10 (Press or DAP proposes, DAP approves, Press applies), print runs recorded, and DAP locks the cycle by typing LOCK once every erratum is settled; the final text is kept as the starting point for the next cycle and nothing in the edition changes afterwards.", ""],
+    ["R5a", "Final sign-off by Heads and Deans", "CODE", "live", "Live since December 1 (57e38c0; new table added on live after a fresh backup at 05:50 WAT). In Consolidation and Sign-off each programme's Head of Department and its school's Dean confirm the final text, from the first working day after DAP's content edit (Tuesday, May 18, 2027) to Wednesday, May 19. A sign-off keeps the text's fingerprint: if the text changes, they sign again. Approve for Senate needs both, or DAP's reason, kept in the check report and the activity log. The sign-off card on the programme, a Sign off item on Heads' and Deans' desks, and the daily job's 'Final sign-off is open' email, once. Automatic tests: final-sign-off.test.ts.", ""],
+    ["R5b", "Desks for the R5 dates", "CODE", "live", "Live since December 1 (57e38c0), section 7.1: Heads and Deans count down to the sign-off when it waits on them; DAP officers to the content edit (May 14) after vetting; the Registry to the Senate pack (May 21), then the vote (June 18); Babcock Press to Digital Publication (June 30) with its proof rounds (June 4 and 11).", ""],
+    ["R5c", "R5 readiness on live", "CODE+DAP", "partly", "December 1, read-only check on the live database (scripts/r5-readiness.ts, report R5_readiness_live.md): the sign-off table is there; all 66 programmes have a Head and a Dean to sign off; the calendar has Phases 5 to 10 and every R5 checkpoint; Phase 5 has its owner. Nobody is on the site yet for Babcock Press or the Registry.", "DAP names the Babcock Press lead and team and the Registry contact by May 21, 2027 (D1, DEC15)"]
   ]},
 ];
 

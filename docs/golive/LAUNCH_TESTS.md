@@ -135,3 +135,18 @@ Section 13 lists no test of its own for N1 to N3, so this one follows the vettin
 | The control tower and the Monday summary show each officer's queue | Automatic tests (`later-desks.test.ts`) | Passes |
 | Every live programme has an officer to receive it; officers have signed in; Phases 3 and 4 have their dates and owners | Readiness check on live (report `reports/R4_readiness_live.md`) | All 66 have one (4 officers); one officer has not signed in yet |
 | A person runs the journey on the test site with the pretend clock set to March 2027 | U8 sessions on December 8 and 9 | To do |
+
+## Release R5: Publication (before Friday, April 9, 2027)
+
+C7, D8, D10 and N4 to N9 have their own automatic tests (`edition.test.ts`). R5 also brought the Phase 5 final sign-off by Heads and Deans (section 4.3), checked here.
+
+| Part | How it is checked | State |
+|---|---|---|
+| The final sign-off opens the first working day after DAP's content edit (Tuesday, May 18, 2027) and is due Wednesday, May 19 | Automatic tests (`final-sign-off.test.ts`) | Passes |
+| Only the programme's Head of Department and its school's Dean sign, after confirming they have read the text | Automatic tests | Passes |
+| A change to the text after a sign-off means signing again | Automatic tests | Passes |
+| Approve for Senate needs both sign-offs, or DAP's reason, kept in the check report and the activity log | Automatic tests | Passes |
+| "Final sign-off is open" goes to the Heads and Deans once, on the opening morning | Automatic tests | Passes |
+| My desk: Heads and Deans count down to the sign-off; DAP officers to the content edit; the Registry to the Senate pack and vote; Babcock Press to June 30 with its proof rounds | Automatic tests (`cycle-calendar.test.ts`, `final-sign-off.test.ts`) | Passes |
+| On live: the sign-off table, a Head and a Dean for all 66 programmes, the Phase 5 to 10 calendar, Phase 5's owner | Readiness check (report `reports/R5_readiness_live.md`) | Passes; Babcock Press and Registry people wait on DAP (D1, DEC15) |
+| A person runs Consolidation, sign-off, Senate and the Press phases on the test site with the pretend clock set to May and June 2027 | U8 sessions | To do |
