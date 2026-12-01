@@ -1,5 +1,7 @@
 # Launch tests (work order section 13)
 
+> **Dates re-planned on December 1, 2026.** Launch and Departmental Drafting now start Tuesday, December 8, 2026 and end Tuesday, February 16, 2027 (CP1 December 23, CP2 January 8, CP3 January 27, CP4 February 10); School Board Harmonisation runs February 17 to March 9 (DCP1 February 24, DCP2 March 3); DAP Vetting formally March 10 to 25. Where a test below names the old dates (November 26, CP1 on December 11, February 4 and so on), use the new ones: on December 8 the home page shows "70 days left" and the next date is "Submissions open" on December 14.
+
 How each launch test for R0 is covered: by the automatic tests, by the database
 checks, or by a person on the test site. Tests 1, 2, 6, 7, 10, 16 and 17 belong
 to R0. The others come with later releases.
