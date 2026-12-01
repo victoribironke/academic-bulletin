@@ -80,6 +80,8 @@ export interface Submission {
     requestRules?: { due: string } | null;
     /** N1: the vetting checklist is shown while in vetting or revision. */
     vetting?: boolean;
+    /** R5: Approve for Senate waits for these sign-offs, or a reason this long. */
+    signOff?: { missing: ("HOD" | "DEAN")[]; minLength: number } | null;
     /** N4: a Consolidated programme goes on with the whole bulletin (its phase). */
     edition?: { phase: number; locked: boolean } | null;
   };

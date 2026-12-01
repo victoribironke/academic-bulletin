@@ -175,23 +175,33 @@ export type DeskUser = {
   programmeIds: string[];
 };
 
-/** The phases each desk owns, in order (section 7.1), and the desk's name on the calendar. */
-const DESK_PHASES: Partial<Record<UserRole, { desk: string; phases: number[] }>> = {
-  HOD: { desk: "HOD", phases: [1, 4] },
-  PROGRAMME_COORDINATOR: { desk: "HOD", phases: [1, 4] },
-  DEAN: { desk: "DEAN", phases: [2] },
-  ADMIN: { desk: "DAP_OFFICER", phases: [3] },
+/** A desk's deadline: a phase's end, or a checkpoint (section 7.1). */
+type DeskDeadline = { phase: number } | { checkpoint: string };
+
+/**
+ * Each desk's deadlines, in order (section 7.1), and the desk's name on the
+ * calendar. Release R5 adds the final sign-off (May 19, 2027) for Heads and
+ * Deans, DAP's content edit (May 14), the Registry's Senate dates and Babcock
+ * Press's publication date.
+ */
+const DESK_DEADLINES: Partial<Record<UserRole, { desk: string; deadlines: DeskDeadline[] }>> = {
+  HOD: { desk: "HOD", deadlines: [{ phase: 1 }, { phase: 4 }, { checkpoint: "CONTENT_SIGNOFF" }] },
+  PROGRAMME_COORDINATOR: { desk: "HOD", deadlines: [{ phase: 1 }, { phase: 4 }] },
+  DEAN: { desk: "DEAN", deadlines: [{ phase: 2 }, { checkpoint: "CONTENT_SIGNOFF" }] },
+  ADMIN: { desk: "DAP_OFFICER", deadlines: [{ phase: 3 }, { checkpoint: "CONTENT_EDIT" }] },
+  REGISTRY: { desk: "REGISTRY", deadlines: [{ checkpoint: "SENATE_PACK" }, { phase: 6 }] },
+  PRESS: { desk: "PRESS", deadlines: [{ phase: 9 }] },
 };
 
 /**
- * The signed-in person's own deadline. `workIn` lists the phases where the
- * desk has work now (a Head's programmes being drafted or revised, an
- * officer's programmes waiting for a decision); left out, the desk's next
- * deadline is used.
+ * The signed-in person's own deadline. `workIn` lists where the desk has work
+ * now, as phase numbers or checkpoint codes (a Head's programmes being drafted
+ * or revised, an officer's vetting queue, a sign-off waiting); left out, the
+ * desk's next deadline is used.
  */
-export function deskCountdown(calendar: CycleCalendar, user: DeskUser, now: Date, workIn?: number[]): Countdown | null {
+export function deskCountdown(calendar: CycleCalendar, user: DeskUser, now: Date, workIn?: (number | string)[]): Countdown | null {
   const today = dateKeyAt(now);
-  const own = DESK_PHASES[user.role];
+  const own = DESK_DEADLINES[user.role];
   if (!own) {
     // DAP leadership and everyone else: the next phase still to close, across the cycle.
     const current = calendar.phases.find((phase) => phase.dueAt && phase.dueAt >= today);
@@ -201,18 +211,59 @@ export function deskCountdown(calendar: CycleCalendar, user: DeskUser, now: Date
     own.desk === "HOD"
       ? { userIds: [user.id], departmentIds: user.departmentId ? [user.departmentId] : [], programmeIds: user.programmeIds }
       : { userIds: [user.id] };
-  const options = own.phases.flatMap((phase) => {
-    const row = calendar.phases.find((item) => item.phase === phase);
+  const options = own.deadlines.flatMap((deadline) => {
+    if ("checkpoint" in deadline) {
+      const checkpoint = calendar.checkpoints.find((row) => row.code === deadline.checkpoint);
+      return checkpoint ? [{ key: deadline.checkpoint as number | string, due: checkpoint.dueAt, build: () => checkpointCountdown(calendar, checkpoint, now) }] : [];
+    }
+    const row = calendar.phases.find((item) => item.phase === deadline.phase);
     if (!row?.dueAt) return [];
-    const extendedTo = extensionFor(calendar, phase, targets);
-    return [{ phase, due: extendedTo ?? row.dueAt, extendedTo }];
+    const extendedTo = extensionFor(calendar, deadline.phase, targets);
+    return [
+      {
+        key: deadline.phase as number | string,
+        due: extendedTo ?? row.dueAt,
+        build: () =>
+          own.desk === "PRESS"
+            ? deskWideCountdown(calendar, deadline.phase, now, own.desk)
+            : phaseCountdown(calendar, deadline.phase, now, extendedTo, own.desk),
+      },
+    ];
   });
   const soonest = (list: typeof options) => [...list].sort((a, b) => a.due.localeCompare(b.due))[0];
   const pick =
-    soonest(options.filter((option) => workIn?.includes(option.phase))) ??
+    soonest(options.filter((option) => workIn?.includes(option.key))) ??
     soonest(options.filter((option) => option.due >= today)) ??
     options.at(-1);
-  return pick ? phaseCountdown(calendar, pick.phase, now, pick.extendedTo, own.desk) : null;
+  return pick ? pick.build() : null;
+}
+
+/** A checkpoint as the desk's deadline (the final sign-off, DAP's content edit, the Senate pack). */
+function checkpointCountdown(calendar: CycleCalendar, checkpoint: CheckpointRow, now: Date): Countdown {
+  return buildCountdown({ label: checkpoint.name, dueDate: checkpoint.dueAt, dueTime: calendar.dueTime, calendar: calendar.calendar, now });
+}
+
+/**
+ * A phase's end with the desk's next checkpoint in any phase before it:
+ * Babcock Press works to Digital Publication (June 30, 2027) with its proof
+ * rounds (June 4 and 11) on the way.
+ */
+function deskWideCountdown(calendar: CycleCalendar, phase: number, now: Date, desk: string): Countdown | null {
+  const row = calendar.phases.find((item) => item.phase === phase);
+  if (!row?.dueAt) return null;
+  const today = dateKeyAt(now);
+  const next = calendar.checkpoints.find(
+    (checkpoint) => checkpoint.phase <= phase && checkpoint.desks.includes(desk) && checkpoint.dueAt >= today && checkpoint.dueAt < row.dueAt!,
+  );
+  return buildCountdown({
+    label: row.name,
+    dueDate: row.dueAt,
+    dueTime: calendar.dueTime,
+    // In words: "Press proofs round 1", not its code.
+    nextCheckpoint: next ? { code: next.name, name: next.name, dueDate: next.dueAt } : null,
+    calendar: calendar.calendar,
+    now,
+  });
 }
 
 export type PhaseListRow = {

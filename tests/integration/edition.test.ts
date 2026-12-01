@@ -248,7 +248,7 @@ describe("R5: the whole bulletin's Phases 6 to 10", () => {
     // It comes back through Consolidation's own Approve for Senate.
     as(ids.super);
     const again = await transition(
-      json(`/api/submissions/${ids.draftTwo}/transition`, "POST", { action: "APPROVE", checksOverride: { reason }, graceOverride: { reason }, override: { reason } }),
+      json(`/api/submissions/${ids.draftTwo}/transition`, "POST", { action: "APPROVE", checksOverride: { reason }, graceOverride: { reason }, override: { reason }, signOffOverride: { reason } }),
       params({ id: ids.draftTwo }),
     );
     expect(again.status).toBe(200);

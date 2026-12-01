@@ -436,6 +436,7 @@ model User {
   registryRequestsDecided RegistryChangeRequest[]  @relation("RegistryChangeDecider")
   registryVersionsMade    MasterCourseVersion[]    @relation("RegistryVersionAuthor")
   vettingQueue            Submission[]             @relation("VettingOfficer")
+  programmeSignOffs       ProgrammeSignOff[]
   editionEvents           EditionEvent[]           @relation("EditionEventActor")
   officerProgrammes       Programme[]              @relation("ProgrammeDapOfficer")
 
@@ -607,6 +608,7 @@ model Submission {
   vettingOfficer         User?                   @relation("VettingOfficer", fields: [vettingOfficerId], references: [id], onDelete: SetNull)
   vettingReview          VettingReview?
   snapshots              SubmissionSnapshot[]
+  signOffs               ProgrammeSignOff[]
 
   @@unique([programmeId, cycleId])
   @@map("submissions")
@@ -1586,4 +1588,26 @@ model EditionPrintRun {
   edition BulletinEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
 
   @@map("edition_print_runs")
+}
+
+/// R5: a Head of Department's or Dean's final sign-off of a programme's text
+/// in Consolidation and Sign-off (Phase 5, work order section 4.3). Rows are
+/// only added: the latest for each role counts, and only while the text still
+/// matches the fingerprint it was given for.
+model ProgrammeSignOff {
+  id           String   @id @default(cuid())
+  submissionId String
+  /// HOD or DEAN
+  role         UserRole
+  userId       String
+  /// The text signed (lib/submissions/ledger.ts bulletinContentHash).
+  contentHash  String
+  note         String?
+  signedAt     DateTime @default(now())
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([submissionId, role, signedAt])
+  @@map("programme_sign_offs")
 }

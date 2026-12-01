@@ -1,6 +1,7 @@
 import { SCHOOL_BOARD_PHASE } from "@/lib/submissions/school-board";
 import { requestRulesFor, returnRulesFor } from "@/lib/submissions/revision-items";
-import { EDITION_FIRST_PHASE, requestsRevisionToPhase4 } from "@/lib/submissions/workflow";
+import { CONSOLIDATION_PHASE, EDITION_FIRST_PHASE, requestsRevisionToPhase4 } from "@/lib/submissions/workflow";
+import { SIGN_OFF_OVERRIDE_MIN, signOffGate } from "@/lib/submissions/sign-off";
 import { inVetting } from "@/lib/vetting/vetting";
 import { sectionsOfContent } from "@/lib/submissions/revision-scope";
 import { NextRequest, NextResponse } from "next/server";
@@ -219,6 +220,11 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       requestRules: base.actions.includes("REJECT") && requestsRevisionToPhase4(submission.currentPhase) ? await requestRulesFor() : null,
       // N1: the vetting checklist is shown while the programme is in vetting or revision.
       vetting: inVetting(submission.currentPhase, submission.status),
+      // R5: Approve for Senate waits for the Head's and Dean's final sign-off, or a reason.
+      signOff:
+        submission.currentPhase === CONSOLIDATION_PHASE && base.actions.includes("APPROVE")
+          ? { missing: (await signOffGate(id)).missing, minLength: SIGN_OFF_OVERRIDE_MIN }
+          : null,
       // N4: a Consolidated programme goes on with the whole bulletin.
       edition:
         submission.currentPhase >= EDITION_FIRST_PHASE && submission.status === "APPROVED" && submission.cycleId

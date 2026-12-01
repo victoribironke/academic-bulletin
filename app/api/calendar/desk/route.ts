@@ -14,6 +14,8 @@ import { progressForDrafts } from "@/lib/submissions/section-status";
 import type { SubmissionProgress } from "@/lib/submissions/progress";
 import { headDeskStatus, programmeDeskStatuses, withDeskStatus } from "@/lib/desk/programme-status";
 import { officerDesk, revisionDesks, withDepartmentForRevision } from "@/lib/desk/later-phases";
+import { SIGN_OFF_CHECKPOINT, signOffsWaiting } from "@/lib/submissions/sign-off";
+import { CONSOLIDATION_PHASE } from "@/lib/submissions/workflow";
 import type { DeskStatus } from "@/lib/desk/status";
 import { NO_ACCESS, couldNot } from "@/lib/messages";
 
@@ -105,14 +107,20 @@ export async function GET(request: NextRequest) {
         ])
       : [new Map<string, DeskStatus>(), new Map()];
     const statuses = new Map<string, DeskStatus>([...drafting, ...[...revising].map(([id, desk]) => [id, desk.status] as const)]);
-    // The phases where the desk has work now: a Head's drafts and revisions, an officer's queue.
+    // Where the desk has work now: a Head's drafts and revisions, a Dean's
+    // reviews, an officer's queue and consolidation, and (R5) a sign-off.
     const officer = user.role === "ADMIN" ? await officerDesk(calendar, user.id, now) : null;
-    const workIn =
+    const consolidating =
       user.role === "ADMIN"
-        ? officer?.waiting.length
-          ? [3]
-          : []
-        : [...(drafting.size ? [1] : []), ...(revising.size ? [4] : [])];
+        ? await prisma.submission.count({ where: { cycleId: calendar.cycleId, vettingOfficerId: user.id, currentPhase: CONSOLIDATION_PHASE, status: "IN_REVIEW" } })
+        : 0;
+    const signing = (await signOffsWaiting(user, now)).length > 0;
+    const workIn: (number | string)[] =
+      user.role === "ADMIN"
+        ? [...(officer?.waiting.length ? [3] : []), ...(consolidating ? ["CONTENT_EDIT"] : [])]
+        : user.role === "DEAN"
+          ? [...((drafts ?? []).some((draft) => draft.currentPhase === 2 && draft.status === "IN_REVIEW") ? [2] : []), ...(signing ? [SIGN_OFF_CHECKPOINT] : [])]
+          : [...(drafting.size ? [1] : []), ...(revising.size ? [4] : []), ...(signing ? [SIGN_OFF_CHECKPOINT] : [])];
     const programmes = drafts?.map((submission) => {
       const done = progress.get(submission.id);
       return {
@@ -148,7 +156,9 @@ export async function GET(request: NextRequest) {
             )
           : user.role === "ADMIN"
             ? withDeskStatus(deskCountdown(calendar, user, now, workIn), officer?.status)
-            : deskCountdown(calendar, user, now),
+            : user.role === "DEAN"
+              ? deskCountdown(calendar, user, now, workIn)
+              : deskCountdown(calendar, user, now),
       ...(programmes && { programmes }),
       ...(isAdministrator(user) && { phases: phaseList(calendar, now) }),
     });

@@ -45,7 +45,7 @@ const calendar: CycleCalendar = {
   extensions: [{ scope: "DEPARTMENT", targetId: "dept-late", phase: 1, newDueAt: "2027-02-12" }],
 };
 const launch = new Date("2026-11-26T08:00:00+01:00");
-const person = (role: "HOD" | "DEAN" | "ADMIN" | "SUPER_ADMIN", departmentId: string | null = "dept-a") => ({
+const person = (role: "HOD" | "DEAN" | "ADMIN" | "SUPER_ADMIN" | "REGISTRY" | "PRESS", departmentId: string | null = "dept-a") => ({
   id: `u-${role}`,
   role,
   departmentId,
@@ -119,5 +119,17 @@ describe("whose deadline is whose (C3)", () => {
     expect(deskCountdown(calendar, head, launch, [1, 4])!.label).toBe("Departmental Drafting");
     expect(deskCountdown(calendar, head, launch, [])!.label).toBe("Departmental Drafting");
     expect(deskCountdown(calendar, head, new Date("2027-02-10T09:00:00Z"), [])!.label).toBe("Departmental Revision");
+  });
+
+  it("gives the R5 desks their own dates: sign-off, content edit, the Senate and Babcock Press (section 7.1)", () => {
+    const signing = deskCountdown(calendar, person("DEAN", null), launch, ["CONTENT_SIGNOFF"]);
+    expect(signing).toMatchObject({ label: "Final sign-off by Heads and Deans", dueDate: "2027-05-19" });
+    expect(deskCountdown(calendar, person("HOD", "dept-a"), new Date("2027-04-20T09:00:00Z"), [])).toMatchObject({ dueDate: "2027-05-19" });
+    expect(deskCountdown(calendar, person("ADMIN", null), new Date("2027-04-01T09:00:00Z"))).toMatchObject({ label: "DAP content edit", dueDate: "2027-05-14" });
+    expect(deskCountdown(calendar, person("REGISTRY", null), launch)).toMatchObject({ label: "Senate pack lodged; copy to Press", dueDate: "2027-05-21" });
+    expect(deskCountdown(calendar, person("REGISTRY", null), new Date("2027-05-24T09:00:00Z"))).toMatchObject({ label: "Senate Approval", dueDate: "2027-06-18" });
+    const press = deskCountdown(calendar, person("PRESS", null), launch)!;
+    expect(press).toMatchObject({ label: "Digital Publication", dueDate: "2027-06-30" });
+    expect(press.nextLine).toBe("Next: Press proofs round 1 on Friday, June 4, 2027 (190 days)");
   });
 });

@@ -22,7 +22,15 @@ const SCHOOL_BOARD_RECORD = {
   reference: "SB/TEST/01",
 };
 const schoolBoardFor = (action: string) =>
-  action === "APPROVE" ? SCHOOL_BOARD_RECORD : action === "REJECT" || action === "RETURN" ? { revisionItems: REVISION_ITEMS } : {};
+  action === "APPROVE"
+    ? { ...SCHOOL_BOARD_RECORD, signOffOverride: SIGN_OFF_OVERRIDE }
+    : action === "REJECT" || action === "RETURN"
+      ? { revisionItems: REVISION_ITEMS }
+      : {};
+// R5: these test drafts reach Approve for Senate with no Head or Dean to sign
+// off, so DAP gives a reason (other phases ignore it; final-sign-off.test.ts
+// covers the sign-off itself).
+const SIGN_OFF_OVERRIDE = { reason: "Test: no Head or Dean signs off these test drafts." };
 // D7 and N2: a send-back to the department carries revision items; other
 // phases ignore them.
 const REVISION_ITEMS = [{ section: "overview", field: "Mission", note: "Please revise the mission statement." }];

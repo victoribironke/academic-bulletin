@@ -11,6 +11,7 @@ import { dailyWorkDue } from "@/lib/agent/rules";
 import { NOT_SIGNED_IN } from "@/lib/messages";
 import { tellHeadsAboutRegistryChanges } from "@/lib/courses/registry-changes";
 import { sendWeeklySummary } from "@/lib/oversight/weekly-summary";
+import { sendSignOffOpenNotice } from "@/lib/submissions/sign-off";
 
 // Sending one summary email per recipient can take a little while.
 export const maxDuration = 60;
@@ -36,6 +37,7 @@ const GRACE_TIME_BUDGET_MS = 30_000;
  * 3. GRACE checks still queued, so none waits longer than a day.
  * 4. Removing expired AI rate-limit counts.
  * 5. Invitations still waiting, once their launch time has passed (D3).
+ * 6. R5: "Final sign-off opens" to Heads and Deans, once, on its first morning.
  *
  * Protected by CRON_SECRET, sent as `Authorization: Bearer ...`. The daily-job
  * service reads it from the website service's variable, so the two can't
@@ -114,6 +116,13 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("The weekly summary failed:", error);
   }
+  // R5: "Final sign-off opens" to the Heads and Deans, once, on the opening morning.
+  let signOff: Record<string, unknown> = { ok: false };
+  try {
+    signOff = { ok: true, ...(await sendSignOffOpenNotice(now)) };
+  } catch (error) {
+    console.error("The final sign-off notice failed:", error);
+  }
 
   // K1: rebuild the search table in full once a day (searches refresh what
   // changed in between). Not counted against "ok": search can wait a day.
@@ -148,7 +157,7 @@ export async function GET(request: NextRequest) {
 
   const ok = keepAlive.ok && digest.ok === true && grace.ok === true && invitations.ok === true;
   return NextResponse.json(
-    { ok, keepAlive, invitations, digest, registry, weekly, grace, search, agent, at: new Date().toISOString() },
+    { ok, keepAlive, invitations, digest, registry, weekly, signOff, grace, search, agent, at: new Date().toISOString() },
     { status: ok ? 200 : 500 },
   );
 }

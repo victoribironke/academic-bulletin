@@ -117,6 +117,7 @@ const SchoolBoardFields = dynamic(() => import("@/components/submissions/school-
 const LateReturnControl = dynamic(() => import("@/components/submissions/late-return-control").then((m) => m.LateReturnControl));
 const ChangesSinceReturn = dynamic(() => import("@/components/submissions/changes-since-return").then((m) => m.ChangesSinceReturn));
 const VettingPanel = dynamic(() => import("@/components/vetting/vetting-panel").then((m) => m.VettingPanel));
+const FinalSignOff = dynamic(() => import("@/components/submissions/final-sign-off").then((m) => m.FinalSignOff));
 const CopySection = dynamic(() => import("@/components/submissions/copy-section").then((m) => m.CopySection));
 const RevisionItemsEditor = dynamic(() => import("@/components/submissions/revision-items-editor").then((m) => m.RevisionItemsEditor));
 // S3: the draft's own sections load when they open.
@@ -319,6 +320,8 @@ export default function SubmissionDetailPage({
   const [graceOverrideReason, setGraceOverrideReason] = useState("");
   // D4: acting on a phase you don't own needs a written reason.
   const [phaseOverrideReason, setPhaseOverrideReason] = useState("");
+  // R5: approving for Senate without the final sign-off needs a reason.
+  const [signOffReason, setSignOffReason] = useState("");
   const [submitOverrideOpen, setSubmitOverrideOpen] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [submitBlockers, setSubmitBlockers] = useState<string[] | null>(null);
@@ -405,6 +408,8 @@ export default function SubmissionDetailPage({
   const phaseOverride = submission?.workflow?.override ?? null;
   const phaseOverrideReasonOk =
     !phaseOverride || phaseOverrideReason.trim().length >= phaseOverride.minLength;
+  const signOffGate = submission?.workflow?.signOff?.missing.length ? submission.workflow.signOff : null;
+  const signOffReasonOk = !signOffGate || signOffReason.trim().length >= signOffGate.minLength;
   // F0: Submit stays off, with the reason shown, until submissions open.
   const submitClosed = submission?.workflow?.submitClosed ?? null;
   const canApprove = workflowActions.includes("APPROVE");
@@ -837,6 +842,7 @@ export default function SubmissionDetailPage({
               graceOverride: { reason: graceOverrideReason.trim() },
             }),
           ...(phaseOverride && { override: { reason: phaseOverrideReason.trim() } }),
+          ...(action === "APPROVE" && signOffGate && { signOffOverride: { reason: signOffReason.trim() } }),
         }),
       });
 
@@ -896,6 +902,7 @@ export default function SubmissionDetailPage({
     setGraceOverrideOn(false);
     setGraceOverrideReason("");
     setPhaseOverrideReason("");
+    setSignOffReason("");
     setReviewAction(action);
   };
 
@@ -1320,6 +1327,11 @@ export default function SubmissionDetailPage({
 
       {/* N1: the vetting checklist, while in vetting or revision. */}
       {isAcademicPlanning && submission.workflow?.vetting && <VettingPanel submissionId={submission.id} />}
+
+      {/* R5: the final sign-off by the Head and the Dean, in Consolidation and Sign-off. */}
+      {submission.currentPhase === 5 && submission.status === "IN_REVIEW" && (
+        <FinalSignOff submissionId={submission.id} onSigned={fetchSubmission} />
+      )}
 
       {/* Read-only banner for departmental users outside their assignment. */}
       {["HOD", "PROGRAMME_COORDINATOR"].includes(currentUser?.role || "") &&
@@ -1866,6 +1878,26 @@ export default function SubmissionDetailPage({
             </div>
           )}
           {phaseOverride && phaseOverrideField}
+          {reviewAction === "APPROVE" && signOffGate && (
+            <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+              <Label htmlFor="sign-off-reason">
+                Not signed off yet by the {signOffGate.missing.map((role) => (role === "HOD" ? "Head of Department" : "Dean")).join(" and the ")}
+              </Label>
+              <p className="text-xs">
+                To approve for Senate without the final sign-off, give a reason (at least {signOffGate.minLength} characters). It is kept with the decision.
+              </p>
+              <Textarea
+                id="sign-off-reason"
+                rows={3}
+                value={signOffReason}
+                onChange={(event) => setSignOffReason(event.target.value)}
+                className="bg-background text-foreground"
+              />
+              <p className="text-xs">
+                {signOffReason.trim().length} of {signOffGate.minLength} characters
+              </p>
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="review-remarks">
               {reviewAction === "APPROVE" || returningWithItems ? "Remarks (optional)" : "What needs to change?"}
@@ -1904,6 +1936,7 @@ export default function SubmissionDetailPage({
                   Boolean(requiredEvidence) &&
                   !reviewReference.trim()) ||
                 (reviewAction === "APPROVE" && approvalStoppedByGrace) ||
+                (reviewAction === "APPROVE" && !signOffReasonOk) ||
                 !phaseOverrideReasonOk
               }
               className={

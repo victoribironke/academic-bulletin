@@ -41,7 +41,8 @@ import { REQUEST_REVISION_LABEL } from "@/lib/submissions/phases";
 import { NOT_SIGNED_IN, NO_ACCESS, couldNot } from "@/lib/messages";
 import { RevisionError, requestRevisionWithItems, returnWithRevisionItems } from "@/lib/submissions/revision-items";
 import { assignOnArrival, buildCheckReport, checklistDone, loadChecklist } from "@/lib/vetting/vetting";
-import { REVISION_PHASE, VETTING_PHASE, requestsRevisionToPhase4 } from "@/lib/submissions/workflow";
+import { CONSOLIDATION_PHASE, REVISION_PHASE, VETTING_PHASE, requestsRevisionToPhase4 } from "@/lib/submissions/workflow";
+import { SIGN_OFF_OVERRIDE_MIN, missingWords, signOffGate } from "@/lib/submissions/sign-off";
 import { SCHOOL_BOARD_PHASE, describeSchoolBoardRecord, readSchoolBoardRecord, type SchoolBoardRecord } from "@/lib/submissions/school-board";
 import { calendarNow } from "@/lib/clock";
 
@@ -365,6 +366,28 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       }
       checkReport = await buildCheckReport(id);
     }
+    // R5: Approve for Senate needs the final sign-off of the programme's Head
+    // and Dean on the text as it is now, or Academic Planning's reason, which
+    // is kept with the decision.
+    let signOffOverride: { reason: string; missing: string[] } | null = null;
+    if (action === "APPROVE" && fromPhase === CONSOLIDATION_PHASE) {
+      const gate = await signOffGate(id);
+      if (gate.missing.length > 0) {
+        const reason = typeof body.signOffOverride?.reason === "string" ? body.signOffOverride.reason.trim() : "";
+        if (reason.length < SIGN_OFF_OVERRIDE_MIN) {
+          return NextResponse.json(
+            {
+              error: `The final sign-off by ${missingWords(gate.missing)} is still to come. To approve for Senate without it, give a reason of at least ${SIGN_OFF_OVERRIDE_MIN} characters.`,
+              code: "SIGN_OFF_MISSING",
+              missing: gate.missing,
+            },
+            { status: 409 },
+          );
+        }
+        signOffOverride = { reason, missing: gate.missing };
+      }
+      checkReport = { ...gate.record, ...(signOffOverride && { signOffOverride }) };
+    }
 
     if (action === "SUBMIT") {
       const gate = await requireSubmissionWriteAccess(user, id);
@@ -492,6 +515,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
             schoolBoard ? describeSchoolBoardRecord(schoolBoard) ?? "" : "",
             phaseOverride
               ? `Phase override: acted on Phase ${fromPhase}, which the ${phaseOverride.role.replaceAll("_", " ").toLowerCase()} role does not own. Reason: ${phaseOverride.reason}`
+              : "",
+            signOffOverride
+              ? `Approved for Senate without the final sign-off by ${missingWords(signOffOverride.missing as ("HOD" | "DEAN")[])}. Reason: ${signOffOverride.reason}`
               : "",
           ]
             .filter(Boolean)

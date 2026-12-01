@@ -19,8 +19,10 @@ import { OFFERED_COURSE } from "@/lib/courses/course-owners";
 import { isGeneralEducationFamily } from "@/lib/courses/general-education";
 import { normalizeLearningOutcomes } from "@/lib/courses/grace-compliance";
 import { dateKeyAt, formatLongDate } from "@/lib/calendar/dates";
+import { signOffsWaiting } from "@/lib/submissions/sign-off";
 
 export type WaitingKind =
+  | "SIGN_OFF"
   | "REVISION_REQUESTED"
   | "WAITING_FOR_REVIEW"
   | "VETTING"
@@ -42,6 +44,7 @@ export type WaitingItem = {
 };
 
 const RANK: Record<WaitingKind, number> = {
+  SIGN_OFF: 0,
   REVISION_REQUESTED: 0,
   WAITING_FOR_REVIEW: 1,
   VETTING: 1,
@@ -192,6 +195,8 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
         );
       }
     }
+    // R5: the final sign-off of each programme's text, once it is open (Heads only).
+    if (user.role === "HOD") items.push(...(await signOffItems(user, now)));
     return orderWaiting(items);
   }
 
@@ -202,8 +207,8 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
       where: { cycleId: cycle.id, currentPhase: 2, status: "IN_REVIEW", programme: { department: { schoolId: user.schoolId } } },
       select: { id: true, submittedAt: true, programme: { select: { name: true } }, phaseTransitions: lastTransition },
     });
-    return orderWaiting(
-      drafts.map((draft) =>
+    return orderWaiting([
+      ...drafts.map((draft) =>
         item({
           key: `${draft.id}:review`,
           kind: "WAITING_FOR_REVIEW",
@@ -213,7 +218,9 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
           since: draft.phaseTransitions[0]?.transitionedAt ?? draft.submittedAt,
         }),
       ),
-    );
+      // R5: the final sign-off of each programme's text, once it is open.
+      ...(await signOffItems(user, now)),
+    ]);
   }
 
   // Academic Planning: the vetting queue (Phase 3 on), for the programmes an
@@ -339,4 +346,20 @@ async function academicPlanningQueues(
     }
   }
   return queues;
+}
+
+/** R5: each programme waiting for this Head's or Dean's final sign-off. */
+async function signOffItems(user: ApiUser, now: Date): Promise<WaitingItem[]> {
+  const waiting = await signOffsWaiting(user, now);
+  return waiting.map((row) => ({
+    key: `${row.submissionId}:sign-off`,
+    kind: "SIGN_OFF" as const,
+    programme: row.programme,
+    text: row.stale
+      ? `The text changed after your sign-off: sign it again, due ${formatLongDate(row.dueOn)}`
+      : `Sign off the final text, due ${formatLongDate(row.dueOn)}`,
+    href: `/submissions/${row.submissionId}`,
+    since: null,
+    waited: null,
+  }));
 }
