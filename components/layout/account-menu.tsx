@@ -13,13 +13,13 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -81,10 +81,18 @@ export function AccountMenu() {
               Two-step verification
             </DropdownMenuItem>
           )}
-          <DropdownMenuCheckboxItem checked={lowData} onCheckedChange={(checked) => setLowData(Boolean(checked))}>
+          <DropdownMenuItem
+            role="menuitemcheckbox"
+            aria-checked={lowData}
+            onSelect={(event) => {
+              event.preventDefault();
+              setLowData(!lowData);
+            }}
+          >
             <ImageOff className="size-4" />
             Low data: hide photos
-          </DropdownMenuCheckboxItem>
+            <DropdownMenuShortcut className="tracking-normal">{lowData ? "On" : "Off"}</DropdownMenuShortcut>
+          </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <Palette className="size-4" />
