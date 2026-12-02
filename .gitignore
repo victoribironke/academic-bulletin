@@ -133,3 +133,5 @@ updates-2-feb-2026.md
 !prisma/migrations/20261202090000_innovation_and_early_vetting/migration.sql
 !prisma/migrations/20261202120000_send_back_due/
 !prisma/migrations/20261202120000_send_back_due/**
+!prisma/migrations/20261202140000_policy_suggestions/
+!prisma/migrations/20261202140000_policy_suggestions/**

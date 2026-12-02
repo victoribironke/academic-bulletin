@@ -101,11 +101,15 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
 
 export async function oversight(now?: Date): Promise<Oversight> {
   const tower = await controlTower(now);
-  const [curriculum, hold, waitingInvites] = await Promise.all([
+  const [curriculum, hold, waitingInvites, policyRows] = await Promise.all([
     tower.cycle ? curriculumPicture(tower.cycle.id) : Promise.resolve(null),
     invitationsHold(),
     uninvitedPeople(),
+    // Stage 3: the new Academic Policy's suggestions.
+    prisma.policySuggestion.groupBy({ by: ["status"], where: { status: { not: "WITHDRAWN" } }, _count: { _all: true } }),
   ]);
+  const policyCount = (status?: string) =>
+    policyRows.filter((row) => !status || row.status === status).reduce((sum, row) => sum + row._count._all, 0);
   const counts = tower.desks.counts;
   const programmes = tower.desks.rows.length;
   const cells = tower.grid.schools.flatMap((school) => Object.values(school.cells));
@@ -171,6 +175,14 @@ export async function oversight(now?: Date): Promise<Oversight> {
       sub: curriculum ? `of ${curriculum.babcockCourses} Babcock courses state their innovation` : "No active cycle",
       state: "info",
       href: "/submissions",
+    },
+    {
+      key: "policy",
+      label: "New Academic Policy",
+      value: String(policyCount()),
+      sub: `suggestions · ${policyCount("SUGGESTED")} with Deans · ${policyCount("ENDORSED")} endorsed · ${policyCount("ACCEPTED")} accepted`,
+      state: policyCount("ENDORSED") > 0 ? "watch" : "info",
+      href: "/policy?tab=new",
     },
     {
       key: "engagement",

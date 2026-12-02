@@ -20,6 +20,7 @@ import { isGeneralEducationFamily } from "@/lib/courses/general-education";
 import { normalizeLearningOutcomes } from "@/lib/courses/grace-compliance";
 import { dateKeyAt, formatLongDate } from "@/lib/calendar/dates";
 import { signOffsWaiting } from "@/lib/submissions/sign-off";
+import { policySuggestionsWaiting } from "@/lib/policy/suggestions";
 
 export type WaitingKind =
   | "SIGN_OFF"
@@ -31,7 +32,8 @@ export type WaitingKind =
   | "QUESTIONS"
   | "COURSE_REQUESTS"
   | "GENERAL_EDUCATION"
-  | "NO_OWNER";
+  | "NO_OWNER"
+  | "POLICY";
 
 export type WaitingItem = {
   key: string;
@@ -54,6 +56,7 @@ const RANK: Record<WaitingKind, number> = {
   COURSE_REQUESTS: 1,
   GENERAL_EDUCATION: 3,
   NO_OWNER: 3,
+  POLICY: 2,
 };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -84,7 +87,8 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
     orderBy: { startedAt: "desc" },
     select: { id: true },
   });
-  if (!cycle) return [];
+  // Without a running cycle, only the new Academic Policy's suggestions can wait.
+  if (!cycle) return orderWaiting(await policyItems(user, now));
   const item = (base: Omit<WaitingItem, "waited" | "since"> & { since: Date | null }): WaitingItem => ({
     ...base,
     since: base.since?.toISOString() ?? null,
@@ -220,6 +224,8 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
       ),
       // R5: the final sign-off of each programme's text, once it is open.
       ...(await signOffItems(user, now)),
+      // Stage 3: the school's suggestions for the new Academic Policy.
+      ...(await policyItems(user, now)),
     ]);
   }
 
@@ -259,6 +265,8 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
         }),
       ),
       ...(await academicPlanningQueues(user, scope, now)).map(item),
+      // Stage 3: suggestions for the new Academic Policy waiting for DAP's decision.
+      ...(await policyItems(user, now)),
     ]);
   }
   return [];
@@ -346,6 +354,24 @@ async function academicPlanningQueues(
     }
   }
   return queues;
+}
+
+/** Stage 3: the new Academic Policy's suggestions waiting for this Dean, or for DAP. */
+async function policyItems(user: ApiUser, now: Date): Promise<WaitingItem[]> {
+  const count = await policySuggestionsWaiting(user, now);
+  if (count === 0) return [];
+  const what = user.role === "DEAN" ? "to endorse" : "to decide";
+  return [
+    {
+      key: "policy-suggestions",
+      kind: "POLICY",
+      programme: "New Academic Policy",
+      text: `${count} policy suggestion${count === 1 ? "" : "s"} ${what}`,
+      href: "/policy?tab=new",
+      since: null,
+      waited: null,
+    },
+  ];
 }
 
 /** R5: each programme waiting for this Head's or Dean's final sign-off. */

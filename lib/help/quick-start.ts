@@ -38,6 +38,10 @@ export const INNOVATION_STEP =
   "Every Babcock course states its innovation under **Babcock innovation** in **Course Details**: choose the kinds and write two to four sentences. A Babcock course that teaches a national course can be linked to it instead, once DAP confirms the link.";
 
 /** Vetting while departments draft (decision 6, December 2, 2026). */
+/** Stage 3: DAP decides each suggestion for the new Academic Policy. */
+const POLICY_DAP_STEP =
+  "Under **Academic Policy**, **New policy**, decide each endorsed suggestion for the new Academic Policy: **Accept**, **Merge** or **Decline**, with a reason the author sees.";
+
 const EARLY_VETTING_STEP =
   "While departments draft, mark a section **Looks right** or **Needs work**; a mark shows **Changed since vetted** once the section changes. Tick **Share with the department as early advice** to show a note on the section, with no email. On the 70/30 card, **Confirm** or **Decline** a Babcock course's link to a national course.";
 
@@ -54,6 +58,9 @@ function departmentSteps(submitOpens: string | null, coordinator = false): strin
     NATIONAL_STEP,
     INNOVATION_STEP,
     "Your DAP officer may share early advice on a section while you draft. It shows on the section, with no email, and blocks nothing.",
+    ...(coordinator
+      ? []
+      : ["While suggestions are open, suggest changes to the new Academic Policy under **Academic Policy**, **New policy**: **Suggest a change** to a section, or **Suggest a new section**, with the wording and the reason."]),
     coordinator
       ? "When every section is complete, tell your Head of Department: only the Head submits the programme to the School. Until then you can keep editing."
       : `When every section is complete, use **Submit to School**${submitOpens ? ` (it opens on ${submitOpens})` : ""}. Your Dean then reviews the programme at School Board Harmonisation.`,
@@ -78,6 +85,7 @@ export function quickStartFor(role: string, submitOpens: string | null = null): 
         "Open a programme and read each section. Leave a comment where something needs to change.",
         `When it is ready, use **${approveActionLabel(2)}**. To send it back to the department, use **${REQUEST_REVISION_LABEL}** and say what to change.`,
         "Your **Home** also lists every department and programme in your school with its Head, its progress, its 70/30 share and whether its SIWES semester is set.",
+        "Under **Academic Policy**, **New policy**, endorse or decline each suggestion from your school for the new Academic Policy, with a note, and add the school's own.",
         `Programmes reach you as departments submit them${submitOpens ? `, from ${submitOpens}` : ""}.`,
       ],
     };
@@ -92,7 +100,8 @@ export function quickStartFor(role: string, submitOpens: string | null = null): 
         "The **Directorate** menu holds what only you do: **Calendar & Cycles**, **People & Access** (with **Send waiting invitations** and **Reset two-step**), **Academic Units**, **Reminder Agent**, **Activity Log**, **Archive** and **Site Settings**, where the installable app is switched on or off.",
         EARLY_VETTING_STEP,
         vetting,
-        "On the **Bulletin Edition**, the Senate, publication and lock steps are yours.",
+        POLICY_DAP_STEP,
+        "On the **Bulletin Edition**, the Senate, publication and lock steps are yours; so is approving the new Academic Policy for Senate.",
       ],
     };
   }
@@ -103,6 +112,7 @@ export function quickStartFor(role: string, submitOpens: string | null = null): 
       "**All Programmes** lists every programme, and **Control Tower** shows how each one is moving.",
       EARLY_VETTING_STEP,
       vetting,
+      POLICY_DAP_STEP,
       "**Course Catalogue**, **Staff Lists** and **People** hold the records. On **People** you can correct a name and resend an invitation; calendars, access and the Archive are the Super Administrator's.",
     ],
   };

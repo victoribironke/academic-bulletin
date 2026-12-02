@@ -439,6 +439,7 @@ model User {
   programmeSignOffs       ProgrammeSignOff[]
   dapObservations         DapObservation[]         @relation("DapObservationAuthor")
   vettingMarks            VettingMark[]            @relation("VettingMarkAuthor")
+  policySuggestions       PolicySuggestion[]       @relation("PolicySuggestionAuthor")
   editionEvents           EditionEvent[]           @relation("EditionEventActor")
   officerProgrammes       Programme[]              @relation("ProgrammeDapOfficer")
 
@@ -1135,9 +1136,67 @@ model PolicyVersion {
   isCurrent    Boolean  @default(false)
   uploadedById String?
   createdAt    DateTime @default(now())
+  /// Stage 3 (December 2, 2026): set on the new policy built from the
+  /// accepted suggestions, when the Super Administrator approves it for Senate
+  approvedForSenateAt DateTime?
+  approvedById        String?
 
   @@index([createdAt])
   @@map("policy_versions")
+}
+
+/// The new Academic Policy, written with the Heads and Deans (site
+/// restructure, Stage 3, December 2, 2026). A Head of Department suggests a
+/// change to a section, or a new section, with the wording and the reason;
+/// the school's Dean endorses (perhaps editing the wording) or declines, with
+/// a note; a Dean, or DAP, may suggest directly. DAP accepts, merges or
+/// declines each, with a reason the author sees. The Super Administrator
+/// approves the policy the accepted suggestions make, for Senate.
+model PolicySuggestion {
+  id            String    @id @default(cuid())
+  /// CHANGE an existing section, or NEW_SECTION
+  kind          String
+  /// The section's anchor in the policy suggested against; for a new section, the one it follows
+  sectionId     String?
+  /// The section's title, or the new section's
+  sectionTitle  String
+  /// The proposed wording (markdown): the section's whole new text
+  proposedText  String
+  reason        String
+  /// SUGGESTED (with the Dean), ENDORSED, DEAN_DECLINED, WITHDRAWN, ACCEPTED, MERGED or DECLINED
+  status        String    @default("SUGGESTED")
+  /// HOD, DEAN or DAP
+  origin        String
+  schoolId      String?
+  departmentId  String?
+  authorId      String
+  deanNote      String?
+  deanById      String?
+  deanAt        DateTime?
+  /// The Dean's wording, when they edited it before endorsing
+  endorsedText  String?
+  /// DAP's reason, shown to whoever made the suggestion
+  dapNote       String?
+  dapById       String?
+  dapAt         DateTime?
+  /// DAP's final wording for an accepted suggestion
+  acceptedText  String?
+  mergedIntoId  String?
+  /// Changes a rule the bulletin's checks use (credits, loads, programme length)
+  touchesChecks Boolean   @default(false)
+  /// The policy version suggested against
+  baseVersionId String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  author     User               @relation("PolicySuggestionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  mergedInto PolicySuggestion?  @relation("PolicySuggestionMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  merged     PolicySuggestion[] @relation("PolicySuggestionMerge")
+
+  @@index([status])
+  @@index([schoolId, status])
+  @@index([sectionId])
+  @@map("policy_suggestions")
 }
 
 // ============================================================================

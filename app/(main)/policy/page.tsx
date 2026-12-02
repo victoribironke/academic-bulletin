@@ -5,7 +5,8 @@
  * note that the policy is under review, earlier versions, and an upload for
  * Academic Planning. Everyone signed in can read it.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { BookOpenText, Info, Loader2, Search, Upload, X } from "lucide-react";
 import { useUser } from "@/contexts/user-context";
@@ -27,6 +28,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { blocksText, parseBlocks } from "@/lib/policy/markdown";
+
+// The New policy tab (site restructure, Stage 3) loads only when opened.
+const NewPolicyTab = dynamic(() => import("@/components/policy/new-policy").then((module) => module.NewPolicyTab), {
+  ssr: false,
+  loading: () => <TableSkeleton columns={2} rows={5} />,
+});
+const noSubscribe = () => () => {};
 
 type VersionSummary = {
   id: string;
@@ -53,6 +61,14 @@ export default function PolicyPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
+  // Stage 3: two tabs, the current policy and the new one being written (?tab=new).
+  const search = useSyncExternalStore(noSubscribe, () => window.location.search, () => "");
+  const [tabChoice, setTabChoice] = useState<"current" | "new" | null>(null);
+  const tab = tabChoice ?? (new URLSearchParams(search).get("tab") === "new" ? "new" : "current");
+  const chooseTab = (next: "current" | "new") => {
+    setTabChoice(next);
+    history.replaceState(null, "", next === "new" ? "?tab=new" : window.location.pathname);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -164,12 +180,34 @@ export default function PolicyPage() {
                 </SelectContent>
               </Select>
             )}
-            {canUpload && <UploadVersion onUploaded={() => { setVersionId(null); setReloadKey((key) => key + 1); }} />}
+            {canUpload && tab === "current" && <UploadVersion onUploaded={() => { setVersionId(null); setReloadKey((key) => key + 1); }} />}
           </>
         }
       />
 
-      {failed ? (
+      <div className="flex gap-1 rounded-lg bg-muted p-1 sm:w-fit" role="tablist" aria-label="Which policy">
+        {(
+          [
+            ["current", "Current policy"],
+            ["new", "New policy"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => chooseTab(key)}
+            className={`flex-1 rounded-md px-4 py-1.5 text-sm sm:flex-none ${tab === key ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "new" ? (
+        <NewPolicyTab />
+      ) : failed ? (
         <ErrorState onRetry={() => setReloadKey((key) => key + 1)} />
       ) : !policy ? (
         <TableSkeleton columns={2} rows={6} />
