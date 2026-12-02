@@ -77,7 +77,8 @@ beforeAll(async () => {
     data: [
       course(ids.draft, "GST 312", "Peace and Conflict Resolution", 2, 300, 2),
       course(ids.draft, "ENT 312", "Venture Creation", 2, 300, 2),
-      course(ids.draft, "BU-GST 032", "Citizenship Orientation", 0, 300, 2),
+      // Live drafts carry the code in every title after the first (titles are unique per draft).
+      course(ids.draft, "BU-GST 032", "Citizenship Orientation (BU-GST 032)", 0, 300, 2),
       course(ids.draft, "ZNS 302", "Shared semester course", 3, 300, 2),
       course(ids.draft, "ZNS 399", "Students Industrial Work Experience Scheme (SIWES)", 6, 300, 2),
       course(ids.draft, "ZNS 210", "Babcock innovation course", 3, 200, 1),

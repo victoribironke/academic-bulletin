@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nationalShare, siwesProblems, siwesSemesterFor, type NationalList, type ShareCourse } from "@/lib/checks/national-share";
-import { generalEducationBlockFor } from "@/lib/courses/general-education";
+import { generalEducationBlockFor, isCitizenshipOrientation } from "@/lib/courses/general-education";
 
 // DAP, December 1 and 2, 2026: the 70/30 rule in credit units over the whole
 // programme, and Babcock's single 6-credit SIWES semester.
@@ -101,5 +101,15 @@ describe("the SIWES semester", () => {
     expect(block.some((course) => course.level === 300 && course.semester === 2)).toBe(false);
     // Without SIWES the block is unchanged.
     expect(generalEducationBlockFor([100, 200, 300, 400]).find((course) => course.code === "GST 312")).toMatchObject({ semester: 2 });
+  });
+});
+
+describe("Citizenship Orientation", () => {
+  it("is recognised with or without the code drafts add to keep titles unique", () => {
+    expect(isCitizenshipOrientation("Citizenship Orientation")).toBe(true);
+    expect(isCitizenshipOrientation("Citizenship Orientation (BU-GST 032)")).toBe(true);
+    expect(isCitizenshipOrientation(" citizenship orientation (BU-GST 042) ")).toBe(true);
+    expect(isCitizenshipOrientation("Citizenship Orientation and Ethics")).toBe(false);
+    expect(isCitizenshipOrientation("Communication in English")).toBe(false);
   });
 });

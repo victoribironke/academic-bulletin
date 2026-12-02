@@ -75,7 +75,12 @@ export function programmeLevels(durationYears: number | null | undefined, listed
   return levels;
 }
 
-export const isCitizenshipOrientation = (title: string | null | undefined) => (title ?? "").trim() === CITIZENSHIP_ORIENTATION;
+/**
+ * True for a Citizenship Orientation row. Drafts keep titles unique, so all but
+ * the first carry their code: "Citizenship Orientation (BU-GST 032)".
+ */
+export const isCitizenshipOrientation = (title: string | null | undefined) =>
+  new RegExp(`^${CITIZENSHIP_ORIENTATION}(\\s*\\(BU-GST 0[1-9][12]\\))?$`, "i").test((title ?? "").trim());
 
 /** The level whose second semester SIWES has to itself, when the programme runs SIWES (null otherwise). */
 export function siwesLevelFor(durationYears: number | null | undefined, courses: { code: string; title: string }[]): number | null {

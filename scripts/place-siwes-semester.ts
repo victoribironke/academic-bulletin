@@ -7,8 +7,10 @@
  * nothing.
  *
  *   DATABASE_URL_FILE=<file holding the database URL> \
- *     npx tsx scripts/place-siwes-semester.ts --by <admin email> [--confirm]
+ *     npx tsx scripts/place-siwes-semester.ts --by <admin email> [--skip <programme codes>] [--confirm]
  *
+ * --skip takes comma-separated programme codes to leave alone (DAP's test
+ * records, such as Nursing Science, keep their deliberate defects).
  * A dry run (nothing written) unless --confirm.
  */
 import { readFileSync } from "node:fs";
@@ -20,6 +22,7 @@ const option = (name: string) => {
 };
 const by = option("--by")?.trim().toLowerCase();
 const confirm = args.includes("--confirm");
+const skip = new Set((option("--skip") ?? "").split(",").map((code) => code.trim().toUpperCase()).filter(Boolean));
 if (!by) {
   console.error("Usage: npx tsx scripts/place-siwes-semester.ts --by <admin email> [--confirm]");
   process.exit(1);
@@ -51,6 +54,7 @@ async function main() {
     let withSiwes = 0;
     const plans: { id: string; name: string; move: string[]; drop: string[] }[] = [];
     for (const draft of drafts) {
+      if (skip.has(draft.programme.code.toUpperCase())) continue;
       const level = siwesLevelFor(draft.programme.duration, draft.courses);
       if (level === null) continue;
       withSiwes += 1;
@@ -63,6 +67,7 @@ async function main() {
         drop: inSemester.filter((course) => isCitizenshipOrientation(course.title)).map((course) => course.code),
       });
     }
+    if (skip.size) console.log(`Leaving alone: ${[...skip].join(", ")}`);
     console.log(`${host}: ${drafts.length} open drafts, ${withSiwes} run SIWES, ${plans.length} have General Education courses in the SIWES semester.`);
     for (const plan of plans) console.log(`- ${plan.name}: move ${plan.move.join(", ") || "nothing"}; drop ${plan.drop.join(", ") || "nothing"}`);
     if (!confirm) {
