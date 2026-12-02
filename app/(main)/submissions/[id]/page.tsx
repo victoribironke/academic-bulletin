@@ -119,6 +119,7 @@ const ChangesSinceReturn = dynamic(() => import("@/components/submissions/change
 const VettingPanel = dynamic(() => import("@/components/vetting/vetting-panel").then((m) => m.VettingPanel));
 const FinalSignOff = dynamic(() => import("@/components/submissions/final-sign-off").then((m) => m.FinalSignOff));
 const ObservationsPanel = dynamic(() => import("@/components/vetting/observations-panel").then((m) => m.ObservationsPanel));
+const EarlyAdviceNotes = dynamic(() => import("@/components/vetting/early-advice-notes").then((m) => m.EarlyAdviceNotes));
 const CopySection = dynamic(() => import("@/components/submissions/copy-section").then((m) => m.CopySection));
 const RevisionItemsEditor = dynamic(() => import("@/components/submissions/revision-items-editor").then((m) => m.RevisionItemsEditor));
 // S3: the draft's own sections load when they open.
@@ -1336,10 +1337,13 @@ export default function SubmissionDetailPage({
       )}
 
       {/* N1: the vetting checklist, while in vetting or revision. */}
-      {isAcademicPlanning && submission.workflow?.vetting && <VettingPanel submissionId={submission.id} />}
+      {/* December 2, 2026: officers can fill the checklist in provisionally from drafting on. */}
+      {isAcademicPlanning && (submission.workflow?.vetting || submission.currentPhase <= 2) && <VettingPanel submissionId={submission.id} />}
 
       {/* DAP officers' private observations, from drafting on; the department never sees them. */}
       {isAcademicPlanning && submission.currentPhase <= 5 && <ObservationsPanel submissionId={submission.id} defaultSection={activeSection} />}
+      {/* Decision 6: DAP's early advice, quietly, on the section the department is working on. */}
+      {!isAcademicPlanning && submission.currentPhase <= 2 && <EarlyAdviceNotes submissionId={submission.id} section={activeSection} />}
 
       {/* R5: the final sign-off by the Head and the Dean, in Consolidation and Sign-off. */}
       {submission.currentPhase === 5 && submission.status === "IN_REVIEW" && (

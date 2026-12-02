@@ -36,7 +36,7 @@ const SIGN_OFF_OVERRIDE = { reason: "Test: no Head or Dean signs off these test 
 const REVISION_ITEMS = [{ section: "overview", field: "Mission", note: "Please revise the mission statement." }];
 // N1: Approve to Consolidation needs the vetting checklist complete.
 const VETTED_CHECKLIST = Object.fromEntries(
-  ["policy", "grace", "curriculum", "local", "benchmarking"].map((key) => [key, { status: "OK", note: "" }]),
+  ["policy", "grace", "curriculum", "innovation", "local", "benchmarking"].map((key) => [key, { status: "OK", note: "" }]),
 );
 const vet = (submissionId: string) =>
   prisma.vettingReview.upsert({

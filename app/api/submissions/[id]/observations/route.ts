@@ -37,7 +37,7 @@ export async function POST(request: Request, { params }: RouteParams) {
     if (!auth.ok) return auth.response;
     const archived = await refuseIfArchived(id);
     if (archived) return archived;
-    const body = (await request.json().catch(() => ({}))) as { section?: unknown; note?: unknown };
+    const body = (await request.json().catch(() => ({}))) as { section?: unknown; note?: unknown; shared?: unknown };
     return NextResponse.json({ observations: await addObservation(auth.user, id, body) }, { status: 201 });
   } catch (error) {
     if (error instanceof ObservationError) return NextResponse.json({ error: error.message }, { status: error.status });

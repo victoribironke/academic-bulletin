@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { canViewSubmission, requireApiUser } from "@/lib/api-auth";
 import { recordActivity } from "@/lib/activity-log";
 import { refuseIfArchived } from "@/lib/cycles/archive";
-import { CHECKLIST_ITEMS, NOTES_MAX, VettingError, checklistDone, inVetting, loadChecklist, readChecklist } from "@/lib/vetting/vetting";
+import { CHECKLIST_ITEMS, NOTES_MAX, VettingError, checklistDone, checklistOpen, loadChecklist, readChecklist } from "@/lib/vetting/vetting";
 import { NO_ACCESS, couldNot } from "@/lib/messages";
 
 interface RouteParams {
@@ -36,7 +36,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
       items: CHECKLIST_ITEMS,
       progress: checklistDone(saved.checklist),
       officer: submission.vettingOfficer ? { id: submission.vettingOfficer.id, name: `${submission.vettingOfficer.firstName} ${submission.vettingOfficer.lastName}`.trim() } : null,
-      canEdit: (auth.user.role === "ADMIN" || auth.user.role === "SUPER_ADMIN") && inVetting(submission.currentPhase, submission.status),
+      canEdit: (auth.user.role === "ADMIN" || auth.user.role === "SUPER_ADMIN") && checklistOpen(submission.currentPhase),
     });
   } catch (error) {
     console.error("Failed to load the vetting checklist:", error);
@@ -53,8 +53,8 @@ export async function PUT(request: Request, { params }: RouteParams) {
     if (archived) return archived;
     const submission = await prisma.submission.findUnique({ where: { id: submissionId }, select: { currentPhase: true, status: true } });
     if (!submission) return NextResponse.json({ error: "Submission not found" }, { status: 404 });
-    if (!inVetting(submission.currentPhase, submission.status)) {
-      return NextResponse.json({ error: "The checklist is filled in while the programme is in vetting or revision." }, { status: 409 });
+    if (!checklistOpen(submission.currentPhase)) {
+      return NextResponse.json({ error: "The checklist is filled in from drafting to the end of revision." }, { status: 409 });
     }
     const body = (await request.json().catch(() => ({}))) as { checklist?: unknown; notes?: unknown };
     const checklist = readChecklist(body.checklist);

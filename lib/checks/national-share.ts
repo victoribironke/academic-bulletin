@@ -41,6 +41,8 @@ export type NationalCourse = { code: string; title: string; units: number; level
 export type NationalList = { known: boolean; courses: NationalCourse[] };
 
 export type ShareCourse = {
+  /** The draft row, where the screen has it. */
+  id?: string;
   code: string;
   title: string;
   units: number;
@@ -49,7 +51,30 @@ export type ShareCourse = {
   status: string;
   electiveGroupId?: string | null;
   generalEducation?: boolean;
+  /** False when another department teaches it (its owner writes its innovation). */
+  owned?: boolean;
+  /** A Babcock course that teaches a national course; national once DAP confirms the link. */
+  nationalCode?: string | null;
+  nationalLinkConfirmed?: boolean;
+  innovationTypes?: string[];
+  innovationStatement?: string | null;
 };
+
+/**
+ * Decision 10 (December 2, 2026): the kinds of innovation a Babcock course
+ * shows. The last follows NUC's own aim for the 30%: courses that reflect each
+ * university's uniqueness and mission.
+ */
+export const INNOVATION_TYPES = [
+  { key: "TECHNOLOGY", label: "Emerging technology and digital skills" },
+  { key: "ENTERPRISE", label: "Entrepreneurship and venture creation" },
+  { key: "RESEARCH", label: "Research and problem-solving" },
+  { key: "PRACTICE", label: "Industry, community or professional practice" },
+  { key: "INTERDISCIPLINARY", label: "Interdisciplinary or global perspective" },
+  { key: "MISSION", label: "Babcock's mission: health, service, whole-person education" },
+] as const;
+export type InnovationType = (typeof INNOVATION_TYPES)[number]["key"];
+export const INNOVATION_STATEMENT = { min: 40, max: 800 } as const;
 
 export type ShareGroup = { id: string; chooseUnits: number };
 
@@ -102,7 +127,9 @@ export function nationalShare(courses: ShareCourse[], groups: ShareGroup[], list
   const nationalSiwes = list.courses.filter((course) => isSiwesTitle(course.title));
   const nationalKeys = new Set([...list.courses.map((course) => codeKey(course.code)), ...NUC_GENERAL_STUDY_KEYS]);
   const isNational = (course: ShareCourse) =>
-    nationalKeys.has(codeKey(course.code)) || (hasSiwes && nationalSiwes.length > 0 && isSiwesTitle(course.title));
+    nationalKeys.has(codeKey(course.code)) ||
+    (hasSiwes && nationalSiwes.length > 0 && isSiwesTitle(course.title)) ||
+    Boolean(course.nationalCode && course.nationalLinkConfirmed && nationalKeys.has(codeKey(course.nationalCode)));
 
   const byLevel = new Map<number, LevelShare>();
   const add = (level: number, units: number, national: boolean) => {
@@ -127,7 +154,11 @@ export function nationalShare(courses: ShareCourse[], groups: ShareGroup[], list
   const levels = [...byLevel.values()].sort((a, b) => a.level - b.level);
   const national = levels.reduce((sum, row) => sum + row.national, 0);
   const total = levels.reduce((sum, row) => sum + row.total, 0);
-  const present = new Set(rows.map((course) => codeKey(course.code)));
+  const present = new Set([
+    ...rows.map((course) => codeKey(course.code)),
+    // A confirmed link stands in for the national course it teaches.
+    ...rows.filter((course) => course.nationalCode && course.nationalLinkConfirmed).map((course) => codeKey(course.nationalCode as string)),
+  ]);
   const coveredBySiwes = hasSiwes ? nationalSiwes : [];
   const covered = new Set(coveredBySiwes.map((course) => codeKey(course.code)));
   const missing = list.courses.filter(
@@ -184,4 +215,30 @@ export function siwesProblems(courses: ShareCourse[], durationYears: number | nu
 
 export function percent(share: number): string {
   return `${Math.round(share * 100)}%`;
+}
+
+/** True when the course states its innovation: at least one type and a statement long enough to say something. */
+export function hasInnovation(course: Pick<ShareCourse, "innovationTypes" | "innovationStatement">): boolean {
+  return (course.innovationTypes?.length ?? 0) > 0 && (course.innovationStatement?.trim().length ?? 0) >= INNOVATION_STATEMENT.min;
+}
+
+/**
+ * The Babcock courses (the 30%) the department must give an innovation
+ * statement: courses it teaches, outside the General Education block, that
+ * aren't national, aren't SIWES and aren't linked to a national course. Known
+ * only once DAP has named the programme's national list.
+ */
+export function babcockCourses(courses: ShareCourse[], list: NationalList): ShareCourse[] {
+  if (!list.known) return [];
+  const nationalKeys = new Set([...list.courses.map((course) => codeKey(course.code)), ...NUC_GENERAL_STUDY_KEYS]);
+  return courses.filter(
+    (course) =>
+      course.code.trim() &&
+      course.units > 0 &&
+      !course.generalEducation &&
+      course.owned !== false &&
+      !isSiwesTitle(course.title) &&
+      !nationalKeys.has(codeKey(course.code)) &&
+      !course.nationalCode,
+  );
 }

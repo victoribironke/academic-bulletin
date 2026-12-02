@@ -85,7 +85,7 @@ describe("Oversight, the Super Administrator's Home", () => {
     const body = await response.json();
     expect(body.cycle.id).toBe(ids.cycle);
     expect(body.signals.map((signal: { key: string }) => signal.key)).toEqual([
-      "programmes", "drafting", "share", "core", "siwes", "engagement", "checkpoints", "desks", "inbox", "grace", "reminders",
+      "programmes", "drafting", "share", "core", "siwes", "innovation", "engagement", "checkpoints", "desks", "inbox", "grace", "reminders",
     ]);
     expect(body.signals.find((signal: { key: string }) => signal.key === "siwes")).toMatchObject({ value: "1", state: "watch" });
     expect(Array.isArray(body.needsYou)).toBe(true);

@@ -59,7 +59,7 @@ const act = (userId: string, action: string, extra: object = {}) => {
   return transition(req(`/api/submissions/${ids.draft}/transition`, "POST", { action, ...extra }), params({ id: ids.draft }));
 };
 const where = () => prisma.submission.findUniqueOrThrow({ where: { id: ids.draft }, select: { currentPhase: true, status: true, vettingOfficerId: true } });
-const COMPLETE = Object.fromEntries(["policy", "grace", "curriculum", "local", "benchmarking"].map((key) => [key, { status: "OK", note: "" }]));
+const COMPLETE = Object.fromEntries(["policy", "grace", "curriculum", "innovation", "local", "benchmarking"].map((key) => [key, { status: "OK", note: "" }]));
 
 async function cleanUp() {
   await prisma.activityLog.deleteMany({ where: { OR: [{ actorId: { in: users } }, { entityId: ids.draft }] } });
@@ -148,7 +148,7 @@ describe("R4: DAP vetting, revision requests and what changed", () => {
 
     // The officer's queue and desk.
     const queue = await (await readQueue(req("/api/vetting?scope=mine"))).json();
-    expect(queue.rows).toEqual([expect.objectContaining({ submissionId: ids.draft, stage: "Waiting for vetting", checklist: { done: 0, total: 5 } })]);
+    expect(queue.rows).toEqual([expect.objectContaining({ submissionId: ids.draft, stage: "Waiting for vetting", checklist: { done: 0, total: 6 } })]);
     const officer: ApiUser = { id: ids.officer, email: "", role: "ADMIN", isActive: true, departmentId: null, schoolId: ids.school, programmeIds: [] };
     expect((await waitingWorkFor(officer)).find((item) => item.kind === "VETTING")?.text).toBe("Waiting for vetting (in your queue)");
     as(ids.hod);
@@ -169,7 +169,7 @@ describe("R4: DAP vetting, revision requests and what changed", () => {
       req(`/api/vetting/${ids.draft}/checklist`, "PUT", { checklist: { ...COMPLETE, grace: { status: "CONCERN", note: "Two descriptions fail GRACE." } }, notes: "Mostly sound." }),
       params({ submissionId: ids.draft }),
     );
-    expect((await saved.json()).progress).toEqual({ done: 5, total: 5, complete: true });
+    expect((await saved.json()).progress).toEqual({ done: 6, total: 6, complete: true });
     const read = await (await readChecklist(req(`/api/vetting/${ids.draft}/checklist`), params({ submissionId: ids.draft }))).json();
     expect(read).toMatchObject({ canEdit: true, officer: { id: ids.officer }, notes: "Mostly sound." });
     // DAP hands it to another officer.

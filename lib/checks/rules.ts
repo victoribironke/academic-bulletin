@@ -9,7 +9,7 @@
  */
 import policy from "@/config/academic-policy.json";
 import { generalEducationBlockFor, isGeneralEducationFamily, programmeLevels, siwesLevelFor } from "@/lib/courses/general-education";
-import { type NationalList, NATIONAL_SHARE_MIN, nationalShare, percent, siwesPlaceLabel, siwesProblems, siwesSemesterFor } from "@/lib/checks/national-share";
+import { type NationalList, NATIONAL_SHARE_MIN, babcockCourses, hasInnovation, nationalShare, percent, siwesPlaceLabel, siwesProblems, siwesSemesterFor } from "@/lib/checks/national-share";
 import { admissionWordingProblems } from "@/lib/bulletin/admission-wording";
 import { carriedIssues } from "@/lib/bulletin/carried-fields";
 import { type CreditGroup, creditSummary, unitsFromHours } from "@/lib/courses/credit-summary";
@@ -62,6 +62,11 @@ export type DraftCourse = {
   practicalHours?: number | null;
   /** W3: the elective group the course belongs to. */
   electiveGroupId?: string | null;
+  /** The Babcock 30% (December 2, 2026): innovation, and a link to the national course it teaches. */
+  innovationTypes?: string[];
+  innovationStatement?: string | null;
+  nationalCode?: string | null;
+  nationalLinkConfirmed?: boolean;
 };
 
 export type DraftData = {
@@ -510,6 +515,19 @@ export function runRules(data: DraftData): Finding[] {
         section: "courses",
         key: `N70:missing:${codes.join(",")}`,
         message: `These national (CCMAS) core courses aren't in the programme yet: ${list(share.missing.map((course) => `${course.code} ${course.title}`))}. Add them, or ask DAP if a Babcock course already teaches one.`,
+        items: codes,
+      });
+    }
+    // Decision 10 (December 2, 2026): every Babcock course shows its innovation before the programme goes to the Dean.
+    const withoutInnovation = babcockCourses(courses, data.national).filter((course) => !hasInnovation(course));
+    if (withoutInnovation.length > 0) {
+      const codes = withoutInnovation.map((course) => course.code);
+      add({
+        rule: "INNOV",
+        level: "MUST",
+        section: "descriptions",
+        key: `INNOV:${codes.join(",")}`,
+        message: `These Babcock courses need their innovation stated (a type and two to four sentences, in Course Details): ${list(codes)}.`,
         items: codes,
       });
     }

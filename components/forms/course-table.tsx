@@ -759,6 +759,11 @@ export function CourseTable({
             practicalHours: course.practicalHours ?? null,
             submissionId,
           };
+          // Innovation and national links are saved from Course Details; a
+          // structure save must never send the copy this table loaded.
+          for (const key of ["innovationTypes", "innovationStatement", "nationalCode", "nationalLinkConfirmedAt", "nationalLinkConfirmedById"]) {
+            delete (courseData as Record<string, unknown>)[key];
+          }
 
           if (course.isNew || !course.id) {
             const match = allMasterCourses.find(
@@ -1000,6 +1005,12 @@ export function CourseTable({
           status: course.status,
           electiveGroupId: course.electiveGroupId && course.electiveGroupId !== NO_GROUP ? course.electiveGroupId : null,
           generalEducation: !!(course.isGeneralEducation || course.isMandatory),
+          id: course.id,
+          owned: !course.ownedElsewhere,
+          nationalCode: (course.nationalCode as string | null | undefined) ?? null,
+          nationalLinkConfirmed: Boolean(course.nationalLinkConfirmedAt),
+          innovationTypes: (course.innovationTypes as string[] | undefined) ?? [],
+          innovationStatement: (course.innovationStatement as string | null | undefined) ?? null,
         })),
     [allRows],
   );

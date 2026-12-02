@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/dates/format";
 import { TRY_AGAIN } from "@/lib/messages";
+import { SectionMarks } from "@/components/vetting/section-marks";
 
 type Observation = {
   id: string;
@@ -28,6 +29,7 @@ type Observation = {
   createdAt: string;
   settledAt: string | null;
   settledBy: string | null;
+  shared: boolean;
 };
 type Data = { observations: Observation[]; sections: { key: string; title: string }[] };
 const WHOLE = "whole";
@@ -37,6 +39,8 @@ export function ObservationsPanel({ submissionId, defaultSection }: { submission
   // The section being read, until the officer picks another.
   const [chosen, setChosen] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  // Decision 6 (December 2, 2026): the officer chooses, note by note, to share it as early advice.
+  const [share, setShare] = useState(false);
   const [showSettled, setShowSettled] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -74,11 +78,14 @@ export function ObservationsPanel({ submissionId, defaultSection }: { submission
     const ok = await send(
       `/api/submissions/${submissionId}/observations`,
       "POST",
-      { section: section === WHOLE ? null : section, note },
+      { section: section === WHOLE ? null : section, note, shared: share },
       "add",
-      "Observation noted. The department isn't told.",
+      share ? "Noted, and shown to the department as early advice. No email is sent." : "Observation noted. The department isn't told.",
     );
-    if (ok) setNote("");
+    if (ok) {
+      setNote("");
+      setShare(false);
+    }
   };
 
   const row = (item: Observation) => (
@@ -86,7 +93,27 @@ export function ObservationsPanel({ submissionId, defaultSection }: { submission
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
           {item.sectionLabel} · {item.author ?? "Academic Planning"}, {formatDateTime(item.createdAt)} · during {item.phaseName}
+          {item.shared && <span className="ml-1 font-medium text-primary">· shared as early advice</span>}
         </p>
+        {item.status === "OPEN" && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy !== null}
+            onClick={() =>
+              void send(
+                `/api/submissions/${submissionId}/observations/${item.id}`,
+                "PATCH",
+                { action: item.shared ? "unshare" : "share" },
+                `${item.id}:share`,
+                item.shared ? "No longer shown to the department." : "Shown to the department as early advice. No email is sent.",
+              )
+            }
+          >
+            {item.shared ? "Stop sharing" : "Share as advice"}
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"
@@ -122,7 +149,7 @@ export function ObservationsPanel({ submissionId, defaultSection }: { submission
           <Eye className="size-4" aria-hidden="true" /> DAP observations ({open.length} open)
         </h2>
         <p className="text-xs text-muted-foreground">
-          Only Academic Planning sees these. Noting one tells nobody and changes nothing in the draft; bring them to vetting.
+          Only Academic Planning sees these, unless you share one as early advice. Noting one changes nothing in the draft; bring them to vetting.
         </p>
       </div>
       <div className="grid gap-2 sm:grid-cols-[14rem_1fr]">
@@ -158,9 +185,16 @@ export function ObservationsPanel({ submissionId, defaultSection }: { submission
           />
         </div>
       </div>
-      <Button type="button" size="sm" disabled={busy !== null || note.trim().length < 5} onClick={() => void add()}>
-        {busy === "add" && <Loader2 className="animate-spin" />} Note it
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" size="sm" disabled={busy !== null || note.trim().length < 5} onClick={() => void add()}>
+          {busy === "add" && <Loader2 className="animate-spin" />} Note it
+        </Button>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input type="checkbox" checked={share} onChange={(event) => setShare(event.target.checked)} className="size-3.5 accent-primary" />
+          Share with the department as early advice (no email, nothing blocked)
+        </label>
+      </div>
+      <SectionMarks submissionId={submissionId} section={defaultSection ?? null} />
       {open.length > 0 && <ul className="space-y-2">{open.map(row)}</ul>}
       {settled.length > 0 && (
         <div>

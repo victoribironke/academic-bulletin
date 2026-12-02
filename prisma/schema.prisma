@@ -438,6 +438,7 @@ model User {
   vettingQueue            Submission[]             @relation("VettingOfficer")
   programmeSignOffs       ProgrammeSignOff[]
   dapObservations         DapObservation[]         @relation("DapObservationAuthor")
+  vettingMarks            VettingMark[]            @relation("VettingMarkAuthor")
   editionEvents           EditionEvent[]           @relation("EditionEventActor")
   officerProgrammes       Programme[]              @relation("ProgrammeDapOfficer")
 
@@ -611,6 +612,7 @@ model Submission {
   snapshots              SubmissionSnapshot[]
   signOffs               ProgrammeSignOff[]
   dapObservations        DapObservation[]
+  vettingMarks           VettingMark[]
 
   @@unique([programmeId, cycleId])
   @@map("submissions")
@@ -692,6 +694,13 @@ model Course {
   prerequisites  String? // Display string for prerequisites
   lectureHours   Int? // W2: lecture hours a semester; units = lecture hours / 15 + practical hours / 45
   practicalHours Int? // W2
+  /// A Babcock course (the 30%) shows its innovation: one or more types and a statement (DAP, December 1 and 2, 2026; decision 10).
+  innovationTypes     String[] @default([])
+  innovationStatement String?
+  /// A Babcock course that teaches a national (CCMAS) course's content: that course's code. It counts as national once DAP confirms the link.
+  nationalCode              String?
+  nationalLinkConfirmedAt   DateTime?
+  nationalLinkConfirmedById String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -1631,6 +1640,8 @@ model DapObservation {
   status       String    @default("OPEN")
   settledAt    DateTime?
   settledById  String?
+  /// Early advice: shown quietly to the department on its section, with no email (decision 6, December 2, 2026).
+  sharedWithHead Boolean @default(false)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -1639,4 +1650,26 @@ model DapObservation {
 
   @@index([submissionId, createdAt])
   @@map("dap_observations")
+}
+
+/// Vetting while the department drafts (December 2, 2026): an officer's mark on one section.
+model VettingMark {
+  id           String   @id @default(cuid())
+  submissionId String
+  /// The draft section (lib/submissions/section-titles.ts).
+  section      String
+  /// LOOKS_RIGHT or NEEDS_WORK
+  status       String
+  note         String?
+  /// The section's text when it was marked; a later change shows as "Changed since vetted".
+  textHash     String
+  authorId     String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  author     User       @relation("VettingMarkAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@unique([submissionId, section])
+  @@map("vetting_marks")
 }

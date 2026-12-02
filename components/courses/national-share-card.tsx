@@ -10,12 +10,17 @@
  * function, so the card and the checks always agree.
  */
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { useUser } from "@/contexts/user-context";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   type NationalList,
   type ShareCourse,
   type ShareGroup,
   NATIONAL_SHARE_MIN,
+  babcockCourses,
+  hasInnovation,
   isSiwesTitle,
   nationalShare,
   percent,
@@ -54,6 +59,23 @@ export function NationalShareCard({
   onMove: (code: string, level: number, semester: 1 | 2) => void;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const { currentUser } = useUser();
+  const isDap = currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN";
+  // Links DAP confirmed or declined on this screen, until the rows reload.
+  const [decided, setDecided] = useState<Record<string, boolean>>({});
+  const decide = async (courseId: string, confirm: boolean) => {
+    const res = await fetch(`/api/courses/${courseId}/national-link`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      toast.error("Couldn't save that. Try again.");
+      return;
+    }
+    setDecided((prev) => ({ ...prev, [courseId]: confirm }));
+    toast.success(confirm ? "Link confirmed: it counts as national." : "Link declined: it's a Babcock course again.");
+  };
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/submissions/${submissionId}/national`)
@@ -67,7 +89,18 @@ export function NationalShareCard({
     };
   }, [submissionId]);
 
-  const share = useMemo(() => (loaded ? nationalShare(rows, groups, loaded.national) : null), [loaded, rows, groups]);
+  const effectiveRows = useMemo(
+    () =>
+      rows.map((row) =>
+        row.id && row.id in decided
+          ? { ...row, nationalLinkConfirmed: decided[row.id], nationalCode: decided[row.id] ? row.nationalCode : null }
+          : row,
+      ),
+    [rows, decided],
+  );
+  const share = useMemo(() => (loaded ? nationalShare(effectiveRows, groups, loaded.national) : null), [loaded, effectiveRows, groups]);
+  const babcock = useMemo(() => (loaded ? babcockCourses(effectiveRows, loaded.national) : []), [loaded, effectiveRows]);
+  const pendingLinks = effectiveRows.filter((row) => row.id && row.nationalCode && !row.nationalLinkConfirmed);
   const problems = useMemo(() => (loaded ? siwesProblems(rows, loaded.duration) : []), [loaded, rows]);
   const loads = useMemo(() => {
     const map = new Map<string, number>();
@@ -137,6 +170,38 @@ export function NationalShareCard({
             </p>
           ) : (
             <p className="text-sm text-green-700 dark:text-green-400">Every national core course is in the programme.</p>
+          )}
+          {babcock.length > 0 && (
+            <p className="text-sm">
+              Innovation stated for {babcock.filter(hasInnovation).length} of {babcock.length} Babcock course{babcock.length === 1 ? "" : "s"}
+              <span className="text-muted-foreground"> (written in Course Details)</span>
+            </p>
+          )}
+          {pendingLinks.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-sm">
+                {pendingLinks.length} Babcock course{pendingLinks.length === 1 ? " is" : "s are"} linked to a national course, waiting for DAP to confirm:
+              </p>
+              <ul className="space-y-1">
+                {pendingLinks.map((row) => (
+                  <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-sm">
+                    <span>
+                      <span className="font-medium">{row.code}</span> teaches <span className="font-medium">{row.nationalCode}</span>
+                    </span>
+                    {isDap && (
+                      <span className="flex gap-2">
+                        <Button size="sm" variant="outline" onClick={() => void decide(row.id as string, false)}>
+                          Decline
+                        </Button>
+                        <Button size="sm" onClick={() => void decide(row.id as string, true)}>
+                          Confirm
+                        </Button>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {share.coveredBySiwes.length > 0 && (
             <p className="text-xs text-muted-foreground">

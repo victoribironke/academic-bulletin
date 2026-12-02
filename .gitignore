@@ -129,3 +129,5 @@ updates-2-feb-2026.md
 !prisma/migrations/20261201090000_r5_final_sign_off/migration.sql
 !prisma/migrations/20261201120000_dap_observations/
 !prisma/migrations/20261201120000_dap_observations/migration.sql
+!prisma/migrations/20261202090000_innovation_and_early_vetting/
+!prisma/migrations/20261202090000_innovation_and_early_vetting/migration.sql

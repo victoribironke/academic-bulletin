@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { GraceExemption } from "@/components/courses/grace-exemption";
+import { InnovationFields } from "@/components/courses/innovation-fields";
+import { useNationalList } from "@/hooks/use-national-list";
 import { useUser } from "@/contexts/user-context";
 import { AiFirstDraft } from "@/components/courses/ai-first-draft";
 import { toast } from "sonner";
@@ -201,6 +203,11 @@ interface Course {
   sharedWithProgrammes?: number;
   /** F4: DAP's exemption from the GRACE gate. */
   graceExemption?: { reason: string } | null;
+  /** The Babcock 30% (December 2, 2026): innovation, and a link to a national course. */
+  innovationTypes?: string[] | null;
+  innovationStatement?: string | null;
+  nationalCode?: string | null;
+  nationalLinkConfirmedAt?: string | null;
 }
 
 /** W16: who writes a course's description, in a sentence. */
@@ -274,6 +281,8 @@ export function CourseDescriptionForm({
   disabled = false,
 }: CourseDescriptionFormProps) {
   const { currentUser } = useUser();
+  // The programme's national (CCMAS) list, for the Babcock innovation fields.
+  const nationalInfo = useNationalList(submissionId);
   const [courses, setCourses] = useState<CourseWithDescription[]>([]);
   const [descriptions, setDescriptions] = useState<
     Record<string, CourseDescription>
@@ -1023,6 +1032,13 @@ export function CourseDescriptionForm({
                             )}
 
                             <div className="space-y-6 pt-2">
+                              {/* Decision 10 (December 2, 2026): a Babcock course's innovation. */}
+                              <InnovationFields
+                                course={course}
+                                national={nationalInfo?.national ?? null}
+                                presentCodes={courses.map((item) => item.code)}
+                                readOnly={readOnly}
+                              />
                               {/* F4: DAP's exemption from the GRACE gate, with its reason. */}
                               <GraceExemption
                                 courseId={course.id}

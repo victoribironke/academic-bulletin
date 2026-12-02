@@ -41,6 +41,7 @@ import {
 } from "@/lib/courses/shared-courses";
 import { NO_ACCESS, couldNot } from "@/lib/messages";
 import { placeGeneralEducationAroundSiwes } from "@/lib/courses/siwes-placement";
+import { INNOVATION_STATEMENT, INNOVATION_TYPES } from "@/lib/checks/national-share";
 
 // GET /api/courses/[id] - Get single course with description
 export async function GET(
@@ -113,14 +114,21 @@ export async function PATCH(
       lectureHours,
       practicalHours,
       electiveGroupId,
+      innovationTypes,
+      innovationStatement,
+      nationalCode,
     } = body;
+    // The Babcock 30% (December 2, 2026): a save of only the innovation fields is Course Details work.
+    const innovationOnly =
+      [code, title, units, status, semester, level, prerequisites, masterCourseId, lectureHours, practicalHours, electiveGroupId].every((value) => value === undefined) &&
+      [innovationTypes, innovationStatement, nationalCode].some((value) => value !== undefined);
 
     // Check if course exists
     const existing = await prisma.course.findUnique({
       where: { id },
       include: {
         masterCourse: { select: COURSE_OWNER_SELECT },
-        submission: { select: { programme: { select: PROGRAMME_PLACE_SELECT } } },
+        submission: { select: { programmeId: true, programme: { select: PROGRAMME_PLACE_SELECT } } },
       },
     });
     if (!existing) {
@@ -131,7 +139,7 @@ export async function PATCH(
     const gate = await requireSubmissionWriteAccess(
       user,
       existing.submissionId,
-      ["courses"],
+      [innovationOnly ? "descriptions" : "courses"],
     );
     if (!gate.ok) {
       return NextResponse.json(
@@ -240,6 +248,38 @@ export async function PATCH(
     const group = await readElectiveGroup(electiveGroupId, existing.submissionId);
     if (!group.ok) return NextResponse.json({ error: GROUP_RULE_MESSAGE }, { status: 400 });
     if (group.value !== undefined) updateData.electiveGroupId = group.value;
+
+    // Decision 10 (December 2, 2026): a Babcock course's innovation, and the
+    // national course it teaches (national once DAP confirms the link).
+    if (innovationTypes !== undefined) {
+      const known = new Set<string>(INNOVATION_TYPES.map((type) => type.key));
+      if (!Array.isArray(innovationTypes) || innovationTypes.some((type) => typeof type !== "string" || !known.has(type))) {
+        return NextResponse.json({ error: "Choose the kinds of innovation from the list." }, { status: 400 });
+      }
+      updateData.innovationTypes = [...new Set(innovationTypes as string[])];
+    }
+    if (innovationStatement !== undefined) {
+      const text = innovationStatement === null ? "" : String(innovationStatement).trim();
+      if (text.length > INNOVATION_STATEMENT.max) {
+        return NextResponse.json({ error: `Keep the innovation statement under ${INNOVATION_STATEMENT.max} characters.` }, { status: 400 });
+      }
+      updateData.innovationStatement = text || null;
+    }
+    if (nationalCode !== undefined) {
+      const next = nationalCode === null || nationalCode === "" ? null : String(nationalCode).trim();
+      if (next) {
+        const national = await prisma.programmeCourse.findFirst({
+          where: { programmeId: existing.submission.programmeId, course: { code: next, curriculumSource: { startsWith: "CCMAS" } } },
+          select: { id: true },
+        });
+        if (!national) return NextResponse.json({ error: "That isn't one of this programme's national (CCMAS) courses." }, { status: 400 });
+      }
+      if (next !== existing.nationalCode) {
+        updateData.nationalCode = next;
+        updateData.nationalLinkConfirmedAt = null;
+        updateData.nationalLinkConfirmedById = null;
+      }
+    }
 
     const course = await prisma.course.update({
       where: { id },

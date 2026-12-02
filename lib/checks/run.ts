@@ -79,6 +79,10 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
           lectureHours: true,
           practicalHours: true,
           electiveGroupId: true,
+          innovationTypes: true,
+          innovationStatement: true,
+          nationalCode: true,
+          nationalLinkConfirmedAt: true,
           masterCourse: { select: COURSE_OWNER_SELECT },
           description: { select: { learningOutcomes: true, courseContent: true, titleFit: true, titleFitNote: true, titleFitHash: true } },
         },
@@ -154,6 +158,10 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
         lectureHours: course.lectureHours,
         practicalHours: course.practicalHours,
         electiveGroupId: course.electiveGroupId,
+        innovationTypes: course.innovationTypes,
+        innovationStatement: course.innovationStatement,
+        nationalCode: course.nationalCode,
+        nationalLinkConfirmed: Boolean(course.nationalLinkConfirmedAt),
       };
     }),
     staff: staff.map(({ firstName, surname, ...member }) => ({

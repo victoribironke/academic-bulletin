@@ -50,19 +50,20 @@ describe("R4 workflow: vetting and Departmental Revision", () => {
 });
 
 describe("N1: the vetting checklist", () => {
-  it("takes OK, a concern (with what it is) or not applicable for each of the five checks", () => {
-    expect(checklistDone(emptyChecklist())).toEqual({ done: 0, total: 5, complete: false });
+  it("takes OK, a concern (with what it is) or not applicable for each of the six checks", () => {
+    expect(checklistDone(emptyChecklist())).toEqual({ done: 0, total: 6, complete: false });
     expect(() => readChecklist({ policy: { status: "MAYBE" } })).toThrow(VettingError);
     expect(() => readChecklist({ grace: { status: "CONCERN", note: "" } })).toThrow(/what the concern is/);
     const full = readChecklist({
       policy: { status: "OK" },
       grace: { status: "CONCERN", note: "Two descriptions fail." },
       curriculum: { status: "OK" },
+      innovation: { status: "OK" },
       local: { status: "NA" },
       benchmarking: { status: "OK", note: " Compared with UI and OAU. " },
       extra: { status: "OK" },
     });
-    expect(Object.keys(full)).toEqual(["policy", "grace", "curriculum", "local", "benchmarking"]);
+    expect(Object.keys(full)).toEqual(["policy", "grace", "curriculum", "innovation", "local", "benchmarking"]);
     expect(full.benchmarking.note).toBe("Compared with UI and OAU.");
     expect(checklistDone(full).complete).toBe(true);
   });

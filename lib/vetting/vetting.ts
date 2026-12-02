@@ -19,6 +19,7 @@ export const CHECKLIST_ITEMS = [
   { key: "policy", label: "Academic Policy", hint: "Credits, semester loads, length and graduation rules" },
   { key: "grace", label: "GRACE", hint: "Course descriptions and philosophy pass, or have a DAP exemption" },
   { key: "curriculum", label: "National curriculum", hint: "CCMAS courses and minimum content are covered" },
+  { key: "innovation", label: "Babcock innovation", hint: "Each Babcock course shows its innovation (decision 10)" },
   { key: "local", label: "Local arrangements", hint: "Notes on arrangements particular to Babcock" },
   { key: "benchmarking", label: "Benchmarking", hint: "Compared with similar programmes elsewhere" },
 ] as const;
@@ -129,6 +130,14 @@ export async function buildCheckReport(submissionId: string): Promise<Prisma.Inp
 }
 
 /** Statuses that are in a vetting queue: waiting at Phase 3, or in Departmental Revision. */
+/**
+ * December 2, 2026: officers can fill the checklist in provisionally while the
+ * department drafts and the Dean harmonises, so it arrives filled at vetting.
+ */
+export function checklistOpen(phase: number): boolean {
+  return phase >= 1 && phase <= 4;
+}
+
 export function inVetting(phase: number, status: SubmissionStatus): boolean {
   return (phase === 3 && status === "IN_REVIEW") || phase === 4;
 }

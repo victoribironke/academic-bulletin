@@ -55,6 +55,8 @@ export type ObservationRow = {
   updatedAt: string;
   settledAt: string | null;
   settledBy: string | null;
+  /** Early advice: shown quietly to the department on its section (decision 6, December 2, 2026). */
+  shared: boolean;
 };
 
 /** A programme's observations, open first, newest first. */
@@ -73,6 +75,7 @@ export async function listObservations(user: Actor, submissionId: string): Promi
       updatedAt: true,
       settledAt: true,
       settledById: true,
+      sharedWithHead: true,
       author: { select: { title: true, firstName: true, lastName: true } },
     },
   });
@@ -94,6 +97,30 @@ export async function listObservations(user: Actor, submissionId: string): Promi
     updatedAt: row.updatedAt.toISOString(),
     settledAt: row.settledAt?.toISOString() ?? null,
     settledBy: nameOf(settlers.find((person) => person.id === row.settledById) ?? null),
+    shared: row.sharedWithHead,
+  }));
+}
+
+export type EarlyAdvice = { id: string; section: string | null; sectionLabel: string; note: string; author: string | null; createdAt: string };
+
+/**
+ * Decision 6 (December 2, 2026): the observations an officer chose to share
+ * with the department, while they are open. Shown quietly on the section,
+ * with no email and no deadline; nothing is blocked by them.
+ */
+export async function earlyAdvice(submissionId: string): Promise<EarlyAdvice[]> {
+  const rows = await prisma.dapObservation.findMany({
+    where: { submissionId, sharedWithHead: true, status: "OPEN" },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, section: true, note: true, createdAt: true, author: { select: { title: true, firstName: true, lastName: true } } },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    section: row.section,
+    sectionLabel: row.section ? (SECTION_TITLES[row.section] ?? row.section) : "The whole programme",
+    note: row.note,
+    author: nameOf(row.author),
+    createdAt: row.createdAt.toISOString(),
   }));
 }
 
@@ -118,14 +145,14 @@ const log = (tx: Prisma.TransactionClient, actorId: string, action: string, obse
   );
 
 /** Notes an observation on a programme (Academic Planning only). */
-export async function addObservation(user: Actor, submissionId: string, body: { section?: unknown; note?: unknown }) {
+export async function addObservation(user: Actor, submissionId: string, body: { section?: unknown; note?: unknown; shared?: unknown }) {
   if (!isAcademicPlanning(user)) throw new ObservationError("Only Academic Planning keeps observations.", 403);
   const note = readNote(body.note);
   const section = readSection(body.section);
   const submission = await prisma.submission.findUnique({ where: { id: submissionId }, select: { currentPhase: true, programme: { select: { name: true } } } });
   if (!submission) throw new ObservationError("That programme wasn't found.", 404);
   await prisma.$transaction(async (tx) => {
-    const row = await tx.dapObservation.create({ data: { submissionId, authorId: user.id, section, phase: submission.currentPhase, note } });
+    const row = await tx.dapObservation.create({ data: { submissionId, authorId: user.id, section, phase: submission.currentPhase, note, sharedWithHead: body.shared === true } });
     await log(tx, user.id, "DAP_OBSERVATION_ADDED", row.id, submissionId, `Noted an observation on ${submission.programme.name}${section ? ` (${SECTION_TITLES[section]})` : ""}.`);
   });
   return listObservations(user, submissionId);
@@ -148,13 +175,19 @@ export async function changeObservation(user: Actor, submissionId: string, obser
       await log(tx, user.id, settle ? "DAP_OBSERVATION_SETTLED" : "DAP_OBSERVATION_REOPENED", row.id, submissionId, settle ? "Settled an observation." : "Reopened an observation.");
       return;
     }
+    if (body.action === "share" || body.action === "unshare") {
+      const shared = body.action === "share";
+      await tx.dapObservation.update({ where: { id: row.id }, data: { sharedWithHead: shared } });
+      await log(tx, user.id, shared ? "DAP_OBSERVATION_SHARED" : "DAP_OBSERVATION_UNSHARED", row.id, submissionId, shared ? "Shared an observation with the department as early advice." : "Stopped sharing an observation with the department.");
+      return;
+    }
     if (body.action === "edit") {
       if (row.authorId !== user.id) throw new ObservationError("Only the officer who wrote it can reword it.", 403);
       await tx.dapObservation.update({ where: { id: row.id }, data: { note: readNote(body.note) } });
       await log(tx, user.id, "DAP_OBSERVATION_EDITED", row.id, submissionId, "Reworded an observation.");
       return;
     }
-    throw new ObservationError("Say what to do: settle, reopen or edit.");
+    throw new ObservationError("Say what to do: settle, reopen, share, unshare or edit.");
   });
   return listObservations(user, submissionId);
 }

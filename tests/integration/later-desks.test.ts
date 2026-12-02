@@ -182,7 +182,7 @@ describe("R4: the vetting and revision desks", () => {
     expect(officer.decision.reasons).toContain("final date in 7 days");
     expect(officer.preview.subject).toBe("Your vetting queue: Final date in 7 days");
     expect(officer.preview.body).toContain("Good morning, Mrs. officer.");
-    expect(officer.preview.body).toContain("Vetted Studies (Department of Desks): Waiting for vetting, waiting 10 days; checklist 0 of 5 done.");
+    expect(officer.preview.body).toContain("Vetted Studies (Department of Desks): Waiting for vetting, waiting 10 days; checklist 0 of 6 done.");
     expect(officer.preview.body).toContain("/vetting");
 
     const head = plan.find((item) => item.facts.deskKey === `HOD:${ids.hod}`)!;

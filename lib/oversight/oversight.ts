@@ -9,7 +9,7 @@
 import prisma from "@/lib/prisma";
 import { controlTower, type ControlTower } from "@/lib/oversight/control-tower";
 import { invitationsHold, uninvitedPeople } from "@/lib/people/invitations";
-import { NATIONAL_SHARE_MIN, nationalShare, siwesProblems, type NationalList } from "@/lib/checks/national-share";
+import { NATIONAL_SHARE_MIN, babcockCourses, hasInnovation, nationalShare, siwesProblems, type NationalList } from "@/lib/checks/national-share";
 import { isGeneralEducationCode } from "@/lib/courses/general-education";
 
 export type SignalState = "ok" | "watch" | "act" | "info";
@@ -22,6 +22,9 @@ export type CurriculumPicture = {
   underShare: number;
   missingCore: number;
   siwesToFix: number;
+  /** Babcock courses (the 30%) across every programme, and how many state their innovation. */
+  babcockCourses: number;
+  withInnovation: number;
 };
 
 export type Oversight = {
@@ -39,7 +42,21 @@ export async function curriculumPicture(cycleId: string): Promise<CurriculumPict
     select: {
       programmeId: true,
       programme: { select: { duration: true } },
-      courses: { select: { code: true, title: true, units: true, level: true, semester: true, status: true, electiveGroupId: true } },
+      courses: {
+        select: {
+          code: true,
+          title: true,
+          units: true,
+          level: true,
+          semester: true,
+          status: true,
+          electiveGroupId: true,
+          innovationTypes: true,
+          innovationStatement: true,
+          nationalCode: true,
+          nationalLinkConfirmedAt: true,
+        },
+      },
       electiveGroups: { select: { id: true, chooseUnits: true } },
     },
   });
@@ -59,15 +76,22 @@ export async function curriculumPicture(cycleId: string): Promise<CurriculumPict
     });
     lists.set(link.programmeId, list);
   }
-  const picture: CurriculumPicture = { programmes: drafts.length, withNationalList: 0, underShare: 0, missingCore: 0, siwesToFix: 0 };
+  const picture: CurriculumPicture = { programmes: drafts.length, withNationalList: 0, underShare: 0, missingCore: 0, siwesToFix: 0, babcockCourses: 0, withInnovation: 0 };
   for (const draft of drafts) {
-    const rows = draft.courses.map((course) => ({ ...course, generalEducation: isGeneralEducationCode(course.code) }));
+    const rows = draft.courses.map((course) => ({
+      ...course,
+      generalEducation: isGeneralEducationCode(course.code),
+      nationalLinkConfirmed: Boolean(course.nationalLinkConfirmedAt),
+    }));
     if (siwesProblems(rows, draft.programme.duration).length > 0) picture.siwesToFix += 1;
     const list = lists.get(draft.programmeId);
     if (!list) continue;
     picture.withNationalList += 1;
     const share = nationalShare(rows, draft.electiveGroups, list);
     if (share.missing.length > 0) picture.missingCore += 1;
+    const babcock = babcockCourses(rows, list);
+    picture.babcockCourses += babcock.length;
+    picture.withInnovation += babcock.filter(hasInnovation).length;
     if (share.share !== null && share.share < NATIONAL_SHARE_MIN) picture.underShare += 1;
   }
   return picture;
@@ -138,6 +162,14 @@ export async function oversight(now?: Date): Promise<Oversight> {
       value: curriculum ? String(curriculum.siwesToFix) : "–",
       sub: "programmes whose SIWES semester isn't set the Babcock way",
       state: curriculum && curriculum.siwesToFix > 0 ? "watch" : "ok",
+      href: "/submissions",
+    },
+    {
+      key: "innovation",
+      label: "Innovation",
+      value: curriculum && curriculum.babcockCourses ? `${Math.round((curriculum.withInnovation / curriculum.babcockCourses) * 100)}%` : "–",
+      sub: curriculum ? `of ${curriculum.babcockCourses} Babcock courses state their innovation` : "No active cycle",
+      state: "info",
       href: "/submissions",
     },
     {
