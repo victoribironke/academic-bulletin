@@ -1,0 +1,187 @@
+/**
+ * The 70/30 national curriculum check and Babcock's SIWES semester (site
+ * restructure, Stage 2; DAP's decisions of December 1 and 2, 2026).
+ *
+ * NUC's CCMAS 2023 sets 70% of each programme's graduation requirement; each
+ * university adds the other 30% "for other innovative courses". Read from
+ * NUC's own documents, the share is measured in credit units over the whole
+ * programme: a four-year programme's national core comes to about 84 of the
+ * 120-unit minimum, unevenly from level to level. So the share passes or fails
+ * for the whole programme, and each level is shown only to help the Head plan.
+ *
+ * Babcock runs SIWES as one contiguous 6-credit placement of six months, in
+ * place of the CCMAS's usual two 3-credit ones. It has a semester to itself:
+ * 300 level, second semester in a four-year programme; 400 level, second
+ * semester in a five-year one. That course stands in for the programme's
+ * national SIWES courses.
+ *
+ * Pure, so the checks, the Course Structure screen and the tests share it.
+ */
+
+/** At least this share of the programme's credit units comes from the CCMAS. */
+export const NATIONAL_SHARE_MIN = 0.7;
+
+/** Babcock's SIWES: one course of 6 credits. */
+export const SIWES_UNITS = 6;
+
+/**
+ * SIWES and its variants (decision 12): industrial training, attachment and
+ * work experience, internships, and anything with SIWES in its name. Teaching
+ * practice, clinical postings, clerkships and practicums follow their
+ * professional bodies' timetables and are not SIWES.
+ */
+export const SIWES_TITLE = /\b(siwes|industrial (training|attachment|work experience)|work experience|internship)\b/i;
+
+/** The NUC general studies every programme takes: national, wherever they sit. */
+export const NUC_GENERAL_STUDIES = ["GST 111", "GST 112", "GST 212", "GST 312", "ENT 211", "ENT 312"];
+
+export type NationalCourse = { code: string; title: string; units: number; level: number; core: boolean };
+
+/** The programme's national (CCMAS) course list; `known` is false until DAP has named it. */
+export type NationalList = { known: boolean; courses: NationalCourse[] };
+
+export type ShareCourse = {
+  code: string;
+  title: string;
+  units: number;
+  level: number;
+  semester?: number | null;
+  status: string;
+  electiveGroupId?: string | null;
+  generalEducation?: boolean;
+};
+
+export type ShareGroup = { id: string; chooseUnits: number };
+
+export type LevelShare = { level: number; national: number; babcock: number; total: number };
+
+export type NationalShare = {
+  /** False when DAP hasn't named the programme's national list yet: no share is shown. */
+  known: boolean;
+  national: number;
+  babcock: number;
+  total: number;
+  /** National units over all units, 0 to 1; null when there is nothing to count. */
+  share: number | null;
+  levels: LevelShare[];
+  /** National core courses not in the programme. */
+  missing: NationalCourse[];
+  /** National SIWES courses that Babcock's 6-credit SIWES stands in for. */
+  coveredBySiwes: NationalCourse[];
+};
+
+/** Codes match in any spacing or hyphenation ("CSC 101", "CSC101", "CSC-101"). */
+export function codeKey(code: string): string {
+  return code.trim().toUpperCase().replace(/[\s-]+/g, "");
+}
+
+export const isSiwesTitle = (title: string | null | undefined) => SIWES_TITLE.test(title ?? "");
+
+/** The semester SIWES has to itself, by programme length; null where DAP sets it. */
+export function siwesSemesterFor(durationYears: number | null | undefined): { level: number; semester: 2 } | null {
+  if (durationYears === 4) return { level: 300, semester: 2 };
+  if (durationYears === 5) return { level: 400, semester: 2 };
+  return null;
+}
+
+export function siwesPlaceLabel(place: { level: number; semester: number }): string {
+  return `${place.level} level, ${place.semester === 1 ? "first" : "second"} semester`;
+}
+
+const NUC_GENERAL_STUDY_KEYS = new Set(NUC_GENERAL_STUDIES.map(codeKey));
+
+/**
+ * The programme's split between national (CCMAS) and Babcock credit units,
+ * counted as students take them: compulsory courses in full, each elective
+ * group at the units a student chooses from it (national only when every
+ * course in the group is). Electives outside a group aren't counted.
+ */
+export function nationalShare(courses: ShareCourse[], groups: ShareGroup[], list: NationalList): NationalShare {
+  const rows = courses.filter((course) => course.code.trim());
+  const hasSiwes = rows.some((course) => !course.generalEducation && isSiwesTitle(course.title));
+  const nationalSiwes = list.courses.filter((course) => isSiwesTitle(course.title));
+  const nationalKeys = new Set([...list.courses.map((course) => codeKey(course.code)), ...NUC_GENERAL_STUDY_KEYS]);
+  const isNational = (course: ShareCourse) =>
+    nationalKeys.has(codeKey(course.code)) || (hasSiwes && nationalSiwes.length > 0 && isSiwesTitle(course.title));
+
+  const byLevel = new Map<number, LevelShare>();
+  const add = (level: number, units: number, national: boolean) => {
+    const row = byLevel.get(level) ?? { level, national: 0, babcock: 0, total: 0 };
+    row.total += units;
+    if (national) row.national += units;
+    else row.babcock += units;
+    byLevel.set(level, row);
+  };
+  const groupIds = new Set(groups.map((group) => group.id));
+  for (const course of rows) {
+    if (course.status !== "CORE" || (course.electiveGroupId && groupIds.has(course.electiveGroupId))) continue;
+    if (!(course.units > 0)) continue;
+    add(course.level, course.units, isNational(course));
+  }
+  for (const group of groups) {
+    const members = rows.filter((course) => course.electiveGroupId === group.id);
+    if (members.length === 0 || !(group.chooseUnits > 0)) continue;
+    add(Math.min(...members.map((course) => course.level)), group.chooseUnits, members.every(isNational));
+  }
+
+  const levels = [...byLevel.values()].sort((a, b) => a.level - b.level);
+  const national = levels.reduce((sum, row) => sum + row.national, 0);
+  const total = levels.reduce((sum, row) => sum + row.total, 0);
+  const present = new Set(rows.map((course) => codeKey(course.code)));
+  const coveredBySiwes = hasSiwes ? nationalSiwes : [];
+  const covered = new Set(coveredBySiwes.map((course) => codeKey(course.code)));
+  const missing = list.courses.filter(
+    (course) => course.core && !present.has(codeKey(course.code)) && !covered.has(codeKey(course.code)),
+  );
+  return {
+    known: list.known,
+    national,
+    babcock: total - national,
+    total,
+    share: total > 0 ? national / total : null,
+    levels,
+    missing,
+    coveredBySiwes,
+  };
+}
+
+export type SiwesProblem =
+  | { kind: "LENGTH_UNSET" }
+  | { kind: "SEVERAL"; codes: string[] }
+  | { kind: "UNITS"; code: string; units: number }
+  | { kind: "PLACE"; code: string; level: number; semester: number | null }
+  | { kind: "SHARED"; codes: string[] };
+
+/**
+ * What stands between the programme's SIWES and Babcock's rule: one 6-credit
+ * course, alone in its semester. General Education rows aren't the Head's to
+ * move; the app places them in the first semester (DAP, December 2, 2026).
+ */
+export function siwesProblems(courses: ShareCourse[], durationYears: number | null | undefined): SiwesProblem[] {
+  const siwes = courses.filter((course) => course.code.trim() && !course.generalEducation && isSiwesTitle(course.title));
+  if (siwes.length === 0) return [];
+  const place = siwesSemesterFor(durationYears);
+  if (!place) return [{ kind: "LENGTH_UNSET" }];
+  const problems: SiwesProblem[] = [];
+  if (siwes.length > 1) problems.push({ kind: "SEVERAL", codes: siwes.map((course) => course.code) });
+  for (const course of siwes) {
+    if (course.units !== SIWES_UNITS) problems.push({ kind: "UNITS", code: course.code, units: course.units });
+    if (course.level !== place.level || course.semester !== place.semester) {
+      problems.push({ kind: "PLACE", code: course.code, level: course.level, semester: course.semester ?? null });
+    }
+  }
+  const sharing = courses.filter(
+    (course) =>
+      course.code.trim() &&
+      !course.generalEducation &&
+      !isSiwesTitle(course.title) &&
+      course.level === place.level &&
+      course.semester === place.semester,
+  );
+  if (sharing.length > 0) problems.push({ kind: "SHARED", codes: sharing.map((course) => course.code) });
+  return problems;
+}
+
+export function percent(share: number): string {
+  return `${Math.round(share * 100)}%`;
+}

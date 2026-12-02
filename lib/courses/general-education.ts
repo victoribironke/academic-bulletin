@@ -10,6 +10,8 @@
  * recorded by DAP with a reason.
  */
 
+import { isSiwesTitle, siwesSemesterFor } from "@/lib/checks/national-share";
+
 export type GeneralEducationCourse = {
   level: number;
   semester: 1 | 2;
@@ -73,8 +75,23 @@ export function programmeLevels(durationYears: number | null | undefined, listed
   return levels;
 }
 
-/** The block for the given levels, with Citizenship Orientation for levels past 500. */
-export function generalEducationBlockFor(levels: number[]): GeneralEducationCourse[] {
+export const isCitizenshipOrientation = (title: string | null | undefined) => (title ?? "").trim() === CITIZENSHIP_ORIENTATION;
+
+/** The level whose second semester SIWES has to itself, when the programme runs SIWES (null otherwise). */
+export function siwesLevelFor(durationYears: number | null | undefined, courses: { code: string; title: string }[]): number | null {
+  const place = siwesSemesterFor(durationYears);
+  if (!place) return null;
+  return courses.some((course) => !isGeneralEducationCode(course.code) && isSiwesTitle(course.title)) ? place.level : null;
+}
+
+/**
+ * The block for the given levels, with Citizenship Orientation for levels past
+ * 500. `siwesLevel`: the level whose second semester SIWES has to itself (DAP,
+ * December 2, 2026). That semester's block courses move to the first semester
+ * of the same level, and its Citizenship Orientation is dropped, since students
+ * are away on placement.
+ */
+export function generalEducationBlockFor(levels: number[], siwesLevel: number | null = null): GeneralEducationCourse[] {
   const wanted = new Set(levels);
   const block = GENERAL_EDUCATION_BLOCK.filter((course) => wanted.has(course.level));
   for (const level of [...wanted].filter((item) => item > 500).sort((a, b) => a - b)) {
@@ -84,7 +101,12 @@ export function generalEducationBlockFor(levels: number[]): GeneralEducationCour
       { level, semester: 2, code: `BU-GST 0${digit}2`, title: CITIZENSHIP_ORIENTATION, units: 0 },
     );
   }
-  return block;
+  if (siwesLevel === null) return block;
+  return block.flatMap((course) => {
+    if (course.level !== siwesLevel || course.semester !== 2) return [course];
+    if (isCitizenshipOrientation(course.title)) return [];
+    return [{ ...course, semester: 1 as const }];
+  });
 }
 
 /** True for a course code in the block (at any level). */

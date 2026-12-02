@@ -324,6 +324,9 @@ export default function SubmissionDetailPage({
   // R5: approving for Senate without the final sign-off needs a reason.
   const [signOffReason, setSignOffReason] = useState("");
   const [submitOverrideOpen, setSubmitOverrideOpen] = useState(false);
+  // Decision 5 (December 2, 2026): under 70% national, the Head says why before it goes to the Dean.
+  const [shareReasonPrompt, setShareReasonPrompt] = useState<string | null>(null);
+  const [shareReason, setShareReason] = useState("");
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [submitBlockers, setSubmitBlockers] = useState<string[] | null>(null);
 
@@ -844,6 +847,7 @@ export default function SubmissionDetailPage({
             }),
           ...(phaseOverride && { override: { reason: phaseOverrideReason.trim() } }),
           ...(action === "APPROVE" && signOffGate && { signOffOverride: { reason: signOffReason.trim() } }),
+          ...(action === "SUBMIT" && shareReason.trim() && { nationalShareReason: shareReason.trim() }),
         }),
       });
 
@@ -874,6 +878,10 @@ export default function SubmissionDetailPage({
         fetchSubmission();
       } else {
         const data = await response.json().catch(() => ({}));
+        if (data.code === "NATIONAL_SHARE_REASON_REQUIRED") {
+          setShareReasonPrompt(data.error ?? "Say why the programme is under 70% national.");
+          return;
+        }
         if (
           typeof data.code === "string" &&
           data.code.startsWith("GRACE_") &&
@@ -2052,6 +2060,41 @@ export default function SubmissionDetailPage({
             >
               {isTransitioning && <Loader2 className="animate-spin" />}
               {submitActionLabel} with override
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={shareReasonPrompt !== null} onOpenChange={(open) => !isTransitioning && !open && setShareReasonPrompt(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Why is the programme under 70% national?</DialogTitle>
+            <DialogDescription>{shareReasonPrompt}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1">
+            <Label htmlFor="national-share-reason">Your reason</Label>
+            <Textarea
+              id="national-share-reason"
+              rows={4}
+              maxLength={500}
+              value={shareReason}
+              onChange={(event) => setShareReason(event.target.value)}
+              placeholder="For example: the professional body requires these extra courses"
+            />
+            <p className="text-xs text-muted-foreground">{shareReason.trim().length} of at least 20 characters</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShareReasonPrompt(null)} disabled={isTransitioning}>
+              Cancel
+            </Button>
+            <Button
+              disabled={isTransitioning || shareReason.trim().length < 20}
+              onClick={async () => {
+                setShareReasonPrompt(null);
+                await handleTransition("SUBMIT");
+              }}
+            >
+              {isTransitioning && <Loader2 className="animate-spin" />}
+              {submitActionLabel}
             </Button>
           </DialogFooter>
         </DialogContent>

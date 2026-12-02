@@ -34,6 +34,7 @@ import {
   parseCourseSemester,
 } from "@/lib/courses/course-rules";
 import { NO_ACCESS, couldNot } from "@/lib/messages";
+import { placeGeneralEducationAroundSiwes } from "@/lib/courses/siwes-placement";
 
 // GET /api/courses - Get courses for a submission
 export async function GET(request: Request) {
@@ -318,6 +319,8 @@ export async function POST(request: Request) {
     // W18: a B.Agric. option's shared levels reach the other options.
     const options = await carryAdded(user!, submissionId, [course]);
 
+    // DAP, December 2, 2026: with SIWES in the programme, the General Education courses leave its semester.
+    await placeGeneralEducationAroundSiwes(prisma, submissionId);
     return NextResponse.json({ ...course, description, optionsNote: carryMessage(options), fixedForYou }, { status: 201 });
   } catch (error) {
     console.error("Failed to create course:", error);

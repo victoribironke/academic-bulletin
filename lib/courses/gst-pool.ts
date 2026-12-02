@@ -1,7 +1,8 @@
 import prisma from "@/lib/prisma";
 import { titleKey, uniqueTitle } from "@/lib/courses/unique-title";
 import { effectiveCourseValues, loadProgrammeValues } from "@/lib/courses/programme-values";
-import { generalEducationBlockFor, programmeLevels } from "@/lib/courses/general-education";
+import { generalEducationBlockFor, programmeLevels, siwesLevelFor } from "@/lib/courses/general-education";
+import { placeGeneralEducationAroundSiwes } from "@/lib/courses/siwes-placement";
 import {
   applyCourseStructure,
   loadRegistryCourses,
@@ -52,12 +53,14 @@ export async function preloadRegistryCoursesForSubmission(
 
   // 1. The General Education block (W1): always present, never dismissed.
   const levels = programmeLevels(submission.programme.duration);
-  const block = generalEducationBlockFor(levels);
-  const blockCodes = new Set(block.map((course) => course.code));
   const before = await prisma.course.findMany({
     where: { submissionId },
     select: { code: true, title: true, masterCourseId: true },
   });
+  // DAP, December 2, 2026: a programme with SIWES keeps its SIWES semester to itself.
+  const siwesLevel = siwesLevelFor(submission.programme.duration, before);
+  const block = generalEducationBlockFor(levels, siwesLevel);
+  const blockCodes = new Set(block.map((course) => course.code));
   const blockRegistry = await loadRegistryCourses(prisma, [...blockCodes]);
   const blockPlan = planCourseStructure({
     levels,
@@ -65,8 +68,10 @@ export async function preloadRegistryCoursesForSubmission(
     registry: blockRegistry,
     existing: before,
     programmeValues: await loadProgrammeValues(prisma, submission.programmeId),
+    siwesLevel,
   });
   const blockAdded = await applyCourseStructure(prisma, submission, blockPlan);
+  await placeGeneralEducationAroundSiwes(prisma, submissionId);
   // Block rows already there are linked once their Catalogue record exists.
   let blockLinked = 0;
   for (const course of before) {

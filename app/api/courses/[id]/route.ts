@@ -40,6 +40,7 @@ import {
   sharedCourseLockedMessage,
 } from "@/lib/courses/shared-courses";
 import { NO_ACCESS, couldNot } from "@/lib/messages";
+import { placeGeneralEducationAroundSiwes } from "@/lib/courses/siwes-placement";
 
 // GET /api/courses/[id] - Get single course with description
 export async function GET(
@@ -275,6 +276,8 @@ export async function PATCH(
       coalesceWithinMinutes: AUTOSAVE_COALESCE_MINUTES,
     });
 
+    // DAP, December 2, 2026: with SIWES in the programme, the General Education courses leave its semester.
+    await placeGeneralEducationAroundSiwes(prisma, existing.submissionId);
     return NextResponse.json({ ...course, optionsNote: carryMessage(options), fixedForYou });
   } catch (error) {
     console.error("Failed to update course:", error);

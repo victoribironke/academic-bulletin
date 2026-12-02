@@ -8,7 +8,8 @@
  * The limits come from config/academic-policy.json (task F6), not from code.
  */
 import policy from "@/config/academic-policy.json";
-import { generalEducationBlockFor, isGeneralEducationFamily, programmeLevels } from "@/lib/courses/general-education";
+import { generalEducationBlockFor, isGeneralEducationFamily, programmeLevels, siwesLevelFor } from "@/lib/courses/general-education";
+import { type NationalList, NATIONAL_SHARE_MIN, nationalShare, percent, siwesPlaceLabel, siwesProblems, siwesSemesterFor } from "@/lib/checks/national-share";
 import { admissionWordingProblems } from "@/lib/bulletin/admission-wording";
 import { carriedIssues } from "@/lib/bulletin/carried-fields";
 import { type CreditGroup, creditSummary, unitsFromHours } from "@/lib/courses/credit-summary";
@@ -81,6 +82,8 @@ export type DraftData = {
   leaders?: Leaders;
   /** G2: courses given to lecturers, and where each stands. */
   assignments?: { code: string; status: string }[];
+  /** The programme's national (CCMAS) course list, for the 70/30 check (DAP, December 2, 2026). */
+  national?: NationalList;
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim() : "");
@@ -199,7 +202,8 @@ export function runRules(data: DraftData): Finding[] {
 
   // V5: the General Education block is complete for every level.
   const codes = new Set(courses.map((course) => course.code));
-  const missingBlock = generalEducationBlockFor(levels).filter((course) => !codes.has(course.code)).map((course) => course.code);
+  // DAP, December 2, 2026: a programme with SIWES has no Citizenship Orientation in the SIWES semester.
+  const missingBlock = generalEducationBlockFor(levels, siwesLevelFor(data.programme.duration, courses)).filter((course) => !codes.has(course.code)).map((course) => course.code);
   if (missingBlock.length) {
     add({ rule: "V5", level: "MUST", section: "courses", key: "V5", message: `The General Education block is missing ${list(missingBlock)}. Ask DAP to add them.`, items: missingBlock });
   }
@@ -489,6 +493,66 @@ export function runRules(data: DraftData): Finding[] {
       key: `V26:${cgpa}`,
       message: `The minimum CGPA is ${cgpa.toFixed(2)}, above the university's ${POLICY.cgpa.min.toFixed(2)}. Confirm it is this programme's own rule.`,
     });
+  }
+
+  // N70 (DAP, December 1 and 2, 2026): the national core is complete, and at
+  // least 70% of the programme's credit units are national. Measured over the
+  // whole programme, as NUC does; a level never fails on its own.
+  // Until DAP names a programme's national list there is nothing the Head
+  // can do about it, so the Course Structure card says so and the checks don't.
+  if (data.national?.known) {
+    const share = nationalShare(courses, groups, data.national);
+    if (share.missing.length > 0) {
+      const codes = share.missing.map((course) => course.code);
+      add({
+        rule: "N70",
+        level: "MUST",
+        section: "courses",
+        key: `N70:missing:${codes.join(",")}`,
+        message: `These national (CCMAS) core courses aren't in the programme yet: ${list(share.missing.map((course) => `${course.code} ${course.title}`))}. Add them, or ask DAP if a Babcock course already teaches one.`,
+        items: codes,
+      });
+    }
+    if (share.share !== null && share.share < NATIONAL_SHARE_MIN) {
+      add({
+        rule: "N70",
+        level: "CHECK",
+        section: "courses",
+        key: `N70:share:${Math.round(share.share * 100)}`,
+        message: `The programme is ${percent(share.share)} national (CCMAS) and ${percent(1 - share.share)} Babcock, counted in credit units (${share.national} of ${share.total}). NUC's rule is at least 70% national; when you submit, you'll be asked why.`,
+      });
+    }
+  }
+
+  // SIWES (DAP, December 1, 2026): one 6-credit placement with a semester to itself.
+  const siwesPlace = siwesSemesterFor(data.programme.duration);
+  for (const problem of siwesProblems(courses, data.programme.duration)) {
+    const where = siwesPlace ? siwesPlaceLabel(siwesPlace) : "";
+    if (problem.kind === "LENGTH_UNSET") {
+      add({ rule: "SIWES", level: "CHECK", section: "courses", key: "SIWES:length", message: "This programme isn't four or five years long, so DAP sets its SIWES semester. Ask DAP." });
+    } else if (problem.kind === "SEVERAL") {
+      add({
+        rule: "SIWES",
+        level: "MUST",
+        section: "courses",
+        key: `SIWES:several:${problem.codes.join(",")}`,
+        message: `Babcock runs SIWES as one 6-credit placement of six months: merge ${list(problem.codes)} into one course.`,
+        items: problem.codes,
+      });
+    } else if (problem.kind === "UNITS") {
+      add({ rule: "SIWES", level: "MUST", section: "courses", key: `SIWES:units:${problem.code}`, message: `SIWES carries 6 credits; ${problem.code} has ${unitsWord(problem.units)}.`, items: [problem.code] });
+    } else if (problem.kind === "PLACE") {
+      add({ rule: "SIWES", level: "MUST", section: "courses", key: `SIWES:place:${problem.code}`, message: `Move ${problem.code} to ${where}: SIWES has that semester to itself.`, items: [problem.code] });
+    } else {
+      add({
+        rule: "SIWES",
+        level: "MUST",
+        section: "courses",
+        key: `SIWES:shared:${problem.codes.join(",")}`,
+        message: `SIWES has ${where} to itself. Move ${list(problem.codes)} to another semester.`,
+        items: problem.codes,
+      });
+    }
   }
 
   return findings;

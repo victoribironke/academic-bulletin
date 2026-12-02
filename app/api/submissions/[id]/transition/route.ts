@@ -16,7 +16,7 @@ import {
 import { loadPhaseOwners, previousGateActorId } from "@/lib/submissions/phase-owners";
 import { bulletinContentHash, linkStateChangeToLedger } from "@/lib/submissions/ledger";
 import { PHASE_REQUIRED_EVIDENCE } from "@/lib/submissions/phases";
-import { blocking, runChecks } from "@/lib/checks/run";
+import { blocking, loadDraftData, runChecks } from "@/lib/checks/run";
 import { getSubmissionWindow } from "@/lib/submissions/submission-window";
 import { recordActivity } from "@/lib/activity-log";
 import {
@@ -45,6 +45,7 @@ import { CONSOLIDATION_PHASE, REVISION_PHASE, VETTING_PHASE, requestsRevisionToP
 import { SIGN_OFF_OVERRIDE_MIN, missingWords, signOffGate } from "@/lib/submissions/sign-off";
 import { SCHOOL_BOARD_PHASE, describeSchoolBoardRecord, readSchoolBoardRecord, type SchoolBoardRecord } from "@/lib/submissions/school-board";
 import { calendarNow } from "@/lib/clock";
+import { NATIONAL_SHARE_MIN, nationalShare, percent } from "@/lib/checks/national-share";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -389,6 +390,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       checkReport = { ...gate.record, ...(signOffOverride && { signOffOverride }) };
     }
 
+    let nationalShareNote: string | null = null;
     if (action === "SUBMIT") {
       const gate = await requireSubmissionWriteAccess(user, id);
       if (!gate.ok) {
@@ -443,6 +445,32 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           { status: 409 },
         );
       }
+
+      // Decision 5 (DAP, December 2, 2026): a programme under 70% national
+      // (credit units, whole programme) goes to the Dean with the Head's
+      // reason, which the Dean and DAP see on the record of the move.
+      if (fromPhase === 1) {
+        const draftData = await loadDraftData(id);
+        if (draftData.national?.known) {
+          const share = nationalShare(draftData.courses, draftData.electiveGroups ?? [], draftData.national);
+          if (share.share !== null && share.share < NATIONAL_SHARE_MIN) {
+            // A reason the Head already gave when accepting the 70/30 "Please check" counts.
+            const accepted = (await runChecks(id)).find((result) => result.key.startsWith("N70:share") && result.accepted)?.accepted?.reason ?? "";
+            const why = (typeof body.nationalShareReason === "string" ? body.nationalShareReason.trim() : "") || accepted.trim();
+            if (why.length < 20 || why.length > 500) {
+              return NextResponse.json(
+                {
+                  error: `The programme is ${percent(share.share)} national (CCMAS) in credit units; NUC's rule is at least 70%. Say why it is under 70% (20 to 500 characters), and the Dean and DAP will see it.`,
+                  code: "NATIONAL_SHARE_REASON_REQUIRED",
+                  share: percent(share.share),
+                },
+                { status: 409 },
+              );
+            }
+            nationalShareNote = `National share ${percent(share.share)} (${share.national} of ${share.total} credit units), under 70%: ${why}`;
+          }
+        }
+      }
     }
 
     // The ledger row and the change it records commit together or not at all.
@@ -453,7 +481,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           fromPhase,
           toPhase: newPhase,
           action,
-          remarks,
+          remarks: nationalShareNote ? [nationalShareNote, remarks?.trim()].filter(Boolean).join(" ") : remarks,
           reference: schoolBoard ? schoolBoard.reference : requiredEvidence ? reference : null,
           ...(schoolBoard && {
             meetingDate: new Date(`${schoolBoard.meetingDate}T00:00:00.000Z`),

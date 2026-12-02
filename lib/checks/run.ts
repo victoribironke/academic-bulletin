@@ -47,6 +47,7 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
     select: {
       id: true,
       currentPhase: true,
+      programmeId: true,
       programme: {
         select: {
           code: true,
@@ -90,7 +91,7 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
   const departmentId = draft.programme.departmentId;
   const place = programmePlace(draft.programme);
   const unlinked = draft.courses.filter((course) => !course.masterCourseId).map((course) => course.code);
-  const [staff, confirmed, blockers, registryMatches] = await Promise.all([
+  const [staff, confirmed, blockers, registryMatches, nationalLinks] = await Promise.all([
     prisma.staff.findMany({
       where: { departmentId, isActive: true },
       select: { type: true, academicRank: true, highestQualification: true, customJobTitle: true, firstName: true, surname: true },
@@ -100,6 +101,17 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
     unlinked.length
       ? prisma.masterCourse.findMany({ where: { code: { in: unlinked } }, select: { code: true } })
       : Promise.resolve([]),
+    // The programme's national (CCMAS) courses, as the national curriculum sync linked them (B1).
+    prisma.programmeCourse.findMany({
+      where: { programmeId: draft.programmeId, course: { curriculumSource: { startsWith: "CCMAS" } } },
+      select: {
+        isCore: true,
+        titleOverride: true,
+        unitsOverride: true,
+        levelOverride: true,
+        course: { select: { code: true, title: true, units: true, level: true } },
+      },
+    }),
   ]);
   const known = new Set(registryMatches.map((row) => courseCodeKey(row.code)));
   // The General Education block is set by the app itself (section 6.1), so its codes are always known.
@@ -158,6 +170,16 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
       .filter((item) => item.programme.trim().toLowerCase() === draft.programme.name.trim().toLowerCase())
       .map((item) => ({ level: item.level, semester: item.semester })),
     assignments: draft.courseAssignments.map((assignment) => ({ code: assignment.course.code, status: assignment.status })),
+    national: {
+      known: nationalLinks.length > 0,
+      courses: nationalLinks.map((link) => ({
+        code: link.course.code,
+        title: link.titleOverride ?? link.course.title,
+        units: link.unitsOverride ?? link.course.units,
+        level: link.levelOverride ?? link.course.level,
+        core: link.isCore,
+      })),
+    },
     leaders: resolveLeaders(
       draft.programme.department.school,
       draft.programme.department,

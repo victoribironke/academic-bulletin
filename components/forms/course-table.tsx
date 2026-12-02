@@ -54,6 +54,7 @@ import { CourseListConfirmation } from "@/components/forms/course-list-confirmat
 import { OptionFamilyNotice, announceOptionsChanged, type OptionFamilySummary } from "@/components/courses/option-family-notice";
 import { ElectiveGroupsPanel, type ElectiveGroupView } from "@/components/courses/elective-groups-panel";
 import { CreditSummaryTable } from "@/components/courses/credit-summary-table";
+import { NationalShareCard } from "@/components/courses/national-share-card";
 import { SaveStatus, type SaveState } from "@/components/shared/save-status";
 import { offerUndo } from "@/lib/undo-toast";
 import { creditSummary, hoursHint, unitsFromHours } from "@/lib/courses/credit-summary";
@@ -700,6 +701,25 @@ export function CourseTable({
     setIsDirty(true);
   };
 
+  // SIWES (DAP, December 1, 2026): a course moved out of the SIWES semester, from the 70/30 card.
+  const moveCourse = (code: string, level: number, semester: 1 | 2) => {
+    setCoursesByLevel((prev) => {
+      const next = { ...prev };
+      let moved: Course | null = null;
+      for (const from of Object.keys(next).map(Number)) {
+        const index = (next[from] ?? []).findIndex((course) => course.code === code);
+        if (index >= 0) {
+          moved = { ...next[from][index], level, semester };
+          next[from] = next[from].filter((_, position) => position !== index);
+          break;
+        }
+      }
+      if (moved) next[level] = [...(next[level] ?? []), moved];
+      return next;
+    });
+    setIsDirty(true);
+  };
+
   const saveCourses = async (silent = false) => {
     if (isSavingRef.current) return;
     // U2: offline, the rows wait here and are sent when the connection returns.
@@ -966,6 +986,23 @@ export function CourseTable({
       ),
     [allRows, electiveGroups],
   );
+  // The 70/30 card's rows: the same rows, as the checks count them.
+  const shareRows = useMemo(
+    () =>
+      allRows
+        .filter((course) => course.code?.trim())
+        .map((course) => ({
+          code: course.code,
+          title: course.title ?? "",
+          units: Number(course.units) || 0,
+          level: course.level,
+          semester: parseCourseSemester(course.semester) ?? null,
+          status: course.status,
+          electiveGroupId: course.electiveGroupId && course.electiveGroupId !== NO_GROUP ? course.electiveGroupId : null,
+          generalEducation: !!(course.isGeneralEducation || course.isMandatory),
+        })),
+    [allRows],
+  );
   // W2: a gentle note when the hours don't give the units.
   const hoursMismatches = useMemo(
     () =>
@@ -1152,6 +1189,14 @@ export function CourseTable({
             void loadElectiveGroups();
             window.dispatchEvent(new CustomEvent("bulletin:courses-changed", { detail: { submissionId } }));
           }}
+        />
+        <NationalShareCard
+          submissionId={submissionId}
+          rows={shareRows}
+          groups={electiveGroups}
+          levels={LEVELS}
+          disabled={disabled}
+          onMove={moveCourse}
         />
         <section aria-labelledby={`${submissionId}-credit-summary`} className="space-y-2">
           <h3 id={`${submissionId}-credit-summary`} className="text-sm font-semibold">
