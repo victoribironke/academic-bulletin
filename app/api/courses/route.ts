@@ -35,6 +35,7 @@ import {
 } from "@/lib/courses/course-rules";
 import { NO_ACCESS, couldNot } from "@/lib/messages";
 import { placeGeneralEducationAroundSiwes } from "@/lib/courses/siwes-placement";
+import { SIWES_SEMESTER_CODE, siwesSemesterRefusal } from "@/lib/courses/siwes-guard";
 
 // GET /api/courses - Get courses for a submission
 export async function GET(request: Request) {
@@ -211,6 +212,14 @@ export async function POST(request: Request) {
         { error: gate.message },
         { status: gate.status },
       );
+    }
+
+    // DAP, December 2, 2026: with SIWES in the programme, its semester takes the SIWES course alone.
+    const siwesRefusal = await siwesSemesterRefusal(prisma, submissionId, [
+      { code: formattedCode ?? code, title: formattedTitle, level, semester: parsedSemester },
+    ]);
+    if (siwesRefusal) {
+      return NextResponse.json({ error: siwesRefusal, code: SIWES_SEMESTER_CODE }, { status: 409 });
     }
 
     const existingCode = await prisma.course.findUnique({

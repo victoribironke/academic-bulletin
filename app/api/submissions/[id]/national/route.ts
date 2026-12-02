@@ -25,6 +25,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
       national: data.national ?? { known: false, courses: [] },
       siwes: siwesSemesterFor(data.programme.duration),
       duration: data.programme.duration,
+      offersSiwes: data.offersSiwes ?? null,
     });
   } catch (error) {
     console.error("Failed to load the national curriculum list:", error);

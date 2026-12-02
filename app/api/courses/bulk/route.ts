@@ -16,6 +16,7 @@ import {
 } from "@/lib/courses/delete-course-rows";
 import { cleanDeleteReason } from "@/lib/delete-reason";
 import { couldNot } from "@/lib/messages";
+import { siwesRowRefusal } from "@/lib/courses/siwes-guard";
 import { carryAdded, carryMessage, carryRemoved } from "@/lib/programmes/option-families";
 
 const MAX_IMPORT_ROWS = 500;
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
 
     const submission = await prisma.submission.findUnique({
       where: { id: submissionId },
-      select: { programme: { select: { duration: true } } },
+      select: { offersSiwes: true, programme: { select: { duration: true } } },
     });
     if (!submission) {
       return NextResponse.json({ error: "Submission not found" }, { status: 404 });
@@ -70,6 +71,12 @@ export async function POST(request: Request) {
       existingCodes: existing.map((course) => courseDuplicateKeys(course).code),
       existingTitles: existing.map((course) => courseDuplicateKeys(course).title),
     }).filter((row) => !row.skipped);
+    // DAP, December 2, 2026: with SIWES in the programme, its semester takes the SIWES course alone.
+    for (const row of validated) {
+      if (!row.data) continue;
+      const refusal = siwesRowRefusal(row.data, submission.offersSiwes, submission.programme.duration);
+      if (refusal) row.errors.push(refusal);
+    }
     const invalid = validated.filter((row) => row.errors.length > 0 || !row.data);
     if (invalid.length > 0) {
       return NextResponse.json(

@@ -41,6 +41,7 @@ import {
 } from "@/lib/courses/shared-courses";
 import { NO_ACCESS, couldNot } from "@/lib/messages";
 import { placeGeneralEducationAroundSiwes } from "@/lib/courses/siwes-placement";
+import { SIWES_SEMESTER_CODE, siwesSemesterRefusal } from "@/lib/courses/siwes-guard";
 import { INNOVATION_STATEMENT, INNOVATION_TYPES } from "@/lib/checks/national-share";
 
 // GET /api/courses/[id] - Get single course with description
@@ -233,6 +234,20 @@ export async function PATCH(
       updateData.semester = parsedSemester;
     }
     if (level !== undefined) updateData.level = level;
+    // DAP, December 2, 2026: with SIWES in the programme, its semester takes the SIWES course alone.
+    if ([code, title, level, semester].some((value) => value !== undefined)) {
+      const siwesRefusal = await siwesSemesterRefusal(prisma, existing.submissionId, [
+        {
+          code: String(updateData.code ?? existing.code),
+          title: String(updateData.title ?? existing.title),
+          level: (updateData.level as number | undefined) ?? existing.level,
+          semester: "semester" in updateData ? (updateData.semester as number | null) : existing.semester,
+        },
+      ]);
+      if (siwesRefusal) {
+        return NextResponse.json({ error: siwesRefusal, code: SIWES_SEMESTER_CODE }, { status: 409 });
+      }
+    }
     if (prerequisites !== undefined)
       updateData.prerequisites = prerequisites || null;
     if (masterCourseId !== undefined)

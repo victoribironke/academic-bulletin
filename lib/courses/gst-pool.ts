@@ -38,6 +38,7 @@ export async function preloadRegistryCoursesForSubmission(
       programmeId: true,
       status: true,
       dismissedRegistryCourseIds: true,
+      offersSiwes: true,
       programme: { select: { duration: true } },
     },
   });
@@ -58,7 +59,7 @@ export async function preloadRegistryCoursesForSubmission(
     select: { code: true, title: true, masterCourseId: true },
   });
   // DAP, December 2, 2026: a programme with SIWES keeps its SIWES semester to itself.
-  const siwesLevel = siwesLevelFor(submission.programme.duration, before);
+  const siwesLevel = siwesLevelFor(submission.programme.duration, before, submission.offersSiwes);
   const block = generalEducationBlockFor(levels, siwesLevel);
   const blockCodes = new Set(block.map((course) => course.code));
   const blockRegistry = await loadRegistryCourses(prisma, [...blockCodes]);

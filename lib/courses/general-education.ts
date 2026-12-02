@@ -83,9 +83,15 @@ export const isCitizenshipOrientation = (title: string | null | undefined) =>
   new RegExp(`^${CITIZENSHIP_ORIENTATION}(\\s*\\(BU-GST 0[1-9][12]\\))?$`, "i").test((title ?? "").trim());
 
 /** The level whose second semester SIWES has to itself, when the programme runs SIWES (null otherwise). */
-export function siwesLevelFor(durationYears: number | null | undefined, courses: { code: string; title: string }[]): number | null {
+export function siwesLevelFor(
+  durationYears: number | null | undefined,
+  courses: { code: string; title: string }[],
+  /** The Head's answer (December 2, 2026); null or left out, read from the courses. */
+  offersSiwes?: boolean | null,
+): number | null {
   const place = siwesSemesterFor(durationYears);
-  if (!place) return null;
+  if (!place || offersSiwes === false) return null;
+  if (offersSiwes === true) return place.level;
   return courses.some((course) => !isGeneralEducationCode(course.code) && isSiwesTitle(course.title)) ? place.level : null;
 }
 

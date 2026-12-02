@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nationalShare, siwesProblems, siwesSemesterFor, type NationalList, type ShareCourse } from "@/lib/checks/national-share";
 import { generalEducationBlockFor, isCitizenshipOrientation } from "@/lib/courses/general-education";
+import { siwesRowRefusal } from "@/lib/courses/siwes-guard";
 
 // DAP, December 1 and 2, 2026: the 70/30 rule in credit units over the whole
 // programme, and Babcock's single 6-credit SIWES semester.
@@ -88,6 +89,33 @@ describe("the SIWES semester", () => {
     expect(siwesProblems([siwes()], 6)).toEqual([{ kind: "LENGTH_UNSET" }]);
     // Teaching practice and clinical postings follow their professional bodies, not the SIWES rule.
     expect(siwesProblems([row("EDU 499", 6, 400, { title: "Teaching Practice", semester: 2 })], 4)).toEqual([]);
+  });
+
+  it("follows the Head's answer when drafting starts (December 2, 2026)", () => {
+    // Not answered: said first, with the rest read from the courses.
+    expect(siwesProblems([siwes({ units: 3 })], 4, null)).toEqual([{ kind: "UNANSWERED" }, { kind: "UNITS", code: "ABC 399", units: 3 }]);
+    expect(siwesProblems([], 4, null)).toEqual([{ kind: "UNANSWERED" }]);
+    // Yes: the SIWES course must be there, alone.
+    expect(siwesProblems([row("ABC 302", 3, 300, { semester: 2 })], 4, true)).toEqual([
+      { kind: "MISSING", level: 300, semester: 2 },
+      { kind: "SHARED", codes: ["ABC 302"] },
+    ]);
+    expect(siwesProblems([siwes()], 5, true)).toEqual([{ kind: "PLACE", code: "ABC 399", level: 300, semester: 2 }]);
+    // No: a SIWES course left in the draft is flagged; other courses may use the semester.
+    expect(siwesProblems([siwes(), row("ABC 302", 3, 300, { semester: 2 })], 4, false)).toEqual([{ kind: "DECLINED", codes: ["ABC 399"] }]);
+    expect(siwesProblems([row("ABC 302", 3, 300, { semester: 2 })], 4, false)).toEqual([]);
+  });
+
+  it("refuses another course in the SIWES semester once the Head says yes", () => {
+    const at300 = { code: "ABC 302", title: "Field Methods", level: 300, semester: 2 };
+    expect(siwesRowRefusal(at300, true, 4)).toMatch(/^SIWES has 300 level, second semester to itself/);
+    expect(siwesRowRefusal({ ...at300, semester: 1 }, true, 4)).toBeNull();
+    expect(siwesRowRefusal({ ...at300, title: "SIWES" }, true, 4)).toBeNull();
+    expect(siwesRowRefusal({ ...at300, code: "GST 312" }, true, 4)).toBeNull();
+    expect(siwesRowRefusal(at300, false, 4)).toBeNull();
+    expect(siwesRowRefusal(at300, null, 4)).toBeNull();
+    expect(siwesRowRefusal(at300, true, 5)).toBeNull();
+    expect(siwesRowRefusal({ ...at300, level: 400 }, true, 5)).not.toBeNull();
   });
 
   it("moves the General Education block out of the SIWES semester and drops its Citizenship Orientation", () => {

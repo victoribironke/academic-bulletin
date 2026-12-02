@@ -18,6 +18,7 @@ export async function placeGeneralEducationAroundSiwes(db: Db, submissionId: str
   const draft = await db.submission.findUnique({
     where: { id: submissionId },
     select: {
+      offersSiwes: true,
       programme: { select: { duration: true } },
       // In a fixed order, so the courses it reports moved and dropped always read the same way.
       courses: {
@@ -28,7 +29,7 @@ export async function placeGeneralEducationAroundSiwes(db: Db, submissionId: str
   });
   const none = { moved: [], dropped: [] };
   if (!draft) return none;
-  const siwesLevel = siwesLevelFor(draft.programme.duration, draft.courses);
+  const siwesLevel = siwesLevelFor(draft.programme.duration, draft.courses, draft.offersSiwes);
   if (siwesLevel === null) return none;
   const inSiwesSemester = draft.courses.filter(
     (course) => isGeneralEducationCode(course.code) && course.level === siwesLevel && course.semester === 2,

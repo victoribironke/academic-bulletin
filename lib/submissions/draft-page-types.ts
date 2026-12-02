@@ -17,6 +17,8 @@ export interface Submission {
     | "REJECTED";
   submittedAt: string | null;
   approvedAt: string | null;
+  /** The Head's SIWES answer when drafting starts (December 2, 2026); null until answered. */
+  offersSiwes?: boolean | null;
   programme: {
     id: string;
     name: string;

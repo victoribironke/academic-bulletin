@@ -177,6 +177,9 @@ export function nationalShare(courses: ShareCourse[], groups: ShareGroup[], list
 }
 
 export type SiwesProblem =
+  | { kind: "UNANSWERED" }
+  | { kind: "MISSING"; level: number; semester: number }
+  | { kind: "DECLINED"; codes: string[] }
   | { kind: "LENGTH_UNSET" }
   | { kind: "SEVERAL"; codes: string[] }
   | { kind: "UNITS"; code: string; units: number }
@@ -188,12 +191,24 @@ export type SiwesProblem =
  * course, alone in its semester. General Education rows aren't the Head's to
  * move; the app places them in the first semester (DAP, December 2, 2026).
  */
-export function siwesProblems(courses: ShareCourse[], durationYears: number | null | undefined): SiwesProblem[] {
+export function siwesProblems(
+  courses: ShareCourse[],
+  durationYears: number | null | undefined,
+  /**
+   * The Head's answer when drafting starts (December 2, 2026): true, the
+   * programme runs SIWES; false, it doesn't; null, not answered yet. Left
+   * out (undefined), SIWES is read from the courses, as before.
+   */
+  offersSiwes?: boolean | null,
+): SiwesProblem[] {
   const siwes = courses.filter((course) => course.code.trim() && !course.generalEducation && isSiwesTitle(course.title));
-  if (siwes.length === 0) return [];
+  if (offersSiwes === false) return siwes.length > 0 ? [{ kind: "DECLINED", codes: siwes.map((course) => course.code) }] : [];
+  // Not answered yet: say so, and read the rest from the courses as before.
+  const problems: SiwesProblem[] = offersSiwes === null ? [{ kind: "UNANSWERED" }] : [];
+  if (siwes.length === 0 && offersSiwes !== true) return problems;
   const place = siwesSemesterFor(durationYears);
-  if (!place) return [{ kind: "LENGTH_UNSET" }];
-  const problems: SiwesProblem[] = [];
+  if (!place) return [...problems, { kind: "LENGTH_UNSET" }];
+  if (siwes.length === 0) problems.push({ kind: "MISSING", level: place.level, semester: place.semester });
   if (siwes.length > 1) problems.push({ kind: "SEVERAL", codes: siwes.map((course) => course.code) });
   for (const course of siwes) {
     if (course.units !== SIWES_UNITS) problems.push({ kind: "UNITS", code: course.code, units: course.units });

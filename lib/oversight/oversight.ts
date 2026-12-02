@@ -41,6 +41,7 @@ export async function curriculumPicture(cycleId: string): Promise<CurriculumPict
     where: { cycleId },
     select: {
       programmeId: true,
+      offersSiwes: true,
       programme: { select: { duration: true } },
       courses: {
         select: {
@@ -83,7 +84,8 @@ export async function curriculumPicture(cycleId: string): Promise<CurriculumPict
       generalEducation: isGeneralEducationCode(course.code),
       nationalLinkConfirmed: Boolean(course.nationalLinkConfirmedAt),
     }));
-    if (siwesProblems(rows, draft.programme.duration).length > 0) picture.siwesToFix += 1;
+    // A Head who hasn't answered the SIWES question yet isn't counted as a SIWES semester to fix.
+    if (siwesProblems(rows, draft.programme.duration, draft.offersSiwes).some((problem) => problem.kind !== "UNANSWERED")) picture.siwesToFix += 1;
     const list = lists.get(draft.programmeId);
     if (!list) continue;
     picture.withNationalList += 1;

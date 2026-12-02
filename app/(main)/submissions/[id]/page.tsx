@@ -103,6 +103,7 @@ import { useOnline } from "@/hooks/use-online";
 import { changedSince, conflictSnapshot } from "@/lib/submissions/edit-conflicts";
 import type { LeaderRole, Leaders } from "@/lib/leaders";
 import { CarriedTextProvider } from "@/components/submissions/carried-text";
+import { SiwesAnswerLine, SiwesQuestion } from "@/components/submissions/siwes-question";
 
 
 // U4 and S3: the section editors load when a section opens, so the page
@@ -428,6 +429,9 @@ export default function SubmissionDetailPage({
   const approvalStoppedByGrace =
     Boolean(graceGate?.blocked) && !(approvingWithOverride && graceOverrideReasonOk);
   const canEdit = Boolean(currentUser && submission?.workflow?.canEdit);
+  // DAP, December 2, 2026: the SIWES answer, kept on the page once given.
+  const setOffersSiwes = (offersSiwes: boolean) =>
+    setSubmission((current) => (current ? { ...current, offersSiwes } : current));
   const canComment =
     (hasPermission("comment:submission") || hasPermission("review:submission")) &&
     isAssignedSubmission;
@@ -1206,6 +1210,15 @@ export default function SubmissionDetailPage({
   return (
     <CarriedTextProvider submissionId={id} refreshKey={String(lastSavedAt?.getTime() ?? 0)} canEdit={canEdit}>
     <div className="space-y-4">
+      {/* DAP, December 2, 2026: the Head states first whether the programme runs SIWES. */}
+      <SiwesQuestion
+        submissionId={submission.id}
+        programmeName={submission.programme.name}
+        duration={submission.programme.duration}
+        offersSiwes={submission.offersSiwes}
+        canAnswer={canEdit && (currentUser?.role === "HOD" || currentUser?.role === "PROGRAMME_COORDINATOR")}
+        onAnswered={setOffersSiwes}
+      />
       <PageHeader
         className="mb-2"
         title={submission.programme.name}
@@ -1694,7 +1707,16 @@ export default function SubmissionDetailPage({
                   {/* Course Structure Section */}
                   {visitedSections.has("courses") && (
                     <div hidden={activeSection !== "courses"}>
+                    {/* DAP, December 2, 2026: the Head's SIWES answer, changeable while the draft is open. */}
+                    <SiwesAnswerLine
+                      submissionId={submission.id}
+                      duration={submission.programme.duration}
+                      offersSiwes={submission.offersSiwes}
+                      canAnswer={canEdit}
+                      onAnswered={setOffersSiwes}
+                    />
                     <CourseTable
+                      key={`courses-${String(submission.offersSiwes)}`}
                       submissionId={submission.id}
                       departmentId={submission.programme.department.id}
                       programmeDuration={submission.programme.duration || 4}

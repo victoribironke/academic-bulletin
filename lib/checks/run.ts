@@ -48,6 +48,7 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
       id: true,
       currentPhase: true,
       programmeId: true,
+      offersSiwes: true,
       programme: {
         select: {
           code: true,
@@ -127,6 +128,7 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
     submissionId,
     phase: draft.currentPhase,
     programme: { code: draft.programme.code, name: draft.programme.name, duration: draft.programme.duration, isNew: draft.programme.isNew },
+    offersSiwes: draft.offersSiwes,
     content: draft.content as Record<string, unknown> | null,
     courses: draft.courses.map((course) => {
       const outcomes = Array.isArray(course.description?.learningOutcomes)

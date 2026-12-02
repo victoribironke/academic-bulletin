@@ -55,6 +55,7 @@ export async function schoolDashboard(schoolId: string, nowArg?: Date): Promise<
       currentPhase: true,
       status: true,
       updatedAt: true,
+      offersSiwes: true,
       programme: { select: { id: true, name: true, departmentId: true, duration: true, department: { select: { name: true } } } },
       courses: { select: { code: true, title: true, units: true, level: true, semester: true, status: true, electiveGroupId: true } },
       electiveGroups: { select: { id: true, chooseUnits: true } },
@@ -113,7 +114,7 @@ export async function schoolDashboard(schoolId: string, nowArg?: Date): Promise<
       reason: status?.reason ?? null,
       share: share?.share ?? null,
       missingCore: share?.missing.length ?? 0,
-      siwesToFix: siwesProblems(courses, draft.programme.duration).length > 0,
+      siwesToFix: siwesProblems(courses, draft.programme.duration, draft.offersSiwes).some((problem) => problem.kind !== "UNANSWERED"),
     };
   });
   return { school, cycle, rows };

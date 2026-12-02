@@ -575,6 +575,12 @@ model Submission {
   /// Registry courses the department removed from this draft, so a later
   /// Registry upload doesn't put them back (task G6).
   dismissedRegistryCourseIds String[]         @default([])
+  /// The Head's answer when drafting starts (DAP, December 2, 2026): does the
+  /// programme run SIWES in the second semester of its penultimate year?
+  /// Null until answered; yes keeps that semester for the SIWES course alone.
+  offersSiwes                Boolean?
+  offersSiwesAt              DateTime?
+  offersSiwesById            String?
   /// When the Dean first opened it at School Board Harmonisation; until then
   /// the department can recall it (task D5). Cleared on each submission.
   openedByDeanAt             DateTime?

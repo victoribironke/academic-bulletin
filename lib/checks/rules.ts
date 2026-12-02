@@ -73,6 +73,11 @@ export type DraftData = {
   submissionId: string;
   phase: number;
   programme: { code: string; name: string; duration: number | null; isNew: boolean };
+  /**
+   * The Head's SIWES answer when drafting starts (December 2, 2026): null
+   * until answered. Left out, SIWES is read from the courses, as before.
+   */
+  offersSiwes?: boolean | null;
   content: Record<string, unknown> | null;
   courses: DraftCourse[];
   staff: { type: string; academicRank: string; highestQualification: string | null; customJobTitle: string | null; name?: string }[];
@@ -208,7 +213,7 @@ export function runRules(data: DraftData): Finding[] {
   // V5: the General Education block is complete for every level.
   const codes = new Set(courses.map((course) => course.code));
   // DAP, December 2, 2026: a programme with SIWES has no Citizenship Orientation in the SIWES semester.
-  const missingBlock = generalEducationBlockFor(levels, siwesLevelFor(data.programme.duration, courses)).filter((course) => !codes.has(course.code)).map((course) => course.code);
+  const missingBlock = generalEducationBlockFor(levels, siwesLevelFor(data.programme.duration, courses, data.offersSiwes)).filter((course) => !codes.has(course.code)).map((course) => course.code);
   if (missingBlock.length) {
     add({ rule: "V5", level: "MUST", section: "courses", key: "V5", message: `The General Education block is missing ${list(missingBlock)}. Ask DAP to add them.`, items: missingBlock });
   }
@@ -544,9 +549,34 @@ export function runRules(data: DraftData): Finding[] {
 
   // SIWES (DAP, December 1, 2026): one 6-credit placement with a semester to itself.
   const siwesPlace = siwesSemesterFor(data.programme.duration);
-  for (const problem of siwesProblems(courses, data.programme.duration)) {
+  for (const problem of siwesProblems(courses, data.programme.duration, data.offersSiwes)) {
     const where = siwesPlace ? siwesPlaceLabel(siwesPlace) : "";
-    if (problem.kind === "LENGTH_UNSET") {
+    if (problem.kind === "UNANSWERED") {
+      add({
+        rule: "SIWES",
+        level: "MUST",
+        section: "courses",
+        key: "SIWES:answer",
+        message: "Say whether the programme runs SIWES in the second semester of its penultimate year (the question at the top of the draft).",
+      });
+    } else if (problem.kind === "MISSING") {
+      add({
+        rule: "SIWES",
+        level: "MUST",
+        section: "courses",
+        key: "SIWES:missing",
+        message: `You said the programme runs SIWES: add its 6-credit SIWES course to ${siwesPlaceLabel(problem)}, the only course in that semester.`,
+      });
+    } else if (problem.kind === "DECLINED") {
+      add({
+        rule: "SIWES",
+        level: "MUST",
+        section: "courses",
+        key: `SIWES:declined:${problem.codes.join(",")}`,
+        message: `You said the programme has no SIWES, but ${list(problem.codes)} ${problem.codes.length === 1 ? "is a SIWES course" : "are SIWES courses"}. Remove ${problem.codes.length === 1 ? "it" : "them"}, or change your answer.`,
+        items: problem.codes,
+      });
+    } else if (problem.kind === "LENGTH_UNSET") {
       add({ rule: "SIWES", level: "CHECK", section: "courses", key: "SIWES:length", message: "This programme isn't four or five years long, so DAP sets its SIWES semester. Ask DAP." });
     } else if (problem.kind === "SEVERAL") {
       add({

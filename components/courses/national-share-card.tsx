@@ -30,7 +30,7 @@ import {
 import { cn } from "@/lib/utils";
 
 type Place = { level: number; semester: 2 };
-type Loaded = { national: NationalList; siwes: Place | null; duration: number | null };
+type Loaded = { national: NationalList; siwes: Place | null; duration: number | null; offersSiwes?: boolean | null };
 
 const semesterWord = (semester: number) => (semester === 1 ? "first" : "second");
 
@@ -101,7 +101,7 @@ export function NationalShareCard({
   const share = useMemo(() => (loaded ? nationalShare(effectiveRows, groups, loaded.national) : null), [loaded, effectiveRows, groups]);
   const babcock = useMemo(() => (loaded ? babcockCourses(effectiveRows, loaded.national) : []), [loaded, effectiveRows]);
   const pendingLinks = effectiveRows.filter((row) => row.id && row.nationalCode && !row.nationalLinkConfirmed);
-  const problems = useMemo(() => (loaded ? siwesProblems(rows, loaded.duration) : []), [loaded, rows]);
+  const problems = useMemo(() => (loaded ? siwesProblems(rows, loaded.duration, loaded.offersSiwes) : []), [loaded, rows]);
   const loads = useMemo(() => {
     const map = new Map<string, number>();
     for (const row of rows) {
