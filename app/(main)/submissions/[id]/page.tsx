@@ -76,7 +76,13 @@ import { PageHeader } from "@/components/shared/page-header";
 import { formatDate, formatTime } from "@/lib/dates/format";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { JourneyStrip } from "@/components/submissions/journey-strip";
-import { ProgrammeRail, RailGroup } from "@/components/submissions/programme-rail";
+import {
+  ProgrammeRail,
+  RailGroup,
+  WIDE_TABLE_SECTIONS,
+  readRailPreferences,
+  saveRailPreferences,
+} from "@/components/submissions/programme-rail";
 import { LateReopen, tomorrowInLagos } from "@/components/submissions/late-reopen";
 import { EmptyState } from "@/components/shared/states";
 import { cn } from "@/lib/utils";
@@ -217,6 +223,17 @@ export default function SubmissionDetailPage({
 
   // These sections have their own Save button inside the section.
   const sectionSavesSeparately = ["staff", "courses", "descriptions"].includes(activeSection);
+  // Stage 4: the right-hand rail. On the wide-table sections (Staff Directory, Course Structure)
+  // it starts tucked away so the tables keep their width; the person's choice for those sections
+  // and for the others is remembered in this browser.
+  const railForWideTable = WIDE_TABLE_SECTIONS.has(activeSection);
+  const [railPreferences, setRailPreferences] = useState(readRailPreferences);
+  const railOpen = railForWideTable ? railPreferences.wide : railPreferences.normal;
+  const toggleRail = () => {
+    const next = { ...railPreferences, [railForWideTable ? "wide" : "normal"]: !railOpen };
+    setRailPreferences(next);
+    saveRailPreferences(next);
+  };
   // S2: once the programme is open, load the staff directory and the course
   // structure in the background, so a first visit to them is instant too.
   // (Course Details loads on its first visit: opening it starts GRACE checks.)
@@ -1449,7 +1466,12 @@ export default function SubmissionDetailPage({
           programme's deadline, checks and notices in a slim rail on the right. With less than about
           70rem of room the rail moves above the editor, so the course tables keep their width. */}
       <div className="@container">
-        <div className="grid gap-4 [grid-template-areas:'rail'_'nav'_'main'] lg:@max-[70rem]:grid-cols-[14rem_minmax(0,1fr)] lg:@max-[70rem]:[grid-template-areas:'nav_rail'_'nav_main'] @min-[70rem]:grid-cols-[14rem_minmax(0,1fr)_18rem] @min-[70rem]:[grid-template-areas:'nav_main_rail']">
+        <div
+          className={cn(
+            "grid gap-4 [grid-template-areas:'rail'_'nav'_'main'] lg:@max-[70rem]:grid-cols-[14rem_minmax(0,1fr)] lg:@max-[70rem]:[grid-template-areas:'nav_rail'_'nav_main'] @min-[70rem]:[grid-template-areas:'nav_main_rail']",
+            railOpen ? "@min-[70rem]:grid-cols-[14rem_minmax(0,1fr)_18rem]" : "@min-[70rem]:grid-cols-[14rem_minmax(0,1fr)_2.75rem]",
+          )}
+        >
             {/* Section navigation */}
             <nav aria-label="Bulletin sections" className="[grid-area:nav] lg:sticky lg:top-32 lg:self-start">
               <div className="lg:hidden">
@@ -1496,7 +1518,7 @@ export default function SubmissionDetailPage({
                           {index + 1}
                         </span>
                         <Icon className="size-4 shrink-0" />
-                        <span className="min-w-0 flex-1 truncate">{section.title}</span>
+                        <span className="min-w-0 flex-1 leading-snug">{section.title}</span>
                         {/* G4: a tick, an amber dot, or a red number (to fix plus open comments). */}
                         <SectionMarkIcon mark={sectionMarks?.[section.key]} />
                       </button>
@@ -1710,7 +1732,11 @@ export default function SubmissionDetailPage({
             </Card>
           </div>
 
-          <ProgrammeRail className="min-w-0 [grid-area:rail] @min-[70rem]:sticky @min-[70rem]:top-32 @min-[70rem]:max-h-[calc(100dvh-9rem)] @min-[70rem]:self-start @min-[70rem]:overflow-y-auto @min-[70rem]:pr-1">
+          <ProgrammeRail
+            open={railOpen}
+            onToggle={toggleRail}
+            className="min-w-0 [grid-area:rail] @min-[70rem]:sticky @min-[70rem]:top-32 @min-[70rem]:max-h-[calc(100dvh-9rem)] @min-[70rem]:self-start @min-[70rem]:overflow-y-auto @min-[70rem]:pr-1"
+          >
             <RailGroup label="Where it stands">
               {/* C3: this programme's deadline, now at the top of the rail (Stage 4). */}
               <ProgrammeCountdown submissionId={submission.id} variant="rail" />
