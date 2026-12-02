@@ -60,6 +60,9 @@ function departmentSteps(submitOpens: string | null, coordinator = false): strin
     "Your DAP officer may share early advice on a section while you draft. It shows on the section, with no email, and blocks nothing.",
     ...(coordinator
       ? []
+      : ["**Bulletins & Copies** makes a Word or PDF copy of a programme or your department for your own reference. Every page says DRAFT - NOT AN OFFICIAL COPY; official copies come from the Super Administrator once the cycle is complete."]),
+    ...(coordinator
+      ? []
       : ["While suggestions are open, suggest changes to the new Academic Policy under **Academic Policy**, **New policy**: **Suggest a change** to a section, or **Suggest a new section**, with the wording and the reason."]),
     coordinator
       ? "When every section is complete, tell your Head of Department: only the Head submits the programme to the School. Until then you can keep editing."

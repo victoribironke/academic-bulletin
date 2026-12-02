@@ -36,6 +36,31 @@ const TEXT = "#172033";
 
 type PdfDoc = InstanceType<typeof PDFDocument>;
 
+/** DAP, December 2, 2026: the DRAFT mark across every page, and the line saying who made the copy. */
+export type Watermark = { text: string; line: string } | null;
+export type PdfOptions = { watermark?: Watermark };
+
+function stampWatermark(doc: PdfDoc, watermark: Watermark | undefined) {
+  if (!watermark) return;
+  const range = doc.bufferedPageRange();
+  for (let index = range.start; index < range.start + range.count; index++) {
+    doc.switchToPage(index);
+    const { width, height } = doc.page;
+    const bottomMargin = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
+    doc.save();
+    doc.rotate(-45, { origin: [width / 2, height / 2] });
+    doc.font("Helvetica-Bold").fontSize(46).fillColor("#B91C1C").fillOpacity(0.13);
+    doc.text(pdfSafeText(watermark.text), 0, height / 2 - 28, { width, align: "center", lineBreak: false });
+    doc.restore();
+    doc.save();
+    doc.font("Helvetica-Bold").fontSize(7).fillColor("#B91C1C").fillOpacity(1);
+    doc.text(pdfSafeText(`${watermark.text}. ${watermark.line}`), MARGIN, 14, { width: width - 2 * MARGIN, align: "center", lineBreak: false });
+    doc.restore();
+    doc.page.margins.bottom = bottomMargin;
+  }
+}
+
 function contentWidth(doc: PdfDoc): number {
   return doc.page.width - MARGIN * 2;
 }
@@ -675,7 +700,7 @@ function addVolumeHeadersAndFooters(doc: PdfDoc, title: string, heads: string[])
   }
 }
 
-async function generateVolumePdf(data: BulletinData): Promise<Buffer> {
+async function generateVolumePdf(data: BulletinData, options: PdfOptions = {}): Promise<Buffer> {
   const volume = data.volume!;
   const issues = validateBulletinData(data);
   const photos = await loadStaffPhotos(data);
@@ -785,13 +810,14 @@ async function generateVolumePdf(data: BulletinData): Promise<Buffer> {
 
   fillContents(doc, contentsFirst, contentsPages, entries);
   addVolumeHeadersAndFooters(doc, runningTitle, heads);
+  stampWatermark(doc, options.watermark);
   doc.end();
   return completed;
 }
 
-export async function generateBulletinPdf(data: BulletinData): Promise<Buffer> {
+export async function generateBulletinPdf(data: BulletinData, options: PdfOptions = {}): Promise<Buffer> {
   if (data.programmes.length === 0) throw new Error("No programme data available for export");
-  if (data.volume) return generateVolumePdf(data);
+  if (data.volume) return generateVolumePdf(data, options);
 
   const first = data.programmes[0];
   const issues = validateBulletinData(data);
@@ -831,6 +857,7 @@ export async function generateBulletinPdf(data: BulletinData): Promise<Buffer> {
   });
 
   addHeadersAndFooters(doc);
+  stampWatermark(doc, options.watermark);
   doc.end();
   return completed;
 }

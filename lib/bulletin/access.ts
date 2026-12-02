@@ -14,6 +14,8 @@ export async function canExportBulletin(
     programmeId?: string | null;
     departmentId?: string | null;
     schoolId?: string | null;
+    /** College level: the college's name (School.collegeName). */
+    college?: string | null;
   },
 ): Promise<boolean> {
   if (scope.submissionId) {
@@ -40,7 +42,17 @@ export async function canExportBulletin(
     return true;
   }
 
-  if (scope.level === "institution") return isAdministrator(user);
+  // DAP, December 2, 2026: the whole university is the Super Administrator's to generate.
+  if (scope.level === "institution") return user.role === "SUPER_ADMIN";
+
+  // A college: Academic Planning, or the Dean of a school in it.
+  if (scope.level === "college") {
+    if (!scope.college) return false;
+    if (isAdministrator(user)) return true;
+    if (user.role !== "DEAN" || !user.schoolId) return false;
+    const school = await prisma.school.findUnique({ where: { id: user.schoolId }, select: { collegeName: true } });
+    return Boolean(school?.collegeName) && school!.collegeName === scope.college;
+  }
 
   if (scope.level === "school") {
     return (

@@ -141,6 +141,9 @@ model School {
   name         String   @unique
   code         String   @unique
   description  String?
+  /// The college the school belongs to, if any (DAP, December 2, 2026):
+  /// schools with the same college name are generated together at college level.
+  collegeName  String?
   // E4: the Dean's title, name and photo, kept once for every programme in the school.
   deanTitle    String?
   deanName     String?
@@ -550,6 +553,11 @@ model ReviewCycle {
   /// dashboard, count and default view until it is restored.
   isTest                Boolean   @default(false)
   archivedAt            DateTime?
+  /// The Super Administrator declares the cycle complete (DAP, December 2,
+  /// 2026): every draft in it becomes read-only, and copies without the DRAFT
+  /// mark can be asked for, with the Super Administrator's authorisation.
+  completedAt           DateTime?
+  completedById         String?
   archivedById          String?
   /// B12: when DAP signed off the Registry (task B9). From then on Registry
   /// changes go through a change request DAP approves.
@@ -1129,6 +1137,32 @@ model ProgrammeCourse {
 
   @@unique([programmeId, courseId])
   @@map("programme_courses")
+}
+
+/// A request for a copy of the curriculum without the DRAFT mark (DAP,
+/// December 2, 2026). Once the Super Administrator declares the cycle
+/// complete, anyone who may generate a level asks; the Super Administrator
+/// approves or declines, and an approval lasts 30 days.
+model OfficialCopyRequest {
+  id          String    @id @default(cuid())
+  /// programme:<id>, department:<id>, school:<id>, college:<name> or institution
+  scope       String
+  /// The scope in words, e.g. "Department of Accounting"
+  scopeName   String
+  reason      String
+  /// PENDING, APPROVED or DECLINED
+  status      String    @default("PENDING")
+  requesterId String
+  cycleId     String
+  decidedById String?
+  decidedAt   DateTime?
+  note        String?
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([requesterId, scope])
+  @@index([status])
+  @@map("official_copy_requests")
 }
 
 /// The Academic Policy library (task H9): versions DAP uploads. Without

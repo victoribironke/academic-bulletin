@@ -51,7 +51,7 @@ const ACTIONS: Action[] = [
   { title: "Control tower", href: "/control-tower", words: "overview phases desks status weekly summary", roles: ADMIN },
   { title: "Failed searches", href: "/search-misses", words: "search synonyms nothing found", roles: ADMIN },
   { title: "Catalogue changes", href: "/registry-changes", words: "registry catalogue change request sign-off version", roles: ["HOD", "ADMIN", "SUPER_ADMIN"] },
-  { title: "Past bulletins", href: "/bulletins", words: "earlier editions archive 2023-2027", roles: ["DEAN", ...ADMIN] },
+  { title: "Bulletins and copies", href: "/bulletins", words: "generate copy draft official word pdf earlier editions archive 2023-2027", roles: ["HOD", "DEAN", ...ADMIN] },
   { title: "Archive", href: "/archive", words: "deleted restore", roles: ADMIN },
 ];
 

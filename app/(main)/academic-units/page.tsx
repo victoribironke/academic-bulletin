@@ -71,6 +71,8 @@ type School = {
   name: string;
   code: string;
   description: string | null;
+  /** DAP, December 2, 2026: the college it belongs to, if any. */
+  collegeName?: string | null;
   departments: Department[];
   formerCodes?: string[];
 };
@@ -113,6 +115,8 @@ export default function AcademicUnitsPage() {
   const [error, setError] = useState("");
   // DAP, December 2, 2026: whether the programme is in computing (no AI General Education course).
   const [computing, setComputing] = useState(false);
+  // DAP, December 2, 2026: the school's college (schools with the same name generate together).
+  const [collegeName, setCollegeName] = useState("");
 
   const canManage = hasPermission("manage:schools");
 
@@ -158,6 +162,7 @@ export default function AcademicUnitsPage() {
         description: school.description || "",
         duration: "4",
       });
+      setCollegeName(school.collegeName ?? "");
     } else {
       setEditingSchool(null);
       setFormData({ name: "", code: "", description: "", duration: "4" });
@@ -222,6 +227,7 @@ export default function AcademicUnitsPage() {
           ? `/api/schools/${editingSchool.id}`
           : "/api/schools";
         method = editingSchool ? "PUT" : "POST";
+        if (editingSchool) payload.collegeName = collegeName.trim();
       } else if (type === "department") {
         url = editingDept
           ? `/api/departments/${editingDept.id}`
@@ -628,6 +634,21 @@ export default function AcademicUnitsPage() {
                 placeholder="e.g. SOS"
               />
             </div>
+            {editingSchool && (
+              <div className="space-y-2">
+                <Label htmlFor="school-college">College (optional)</Label>
+                <Input
+                  id="school-college"
+                  value={collegeName}
+                  onChange={(e) => setCollegeName(e.target.value)}
+                  placeholder="e.g. Benjamin S. Carson (Snr.) College of Health and Medical Sciences"
+                  maxLength={120}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Schools with the same college name are generated together at college level.
+                </p>
+              </div>
+            )}
             <div className="space-y-2">
               <Label>Description</Label>
               <Textarea

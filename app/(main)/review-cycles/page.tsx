@@ -25,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Archive, CalendarClock, Loader2, Pencil, Plus, Power, Trash2 } from "lucide-react";
+import { CheckCheck, Archive, CalendarClock, Loader2, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { useDeleteRecord } from "@/components/shared/delete-record-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { TableCard } from "@/components/shared/table-toolbar";
@@ -43,6 +43,8 @@ type ReviewCycle = {
   isTest?: boolean;
   startedAt: string;
   closedAt: string | null;
+  /** DAP, December 2, 2026: declared complete; its drafts are read-only. */
+  completedAt?: string | null;
   createdBy: {
     firstName: string;
     lastName: string;
@@ -148,6 +150,36 @@ export default function ReviewCyclesPage() {
       cancelled = true;
     };
   }, [userLoading, canManage, reloadKey]);
+
+  // DAP, December 2, 2026: the Super Administrator declares the cycle complete (drafts read-only), or reopens it.
+  const handleComplete = async (cycle: ReviewCycle) => {
+    const complete = !cycle.completedAt;
+    const typed = window.prompt(
+      complete
+        ? `Declare "${cycle.name}" complete? Every draft in it becomes read-only, and official copies are given on request. Type the cycle's name to confirm.`
+        : `Reopen "${cycle.name}" for changes? Its drafts become editable again. Type the cycle's name to confirm.`,
+    );
+    if (typed === null) return;
+    setTogglingId(cycle.id);
+    try {
+      const res = await fetch(`/api/cycles/${cycle.id}/complete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ complete, confirm: typed }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        toast.success(complete ? "The cycle is complete: its drafts are read-only" : "The cycle is open for changes again");
+        fetchData();
+      } else {
+        toast.error(data.error || "Couldn't change the cycle");
+      }
+    } catch {
+      toast.error("Couldn't change the cycle");
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   const handleToggleActive = async (cycle: ReviewCycle) => {
     if (
@@ -316,6 +348,11 @@ export default function ReviewCyclesPage() {
                     ) : (
                       <Badge variant="secondary">Closed</Badge>
                     )}
+                    {cycle.completedAt && (
+                      <Badge variant="outline" className="ml-1">
+                        Complete, read-only
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">
                     {formatDate(cycle.startedAt)}
@@ -345,6 +382,15 @@ export default function ReviewCyclesPage() {
                         <span className="hidden sm:inline">
                           {cycle.isActive ? "Close" : "Reopen"}
                         </span>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void handleComplete(cycle)}
+                        disabled={togglingId === cycle.id}
+                      >
+                        <CheckCheck />
+                        <span className="hidden sm:inline">{cycle.completedAt ? "Reopen for changes" : "Declare complete"}</span>
                       </Button>
                       <Button
                         variant="outline"

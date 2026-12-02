@@ -587,9 +587,27 @@ size: { width: 11906, height: 16838 },
 margin: { top: 1080, right: 1080, bottom: 1080, left: 1080, header: 540, footer: 540 },
 };
 
-function pageFooter() {
+/** DAP, December 2, 2026: the DRAFT mark at the top and foot of every page, and who made the copy. */
+export type Watermark = { text: string; line: string } | null;
+export type DocxOptions = { watermark?: Watermark };
+
+function watermarkParagraph(watermark: Watermark | undefined, withLine: boolean): Paragraph[] {
+  if (!watermark) return [];
+  return [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [
+        new TextRun({ text: watermark.text, bold: true, color: "B91C1C", size: withLine ? 18 : 22 }),
+        ...(withLine ? [new TextRun({ text: `  ${cleanText(watermark.line)}`, color: "B91C1C", size: 14 })] : []),
+      ],
+    }),
+  ];
+}
+
+function pageFooter(watermark?: Watermark) {
   return new Footer({
     children: [
+      ...watermarkParagraph(watermark, true),
       new Paragraph({
         alignment: AlignmentType.CENTER,
         children: [new TextRun({ children: [PageNumber.CURRENT], color: "5A6775", size: 16 })],
@@ -598,9 +616,10 @@ function pageFooter() {
   });
 }
 
-function runningHeader(left: string, right: string) {
+function runningHeader(left: string, right: string, watermark?: Watermark) {
   return new Header({
     children: [
+      ...watermarkParagraph(watermark, false),
       new Paragraph({
         tabStops: [{ type: TabStopType.RIGHT, position: 9746 }],
         children: [
@@ -654,7 +673,7 @@ const styled = (style: string, text: string, pageBreakBefore = true) =>
  * page numbers when the file is opened (it asks to update the fields); each
  * school is its own section, so the running header names the school.
  */
-async function generateVolumeDocx(data: BulletinData): Promise<Buffer> {
+async function generateVolumeDocx(data: BulletinData, options: DocxOptions = {}): Promise<Buffer> {
   const volume = data.volume!;
   const issues = validateBulletinData(data);
   const photos = await loadStaffPhotos(data);
@@ -677,8 +696,8 @@ async function generateVolumeDocx(data: BulletinData): Promise<Buffer> {
   const sections = [
     {
       properties: { page: PAGE, titlePage: true },
-      headers: { default: runningHeader(runningTitle, "Contents") },
-      footers: { default: pageFooter() },
+      headers: { default: runningHeader(runningTitle, "Contents", options.watermark) },
+      footers: { default: pageFooter(options.watermark) },
       children: [...front, contents, ...(university.length ? [new Paragraph({ children: [new PageBreak()] }), ...university] : [])],
     },
     ...schools.map((school) => {
@@ -717,15 +736,15 @@ async function generateVolumeDocx(data: BulletinData): Promise<Buffer> {
       );
       return {
         properties: { page: PAGE },
-        headers: { default: runningHeader(runningTitle, school.school) },
-        footers: { default: pageFooter() },
+        headers: { default: runningHeader(runningTitle, school.school, options.watermark) },
+        footers: { default: pageFooter(options.watermark) },
         children,
       };
     }),
     {
       properties: { page: PAGE },
-      headers: { default: runningHeader(runningTitle, "Course Index") },
-      footers: { default: pageFooter() },
+      headers: { default: runningHeader(runningTitle, "Course Index", options.watermark) },
+      footers: { default: pageFooter(options.watermark) },
       children: [
         styled("VolumeSchool", "Course Index"),
         paragraph("Every course in this volume, with the programmes that list it."),
@@ -747,8 +766,8 @@ async function generateVolumeDocx(data: BulletinData): Promise<Buffer> {
   return Buffer.from(await Packer.toBuffer(doc));
 }
 
-export async function generateBulletinDocx(data: BulletinData): Promise<Buffer> {
-  if (data.volume && data.programmes.length > 0) return generateVolumeDocx(data);
+export async function generateBulletinDocx(data: BulletinData, options: DocxOptions = {}): Promise<Buffer> {
+  if (data.volume && data.programmes.length > 0) return generateVolumeDocx(data, options);
   if (data.programmes.length === 0) throw new Error("No programme data available for export");
   const issues = validateBulletinData(data);
   const photos = await loadStaffPhotos(data);
@@ -786,6 +805,7 @@ export async function generateBulletinDocx(data: BulletinData): Promise<Buffer> 
         headers: {
           default: new Header({
             children: [
+              ...watermarkParagraph(options.watermark, false),
               new Paragraph({
                 children: [new TextRun({ text: "Babcock University Academic Bulletin", color: "5A6775", size: 16 })],
               }),
@@ -795,6 +815,7 @@ export async function generateBulletinDocx(data: BulletinData): Promise<Buffer> 
         footers: {
           default: new Footer({
             children: [
+              ...watermarkParagraph(options.watermark, true),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 children: [

@@ -312,7 +312,7 @@ export async function canWriteSubmission(
     select: {
       status: true,
       currentPhase: true,
-      cycle: { select: { archivedAt: true } },
+      cycle: { select: { archivedAt: true, completedAt: true } },
       programme: {
         select: {
           id: true,
@@ -327,6 +327,9 @@ export async function canWriteSubmission(
   }
   // An archived cycle's drafts are read-only for everyone (task A2).
   if (submission.cycle?.archivedAt) return false;
+  // DAP, December 2, 2026: once the Super Administrator declares the cycle
+  // complete, its drafts are read-only for everyone.
+  if (submission.cycle?.completedAt) return false;
 
   const owners = await loadPhaseOwners();
   if (
@@ -358,6 +361,10 @@ export async function canWriteSubmission(
 }
 
 /** Enforce auth for mutating a submission; use in API routes (not GET). */
+/** DAP, December 2, 2026: said when a change reaches a draft in a completed cycle. */
+export const COMPLETED_CYCLE_MESSAGE =
+  "This cycle is complete, so its drafts are read-only. Ask the Super Administrator if something must change.";
+
 export async function requireSubmissionWriteAccess(
   user: ApiUser | null,
   submissionId: string,
@@ -371,6 +378,10 @@ export async function requireSubmissionWriteAccess(
   if (!allowed) {
     if (await isSubmissionArchived(submissionId)) {
       return { ok: false, status: 409, message: ARCHIVED_DRAFT_MESSAGE };
+    }
+    const cycle = await prisma.submission.findUnique({ where: { id: submissionId }, select: { cycle: { select: { completedAt: true } } } });
+    if (cycle?.cycle?.completedAt) {
+      return { ok: false, status: 409, message: COMPLETED_CYCLE_MESSAGE };
     }
     return {
       ok: false,

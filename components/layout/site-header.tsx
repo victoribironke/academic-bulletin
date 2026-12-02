@@ -70,11 +70,11 @@ const ADMINISTRATOR_LABELS: Record<string, string> = {
 };
 
 /** The menus' own names for each role's pages (site restructure, December 2, 2026). */
-const DEPARTMENT_LABELS: Record<string, string> = { dashboard: "Home", submissions: "My Programmes", browse: "Other Programmes in My School" };
+const DEPARTMENT_LABELS: Record<string, string> = { dashboard: "Home", submissions: "My Programmes", browse: "Other Programmes in My School", bulletins: "Bulletins & Copies" };
 const ROLE_LABELS: Partial<Record<string, Record<string, string>>> = {
   HOD: DEPARTMENT_LABELS,
   PROGRAMME_COORDINATOR: DEPARTMENT_LABELS,
-  DEAN: { dashboard: "Home", submissions: "My School", bulletins: "Past Bulletins" },
+  DEAN: { dashboard: "Home", submissions: "My School", bulletins: "Bulletins & Copies" },
   COMMITTEE_MEMBER: { dashboard: "Home", submissions: "Programmes to Review" },
 };
 

@@ -78,7 +78,8 @@ function navFor(role: UserRole): NavGroup[] {
             { title: "My Team", href: "/staff", icon: UsersRound, matches: ["/staff", "/coordinators", "/lecturers"] },
           ],
         },
-        { label: "Guidance", items: [policy, practice] },
+        // DAP, December 2, 2026: Heads generate draft copies of their programmes and department.
+        { label: "Guidance", items: [policy, { title: "Bulletins & Copies", href: "/bulletins", icon: LibraryBig }, practice] },
       ];
     case "PROGRAMME_COORDINATOR":
       return [
@@ -103,7 +104,7 @@ function navFor(role: UserRole): NavGroup[] {
             { title: "Staff", href: "/staff", icon: UserCog },
           ],
         },
-        { label: "Guidance", items: [policy, { title: "Past Bulletins", href: "/bulletins", icon: LibraryBig }, practice] },
+        { label: "Guidance", items: [policy, { title: "Bulletins & Copies", href: "/bulletins", icon: LibraryBig }, practice] },
       ];
     case "COMMITTEE_MEMBER":
       // A committee member's Home is the list of programmes to read.
@@ -148,7 +149,7 @@ function navFor(role: UserRole): NavGroup[] {
           label: "Bulletin",
           items: [
             { title: "Bulletin Edition", href: "/edition", icon: Newspaper },
-            { title: "Past Bulletins", href: "/bulletins", icon: LibraryBig },
+            { title: "Bulletins & Copies", href: "/bulletins", icon: LibraryBig },
           ],
         },
         { label: "Guidance", items: [policy, practice] },

@@ -63,6 +63,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const { id } = await params;
     const body = await request.json();
     const { name, code, description } = body;
+    // DAP, December 2, 2026: the college the school belongs to (empty: none).
+    const collegeName =
+      body.collegeName === undefined ? undefined : typeof body.collegeName === "string" && body.collegeName.trim() ? body.collegeName.trim().slice(0, 120) : null;
 
     const school = await prisma.school.update({
       where: { id },
@@ -70,6 +73,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         ...(name && { name }),
         ...(code && { code: code.toUpperCase() }),
         ...(description !== undefined && { description }),
+        ...(collegeName !== undefined && { collegeName }),
       },
     });
     await recordActivity({
