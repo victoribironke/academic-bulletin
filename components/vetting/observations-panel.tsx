@@ -143,7 +143,8 @@ export function ObservationsPanel({ submissionId, defaultSection }: { submission
   );
 
   return (
-    <section aria-labelledby={`${submissionId}-observations`} className="space-y-3 rounded-md border border-dashed p-3">
+    // @container: in the programme page's narrow rail the fields stack; with room they sit side by side.
+    <section aria-labelledby={`${submissionId}-observations`} className="@container space-y-3 rounded-md border border-dashed p-3">
       <div>
         <h2 id={`${submissionId}-observations`} className="flex items-center gap-2 text-sm font-semibold">
           <Eye className="size-4" aria-hidden="true" /> DAP observations ({open.length} open)
@@ -152,7 +153,7 @@ export function ObservationsPanel({ submissionId, defaultSection }: { submission
           Only Academic Planning sees these, unless you share one as early advice. Noting one changes nothing in the draft; bring them to vetting.
         </p>
       </div>
-      <div className="grid gap-2 sm:grid-cols-[14rem_1fr]">
+      <div className="grid gap-2 @[34rem]:grid-cols-[14rem_1fr]">
         <div className="space-y-1">
           <Label htmlFor={`${submissionId}-observation-section`} className="text-xs">
             About

@@ -76,6 +76,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { formatDate, formatTime } from "@/lib/dates/format";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { JourneyStrip } from "@/components/submissions/journey-strip";
+import { ProgrammeRail, RailGroup } from "@/components/submissions/programme-rail";
 import { LateReopen, tomorrowInLagos } from "@/components/submissions/late-reopen";
 import { EmptyState } from "@/components/shared/states";
 import { cn } from "@/lib/utils";
@@ -1223,159 +1224,6 @@ export default function SubmissionDetailPage({
         submissionId={submission.id}
         refreshKey={`${submission.currentPhase}:${submission.status}:${submission.phaseTransitions?.length ?? 0}`}
       />
-      {/* Stage 3: the Super Administrator alone reopens a Consolidated programme for a late need. */}
-      {currentUser?.role === "SUPER_ADMIN" &&
-        !currentUser.viewAs &&
-        submission.status === "APPROVED" &&
-        (submission.workflow?.edition?.phase ?? 6) <= 6 && (
-          <LateReopen submissionId={submission.id} programme={submission.programme.name} onDone={() => void fetchSubmission()} />
-        )}
-      {/* D6: the School Board approval on record. */}
-      {schoolBoardRecords.length > 0 && (
-        <ul className="space-y-1 text-sm text-muted-foreground" aria-label="School Board approvals">
-          {schoolBoardRecords.map((record) => (
-            <li key={record.id}>
-              Approved by the School Board: meeting of{" "}
-              {new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date(record.meetingDate!))}
-              {record.reference ? `, minute ${record.reference}` : ""} ({record.performedBy.firstName} {record.performedBy.lastName}, {formatDate(record.transitionedAt)})
-              {record.minutesFileKey && (
-                <>
-                  {" · "}
-                  <a className="text-primary underline-offset-2 hover:underline" href={`/api/submissions/${submission.id}/school-board-minutes?transition=${record.id}`} target="_blank" rel="noreferrer">
-                    Minutes (PDF)
-                  </a>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* D7: Academic Planning allows a Dean's return after DCP2. */}
-      {/* Calendar exceptions are the Super Administrator's (site restructure, Stage 2). */}
-      {currentUser?.role === "SUPER_ADMIN" && returnRules && (
-        <LateReturnControl
-          submissionId={submission.id}
-          allowedAt={returnRules.lateReturnAllowed ? (submission.lateReturnAllowedAt ?? null) : null}
-          closedMessage={returnRules.closed}
-          onChanged={fetchSubmission}
-        />
-      )}
-      {/* C3: this programme's deadline, next to the phase steps. */}
-      <ProgrammeCountdown submissionId={submission.id} />
-
-      {/* F2: what is still open before Submit, from the checks (F1). */}
-      <ReadinessPanel
-        submissionId={submission.id}
-        refreshKey={String(lastSavedAt?.getTime() ?? 0)}
-        canEdit={canEdit}
-        onGoToSection={setActiveSection}
-      />
-
-      {/* A2: a draft of an archived cycle opens read-only. */}
-      {submission.cycle?.archivedAt && (
-        <Alert>
-          <Archive className="h-4 w-4" />
-          <AlertDescription>
-            This draft belongs to {submission.cycle.name}
-            {submission.cycle.isTest ? ", a TEST cycle," : ","} which is in the Archive. It is
-            read-only; restore the cycle from the Archive to work on it.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* D4: overrides are flagged on the programme. */}
-      {overrides.length > 0 && (
-        <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
-          <AlertTriangle className="size-4" />
-          <AlertDescription className="text-inherit">
-            <p className="font-medium">
-              {overrides.length === 1 ? "1 phase override" : `${overrides.length} phase overrides`} on this
-              programme
-            </p>
-            <ul className="mt-1 space-y-1 text-sm">
-              {overrides.map((t) => (
-                <li key={t.id}>
-                  {t.performedBy.firstName} {t.performedBy.lastName} acted on Phase {t.fromPhase} on{" "}
-                  {formatDate(t.transitionedAt)}: {t.phaseOverride?.reason}
-                </li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* Revision requested: show the reviewer's remarks up front */}
-      {submission.status === "CORRECTIONS_REQUIRED" && latestSendBack && (
-        <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
-          <AlertTriangle className="size-4" />
-          <AlertDescription className="text-inherit">
-            <p className="font-medium">
-              Revision requested by {latestSendBack.performedBy.firstName}{" "}
-              {latestSendBack.performedBy.lastName} on{" "}
-              {formatDate(latestSendBack.transitionedAt)}
-            </p>
-            {latestSendBack.remarks && !revisionComments.some((comment) => comment.status === "OPEN") && (
-              <p className="mt-1 whitespace-pre-wrap">{latestSendBack.remarks}</p>
-            )}
-            {canSubmit && (
-              <p className="mt-2 text-sm">
-                Make the changes, then use <strong>{submitActionLabel}</strong> to send it onward.
-              </p>
-            )}
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* D7: the Dean's revision items, with the turnaround countdown. */}
-      <RevisionItemsList
-        items={revisionComments}
-        canMarkDone={canEdit}
-        canVerify={submission.status === "IN_REVIEW" && canApprove}
-        onAction={(itemId, action, note) => void handleRevisionAction(itemId, action, note)}
-        onOpenSection={setActiveSection}
-      />
-
-      {/* N2, widened in Stage 3: while a send-back is open, only the flagged sections can change. */}
-      {(submission.currentPhase === 4 || submission.currentPhase === 1) && submission.status === "CORRECTIONS_REQUIRED" && canEdit && revisionComments.length > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {submission.currentPhase === 1 ? "While the Dean's return is open, only the flagged sections can change:" : "At Departmental Revision only the flagged sections can change:"}{" "}
-          {[...new Set(revisionComments.map((comment) => sections.find((section) => section.key === comment.section)?.title ?? comment.section))].join(", ")}.
-        </p>
-      )}
-
-      {/* N3: what changed since the return, item by item. */}
-      {latestSendBack && (submission.status === "IN_REVIEW" || submission.status === "CORRECTIONS_REQUIRED") && (
-        <ChangesSinceReturn
-          submissionId={submission.id}
-          refreshKey={`${submission.status}:${submission.phaseTransitions?.length ?? 0}:${lastSavedAt?.getTime() ?? 0}`}
-          heading={submission.status === "IN_REVIEW" ? "What changed since the return" : "Your changes since the return"}
-        />
-      )}
-
-      {/* N1: the vetting checklist, while in vetting or revision. */}
-      {/* December 2, 2026: officers can fill the checklist in provisionally from drafting on. */}
-      {isAcademicPlanning && (submission.workflow?.vetting || submission.currentPhase <= 2) && <VettingPanel submissionId={submission.id} />}
-
-      {/* DAP officers' private observations, from drafting on; the department never sees them. */}
-      {isAcademicPlanning && submission.currentPhase <= 5 && <ObservationsPanel submissionId={submission.id} defaultSection={activeSection} />}
-      {/* Decision 6: DAP's early advice, quietly, on the section the department is working on. */}
-      {!isAcademicPlanning && submission.currentPhase <= 2 && <EarlyAdviceNotes submissionId={submission.id} section={activeSection} />}
-
-      {/* R5: the final sign-off by the Head and the Dean, in Consolidation and Sign-off. */}
-      {submission.currentPhase === 5 && submission.status === "IN_REVIEW" && (
-        <FinalSignOff submissionId={submission.id} onSigned={fetchSubmission} />
-      )}
-
-      {/* Read-only banner for departmental users outside their assignment. */}
-      {["HOD", "PROGRAMME_COORDINATOR"].includes(currentUser?.role || "") &&
-        !isAssignedSubmission && (
-        <Alert>
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            This submission is outside your assigned department or programme. This view is read-only.
-          </AlertDescription>
-        </Alert>
-      )}
 
       {/* Action Bar */}
       <div className="sticky top-14 z-10 -mx-1 rounded-lg border bg-card/95 px-3 py-2.5 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/85">
@@ -1597,189 +1445,354 @@ export default function SubmissionDetailPage({
           </div>
       </div>
 
-      {/* Main Content */}
-      <div className="grid gap-4 lg:grid-cols-[15rem_1fr]">
-        {/* Section navigation */}
-        <nav aria-label="Bulletin sections" className="lg:sticky lg:top-32 lg:self-start">
-          <div className="lg:hidden">
-            <Label htmlFor="section-select" className="sr-only">
-              Section
-            </Label>
-            <Select value={activeSection} onValueChange={setActiveSection}>
-              <SelectTrigger id="section-select" className="w-full bg-card">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {sections.map((section, index) => (
-                  <SelectItem key={section.key} value={section.key}>
-                    {index + 1}. {section.title}
-                    {sectionMarkWords(sectionMarks?.[section.key])}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <ol className="hidden space-y-0.5 rounded-lg border bg-card p-2 lg:block">
-            {sections.map((section, index) => {
-              const Icon = section.icon;
-              const active = section.key === activeSection;
-              return (
-                <li key={section.key}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveSection(section.key)}
-                    aria-current={active ? "step" : undefined}
-                    className={cn(
-                      "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      active
-                        ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "flex size-6 shrink-0 items-center justify-center rounded-md text-xs",
-                        active ? "bg-primary text-primary-foreground" : "bg-muted",
-                      )}
-                    >
-                      {index + 1}
-                    </span>
-                    <Icon className="size-4 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">{section.title}</span>
-                    {/* G4: a tick, an amber dot, or a red number (to fix plus open comments). */}
-                    <SectionMarkIcon mark={sectionMarks?.[section.key]} />
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+      {/* Stage 4 (site restructure): the sections on the left, the editor in the centre, and this
+          programme's deadline, checks and notices in a slim rail on the right. With less than about
+          70rem of room the rail moves above the editor, so the course tables keep their width. */}
+      <div className="@container">
+        <div className="grid gap-4 [grid-template-areas:'rail'_'nav'_'main'] lg:@max-[70rem]:grid-cols-[14rem_minmax(0,1fr)] lg:@max-[70rem]:[grid-template-areas:'nav_rail'_'nav_main'] @min-[70rem]:grid-cols-[14rem_minmax(0,1fr)_18rem] @min-[70rem]:[grid-template-areas:'nav_main_rail']">
+            {/* Section navigation */}
+            <nav aria-label="Bulletin sections" className="[grid-area:nav] lg:sticky lg:top-32 lg:self-start">
+              <div className="lg:hidden">
+                <Label htmlFor="section-select" className="sr-only">
+                  Section
+                </Label>
+                <Select value={activeSection} onValueChange={setActiveSection}>
+                  <SelectTrigger id="section-select" className="w-full bg-card">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sections.map((section, index) => (
+                      <SelectItem key={section.key} value={section.key}>
+                        {index + 1}. {section.title}
+                        {sectionMarkWords(sectionMarks?.[section.key])}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <ol className="hidden space-y-0.5 rounded-lg border bg-card p-2 lg:block">
+                {sections.map((section, index) => {
+                  const Icon = section.icon;
+                  const active = section.key === activeSection;
+                  return (
+                    <li key={section.key}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveSection(section.key)}
+                        aria-current={active ? "step" : undefined}
+                        className={cn(
+                          "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          active
+                            ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "flex size-6 shrink-0 items-center justify-center rounded-md text-xs",
+                            active ? "bg-primary text-primary-foreground" : "bg-muted",
+                          )}
+                        >
+                          {index + 1}
+                        </span>
+                        <Icon className="size-4 shrink-0" />
+                        <span className="min-w-0 flex-1 truncate">{section.title}</span>
+                        {/* G4: a tick, an amber dot, or a red number (to fix plus open comments). */}
+                        <SectionMarkIcon mark={sectionMarks?.[section.key]} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
 
-        {/* Editor Panel */}
-        <div className="min-w-0">
-          <Card>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <h3 className="font-semibold flex items-center gap-2">
-                      <SectionIcon className="h-5 w-5" />
-                      {currentSection?.title}
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      {currentSection?.description}
+          {/* The work: what the department must do now, then the editor. */}
+          <div className="min-w-0 space-y-4 [grid-area:main]">
+            {/* A2: a draft of an archived cycle opens read-only. */}
+            {submission.cycle?.archivedAt && (
+              <Alert>
+                <Archive className="h-4 w-4" />
+                <AlertDescription>
+                  This draft belongs to {submission.cycle.name}
+                  {submission.cycle.isTest ? ", a TEST cycle," : ","} which is in the Archive. It is
+                  read-only; restore the cycle from the Archive to work on it.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {/* Read-only banner for departmental users outside their assignment. */}
+            {["HOD", "PROGRAMME_COORDINATOR"].includes(currentUser?.role || "") &&
+              !isAssignedSubmission && (
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  This submission is outside your assigned department or programme. This view is read-only.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {/* Revision requested: show the reviewer's remarks up front */}
+            {submission.status === "CORRECTIONS_REQUIRED" && latestSendBack && (
+              <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+                <AlertTriangle className="size-4" />
+                <AlertDescription className="text-inherit">
+                  <p className="font-medium">
+                    Revision requested by {latestSendBack.performedBy.firstName}{" "}
+                    {latestSendBack.performedBy.lastName} on{" "}
+                    {formatDate(latestSendBack.transitionedAt)}
+                  </p>
+                  {latestSendBack.remarks && !revisionComments.some((comment) => comment.status === "OPEN") && (
+                    <p className="mt-1 whitespace-pre-wrap">{latestSendBack.remarks}</p>
+                  )}
+                  {canSubmit && (
+                    <p className="mt-2 text-sm">
+                      Make the changes, then use <strong>{submitActionLabel}</strong> to send it onward.
                     </p>
-                  </div>
-                  {/* H6: a question about this section goes to the school's DAP officer. */}
-                  <div className="flex flex-col items-start gap-2 sm:max-w-sm sm:items-end">
-                    {/* H7: the AI helper; nothing changes until the person uses a suggestion. */}
-                    {canEdit && (
-                      <AiHelper
-                        key={`ai-${activeSection}`}
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {/* D7: the Dean's revision items, with the turnaround countdown. */}
+            <RevisionItemsList
+              items={revisionComments}
+              canMarkDone={canEdit}
+              canVerify={submission.status === "IN_REVIEW" && canApprove}
+              onAction={(itemId, action, note) => void handleRevisionAction(itemId, action, note)}
+              onOpenSection={setActiveSection}
+            />
+
+            {/* N2, widened in Stage 3: while a send-back is open, only the flagged sections can change. */}
+            {(submission.currentPhase === 4 || submission.currentPhase === 1) && submission.status === "CORRECTIONS_REQUIRED" && canEdit && revisionComments.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {submission.currentPhase === 1 ? "While the Dean's return is open, only the flagged sections can change:" : "At Departmental Revision only the flagged sections can change:"}{" "}
+                {[...new Set(revisionComments.map((comment) => sections.find((section) => section.key === comment.section)?.title ?? comment.section))].join(", ")}.
+              </p>
+            )}
+
+            {/* N3: what changed since the return, item by item. */}
+            {latestSendBack && (submission.status === "IN_REVIEW" || submission.status === "CORRECTIONS_REQUIRED") && (
+              <ChangesSinceReturn
+                submissionId={submission.id}
+                refreshKey={`${submission.status}:${submission.phaseTransitions?.length ?? 0}:${lastSavedAt?.getTime() ?? 0}`}
+                heading={submission.status === "IN_REVIEW" ? "What changed since the return" : "Your changes since the return"}
+              />
+            )}
+
+            {/* R5: the final sign-off by the Head and the Dean, in Consolidation and Sign-off. */}
+            {submission.currentPhase === 5 && submission.status === "IN_REVIEW" && (
+              <FinalSignOff submissionId={submission.id} onSigned={fetchSubmission} />
+            )}
+
+            {/* Editor Panel */}
+            <Card>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <h3 className="font-semibold flex items-center gap-2">
+                        <SectionIcon className="h-5 w-5" />
+                        {currentSection?.title}
+                      </h3>
+                      <p className="text-sm text-muted-foreground">
+                        {currentSection?.description}
+                      </p>
+                    </div>
+                    {/* H6: a question about this section goes to the school's DAP officer. */}
+                    <div className="flex flex-col items-start gap-2 sm:max-w-sm sm:items-end">
+                      {/* H7: the AI helper; nothing changes until the person uses a suggestion. */}
+                      {canEdit && (
+                        <AiHelper
+                          key={`ai-${activeSection}`}
+                          submissionId={id}
+                          section={activeSection}
+                          sectionTitle={currentSection?.title ?? activeSection}
+                          programmeName={submission.programme.name}
+                          philosophy={philosophy}
+                          comments={submission.comments.filter((comment) => comment.section === activeSection)}
+                          canEdit={canEdit}
+                          onApply={applyHelperText}
+                        />
+                      )}
+                      {/* G8: a department with several programmes copies a section's words. */}
+                      {canEdit && COPYABLE_SECTIONS[activeSection] && (
+                        <CopySection
+                          key={`copy-${activeSection}`}
+                          submissionId={id}
+                          section={activeSection}
+                          beforeCopy={async () => (hasChanges ? handleSave() : true)}
+                        />
+                      )}
+                      {/* H5: the section's short video, once DAP has recorded it. */}
+                      <SectionVideoLink section={activeSection} />
+                      <AskDap
+                        key={activeSection}
                         submissionId={id}
                         section={activeSection}
                         sectionTitle={currentSection?.title ?? activeSection}
-                        programmeName={submission.programme.name}
-                        philosophy={philosophy}
-                        comments={submission.comments.filter((comment) => comment.section === activeSection)}
-                        canEdit={canEdit}
-                        onApply={applyHelperText}
                       />
-                    )}
-                    {/* G8: a department with several programmes copies a section's words. */}
-                    {canEdit && COPYABLE_SECTIONS[activeSection] && (
-                      <CopySection
-                        key={`copy-${activeSection}`}
-                        submissionId={id}
-                        section={activeSection}
-                        beforeCopy={async () => (hasChanges ? handleSave() : true)}
-                      />
-                    )}
-                    {/* H5: the section's short video, once DAP has recorded it. */}
-                    <SectionVideoLink section={activeSection} />
-                    <AskDap
-                      key={activeSection}
-                      submissionId={id}
-                      section={activeSection}
-                      sectionTitle={currentSection?.title ?? activeSection}
-                    />
+                    </div>
                   </div>
-                </div>
-                <Separator />
+                  <Separator />
 
-                {/* Deans & HODs Section */}
-                {activeSection === "deans_hods" && <DeansHodsSection imageVerificationFeedback={imageVerificationFeedback} setImageVerificationFeedback={setImageVerificationFeedback} deanImageUrl={deanImageUrl} canEdit={canEdit} deanFileRef={deanFileRef} uploadRoleImage={uploadRoleImage} uploadingDean={uploadingDean} removePhoto={removePhoto} setDeanImageUrl={setDeanImageUrl} leaders={leaders} submission={submission} leaderPlaces={leaderPlaces} applyLeaders={applyLeaders} hodImageUrl={hodImageUrl} hodFileRef={hodFileRef} uploadingHod={uploadingHod} setHodImageUrl={setHodImageUrl} />}
+                  {/* Deans & HODs Section */}
+                  {activeSection === "deans_hods" && <DeansHodsSection imageVerificationFeedback={imageVerificationFeedback} setImageVerificationFeedback={setImageVerificationFeedback} deanImageUrl={deanImageUrl} canEdit={canEdit} deanFileRef={deanFileRef} uploadRoleImage={uploadRoleImage} uploadingDean={uploadingDean} removePhoto={removePhoto} setDeanImageUrl={setDeanImageUrl} leaders={leaders} submission={submission} leaderPlaces={leaderPlaces} applyLeaders={applyLeaders} hodImageUrl={hodImageUrl} hodFileRef={hodFileRef} uploadingHod={uploadingHod} setHodImageUrl={setHodImageUrl} />}
 
-                {/* Staff, Course Structure and Course Details save on their own.
-                    Once opened they stay mounted (just hidden) so switching
-                    sections doesn't throw away rows that haven't been saved. */}
-                {/* Staff Directory Section */}
-                {visitedSections.has("staff") && (
-                  <div hidden={activeSection !== "staff"}>
-                    <StaffTable
+                  {/* Staff, Course Structure and Course Details save on their own.
+                      Once opened they stay mounted (just hidden) so switching
+                      sections doesn't throw away rows that haven't been saved. */}
+                  {/* Staff Directory Section */}
+                  {visitedSections.has("staff") && (
+                    <div hidden={activeSection !== "staff"}>
+                      <StaffTable
+                        departmentId={submission.programme.department.id}
+                        disabled={!canEdit}
+                        readOnlyReason={
+                          !isAssignedSubmission
+                            ? "You can only edit staff in your own department."
+                            : !["DRAFT", "CORRECTIONS_REQUIRED"].includes(
+                                  submission.status,
+                                )
+                              ? "Staff entries can only be changed while the submission is a draft or has been returned for revision."
+                              : "Your role does not have permission to edit staff entries."
+                        }
+                      />
+                    </div>
+                  )}
+
+                  {/* Programme Overview Section */}
+                  {activeSection === "overview" && <OverviewSection vision={vision} canEdit={canEdit} setVision={setVision} setHasChanges={setHasChanges} mission={mission} setMission={setMission} philosophy={philosophy} checkPhilosophyGrace={checkPhilosophyGrace} graceCheckingPhilosophy={graceCheckingPhilosophy} isPhilosophyValid={isPhilosophyValid} philosophyWordCount={philosophyWordCount} setPhilosophy={setPhilosophy} gracePhilosophyResult={gracePhilosophyResult} setGracePhilosophyResult={setGracePhilosophyResult} gracePhilosophyError={gracePhilosophyError} setGracePhilosophyError={setGracePhilosophyError} applyPhilosophyGraceSuggestion={applyPhilosophyGraceSuggestion} objectives={objectives} updateListItem={updateListItem} setObjectives={setObjectives} removeListItem={removeListItem} addListItem={addListItem} uniqueFeatures={uniqueFeatures} setUniqueFeatures={setUniqueFeatures} employability={employability} setEmployability={setEmployability} />}
+
+                  {/* Admission Requirements Section */}
+                  {activeSection === "admission" && <AdmissionSection utmeRequirements={utmeRequirements} canEdit={canEdit} setUtmeRequirements={setUtmeRequirements} setHasChanges={setHasChanges} directEntryRequirements={directEntryRequirements} setDirectEntryRequirements={setDirectEntryRequirements} transferRequirements={transferRequirements} setTransferRequirements={setTransferRequirements} minimumDuration={minimumDuration} setMinimumDuration={setMinimumDuration} />}
+
+                  {/* Graduation Requirements Section */}
+                  {activeSection === "graduation" && <GraduationSection graduationRequirements={graduationRequirements} canEdit={canEdit} setGraduationRequirements={setGraduationRequirements} setHasChanges={setHasChanges} minimumCGPA={minimumCGPA} setMinimumCGPA={setMinimumCGPA} submission={submission} lastSavedAt={lastSavedAt} totalUnits={totalUnits} setTotalUnits={setTotalUnits} />}
+
+                  {/* Course Structure Section */}
+                  {visitedSections.has("courses") && (
+                    <div hidden={activeSection !== "courses"}>
+                    <CourseTable
+                      submissionId={submission.id}
                       departmentId={submission.programme.department.id}
+                      programmeDuration={submission.programme.duration || 4}
                       disabled={!canEdit}
-                      readOnlyReason={
-                        !isAssignedSubmission
-                          ? "You can only edit staff in your own department."
-                          : !["DRAFT", "CORRECTIONS_REQUIRED"].includes(
-                                submission.status,
-                              )
-                            ? "Staff entries can only be changed while the submission is a draft or has been returned for revision."
-                            : "Your role does not have permission to edit staff entries."
-                      }
+                      onValidationChange={(isValid, errors) => {
+                        if (!isValid) {
+                          setValidationErrors(errors);
+                        } else {
+                          setValidationErrors([]);
+                        }
+                      }}
                     />
-                  </div>
+                    </div>
+                  )}
+
+                  {/* Course Descriptions Section */}
+                  {visitedSections.has("descriptions") && (
+                    <div hidden={activeSection !== "descriptions"} className="space-y-4">
+                      {/* G2: courses given to lecturers, and the Head's decisions. */}
+                      <LecturerAssignments
+                        submissionId={submission.id}
+                        canDecide={currentUser?.role === "HOD" || currentUser?.role === "SUPER_ADMIN"}
+                      />
+                      <CourseDescriptionForm
+                        submissionId={submission.id}
+                        disabled={!canEdit}
+                      />
+                    </div>
+                  )}
+
+                  {/* Regulations & Changes Section */}
+                  {activeSection === "regulations" && <RegulationsSection regulations={regulations} canEdit={canEdit} regulationsVersion={regulationsVersion} setRegulations={setRegulations} setHasChanges={setHasChanges} summaryOfChanges={summaryOfChanges} id={id} setSummaryOfChanges={setSummaryOfChanges} setSummaryVersion={setSummaryVersion} summaryVersion={summaryVersion} />}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <ProgrammeRail className="min-w-0 [grid-area:rail] @min-[70rem]:sticky @min-[70rem]:top-32 @min-[70rem]:max-h-[calc(100dvh-9rem)] @min-[70rem]:self-start @min-[70rem]:overflow-y-auto @min-[70rem]:pr-1">
+            <RailGroup label="Where it stands">
+              {/* C3: this programme's deadline, now at the top of the rail (Stage 4). */}
+              <ProgrammeCountdown submissionId={submission.id} variant="rail" />
+              {/* F2: what is still open before Submit, from the checks (F1). */}
+              <ReadinessPanel
+                submissionId={submission.id}
+                refreshKey={String(lastSavedAt?.getTime() ?? 0)}
+                canEdit={canEdit}
+                onGoToSection={setActiveSection}
+              />
+              {/* Decision 6: DAP's early advice, quietly, on the section the department is working on. */}
+              {!isAcademicPlanning && submission.currentPhase <= 2 && <EarlyAdviceNotes submissionId={submission.id} section={activeSection} />}
+            </RailGroup>
+            <RailGroup title="Notices">
+              {/* D6: the School Board approval on record. */}
+              {schoolBoardRecords.length > 0 && (
+                <ul className="space-y-1 text-sm text-muted-foreground" aria-label="School Board approvals">
+                  {schoolBoardRecords.map((record) => (
+                    <li key={record.id}>
+                      Approved by the School Board: meeting of{" "}
+                      {new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date(record.meetingDate!))}
+                      {record.reference ? `, minute ${record.reference}` : ""} ({record.performedBy.firstName} {record.performedBy.lastName}, {formatDate(record.transitionedAt)})
+                      {record.minutesFileKey && (
+                        <>
+                          {" · "}
+                          <a className="text-primary underline-offset-2 hover:underline" href={`/api/submissions/${submission.id}/school-board-minutes?transition=${record.id}`} target="_blank" rel="noreferrer">
+                            Minutes (PDF)
+                          </a>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {/* D4: overrides are flagged on the programme. */}
+              {overrides.length > 0 && (
+                <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+                  <AlertTriangle className="size-4" />
+                  <AlertDescription className="text-inherit">
+                    <p className="font-medium">
+                      {overrides.length === 1 ? "1 phase override" : `${overrides.length} phase overrides`} on this
+                      programme
+                    </p>
+                    <ul className="mt-1 space-y-1 text-sm">
+                      {overrides.map((t) => (
+                        <li key={t.id}>
+                          {t.performedBy.firstName} {t.performedBy.lastName} acted on Phase {t.fromPhase} on{" "}
+                          {formatDate(t.transitionedAt)}: {t.phaseOverride?.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
+            </RailGroup>
+            <RailGroup title="Academic Planning">
+              {/* N1: the vetting checklist, while in vetting or revision. */}
+              {/* December 2, 2026: officers can fill the checklist in provisionally from drafting on. */}
+              {isAcademicPlanning && (submission.workflow?.vetting || submission.currentPhase <= 2) && <VettingPanel submissionId={submission.id} />}
+              {/* DAP officers' private observations, from drafting on; the department never sees them. */}
+              {isAcademicPlanning && submission.currentPhase <= 5 && <ObservationsPanel submissionId={submission.id} defaultSection={activeSection} />}
+            </RailGroup>
+            <RailGroup title="Super Administrator">
+              {/* Stage 3: the Super Administrator alone reopens a Consolidated programme for a late need. */}
+              {currentUser?.role === "SUPER_ADMIN" &&
+                !currentUser.viewAs &&
+                submission.status === "APPROVED" &&
+                (submission.workflow?.edition?.phase ?? 6) <= 6 && (
+                  <LateReopen submissionId={submission.id} programme={submission.programme.name} onDone={() => void fetchSubmission()} />
                 )}
-
-                {/* Programme Overview Section */}
-                {activeSection === "overview" && <OverviewSection vision={vision} canEdit={canEdit} setVision={setVision} setHasChanges={setHasChanges} mission={mission} setMission={setMission} philosophy={philosophy} checkPhilosophyGrace={checkPhilosophyGrace} graceCheckingPhilosophy={graceCheckingPhilosophy} isPhilosophyValid={isPhilosophyValid} philosophyWordCount={philosophyWordCount} setPhilosophy={setPhilosophy} gracePhilosophyResult={gracePhilosophyResult} setGracePhilosophyResult={setGracePhilosophyResult} gracePhilosophyError={gracePhilosophyError} setGracePhilosophyError={setGracePhilosophyError} applyPhilosophyGraceSuggestion={applyPhilosophyGraceSuggestion} objectives={objectives} updateListItem={updateListItem} setObjectives={setObjectives} removeListItem={removeListItem} addListItem={addListItem} uniqueFeatures={uniqueFeatures} setUniqueFeatures={setUniqueFeatures} employability={employability} setEmployability={setEmployability} />}
-
-                {/* Admission Requirements Section */}
-                {activeSection === "admission" && <AdmissionSection utmeRequirements={utmeRequirements} canEdit={canEdit} setUtmeRequirements={setUtmeRequirements} setHasChanges={setHasChanges} directEntryRequirements={directEntryRequirements} setDirectEntryRequirements={setDirectEntryRequirements} transferRequirements={transferRequirements} setTransferRequirements={setTransferRequirements} minimumDuration={minimumDuration} setMinimumDuration={setMinimumDuration} />}
-
-                {/* Graduation Requirements Section */}
-                {activeSection === "graduation" && <GraduationSection graduationRequirements={graduationRequirements} canEdit={canEdit} setGraduationRequirements={setGraduationRequirements} setHasChanges={setHasChanges} minimumCGPA={minimumCGPA} setMinimumCGPA={setMinimumCGPA} submission={submission} lastSavedAt={lastSavedAt} totalUnits={totalUnits} setTotalUnits={setTotalUnits} />}
-
-                {/* Course Structure Section */}
-                {visitedSections.has("courses") && (
-                  <div hidden={activeSection !== "courses"}>
-                  <CourseTable
-                    submissionId={submission.id}
-                    departmentId={submission.programme.department.id}
-                    programmeDuration={submission.programme.duration || 4}
-                    disabled={!canEdit}
-                    onValidationChange={(isValid, errors) => {
-                      if (!isValid) {
-                        setValidationErrors(errors);
-                      } else {
-                        setValidationErrors([]);
-                      }
-                    }}
-                  />
-                  </div>
-                )}
-
-                {/* Course Descriptions Section */}
-                {visitedSections.has("descriptions") && (
-                  <div hidden={activeSection !== "descriptions"} className="space-y-4">
-                    {/* G2: courses given to lecturers, and the Head's decisions. */}
-                    <LecturerAssignments
-                      submissionId={submission.id}
-                      canDecide={currentUser?.role === "HOD" || currentUser?.role === "SUPER_ADMIN"}
-                    />
-                    <CourseDescriptionForm
-                      submissionId={submission.id}
-                      disabled={!canEdit}
-                    />
-                  </div>
-                )}
-
-                {/* Regulations & Changes Section */}
-                {activeSection === "regulations" && <RegulationsSection regulations={regulations} canEdit={canEdit} regulationsVersion={regulationsVersion} setRegulations={setRegulations} setHasChanges={setHasChanges} summaryOfChanges={summaryOfChanges} id={id} setSummaryOfChanges={setSummaryOfChanges} setSummaryVersion={setSummaryVersion} summaryVersion={summaryVersion} />}
-              </div>
-            </CardContent>
-          </Card>
+              {/* D7: Academic Planning allows a Dean's return after DCP2. */}
+              {/* Calendar exceptions are the Super Administrator's (site restructure, Stage 2). */}
+              {currentUser?.role === "SUPER_ADMIN" && returnRules && (
+                <LateReturnControl
+                  submissionId={submission.id}
+                  allowedAt={returnRules.lateReturnAllowed ? (submission.lateReturnAllowedAt ?? null) : null}
+                  closedMessage={returnRules.closed}
+                  onChanged={fetchSubmission}
+                />
+              )}
+            </RailGroup>
+          </ProgrammeRail>
         </div>
       </div>
       {/* Approve / send back dialog */}

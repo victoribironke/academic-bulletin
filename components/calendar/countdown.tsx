@@ -162,11 +162,31 @@ export function CountdownCard({ countdown, title, className }: { countdown: Coun
   );
 }
 
-/** One programme's deadline, in its header next to the phase steps. */
-export function ProgrammeCountdown({ submissionId }: { submissionId: string }) {
+/**
+ * One programme's deadline. "rail" is the stacked card at the top of the
+ * programme page's right-hand rail (site restructure, Stage 4); "bar" is the
+ * one-line strip.
+ */
+export function ProgrammeCountdown({ submissionId, variant = "bar" }: { submissionId: string; variant?: "bar" | "rail" }) {
   const deadlines = useDeadlines(submissionId);
   const countdown = deadlines?.programme;
   if (!countdown) return null;
+  if (variant === "rail") {
+    return (
+      <section aria-label={`This programme's deadline: ${countdown.label}`} className="rounded-lg border bg-card p-3 text-sm">
+        <div className="flex items-start justify-between gap-2">
+          <p className="flex min-w-0 items-center gap-1.5 font-medium">
+            <CalendarClock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {countdown.label}
+          </p>
+          <DeadlineStatusPill countdown={countdown} />
+        </div>
+        <p className="mt-1 text-lg font-semibold leading-tight">{countdown.headline}</p>
+        <p className="text-muted-foreground">{countdown.extendedLine ?? countdown.dueLine}</p>
+        {countdown.nextLine && <p className="mt-1 text-xs text-muted-foreground">{countdown.nextLine}</p>}
+      </section>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-card px-4 py-2 text-sm">
       <CalendarClock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

@@ -75,7 +75,8 @@ export function VettingPanel({ submissionId, onSaved }: { submissionId: string; 
   };
 
   return (
-    <section aria-labelledby={`${submissionId}-vetting`} className="space-y-3 rounded-md border p-3">
+    // @container: in the programme page's narrow rail the rows stack; with room they sit in three columns.
+    <section aria-labelledby={`${submissionId}-vetting`} className="@container space-y-3 rounded-md border p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 id={`${submissionId}-vetting`} className="flex items-center gap-2 text-sm font-semibold">
@@ -98,7 +99,7 @@ export function VettingPanel({ submissionId, onSaved }: { submissionId: string; 
         {data.items.map((item) => {
           const entry = draft.checklist[item.key] ?? { status: null, note: "" };
           return (
-            <li key={item.key} className="grid gap-2 rounded border p-2 sm:grid-cols-[12rem_10rem_1fr]">
+            <li key={item.key} className="grid gap-2 rounded border p-2 @[38rem]:grid-cols-[12rem_10rem_1fr]">
               <div>
                 <p className="text-sm font-medium">{item.label}</p>
                 <p className="text-xs text-muted-foreground">{item.hint}</p>
