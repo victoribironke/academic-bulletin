@@ -1,37 +1,59 @@
 /**
- * Task N2 (Appendix B, Phase 4): at Departmental Revision the Head of
- * Department edits the flagged items only. A change to a section no
- * revision item names is refused, with the sections that may change.
+ * Task N2 (Appendix B, Phase 4), widened in the site restructure, Stage 3
+ * (December 2, 2026): while a programme is sent back, the department edits
+ * the flagged items only. That holds for a Dean's return from School Board
+ * Harmonisation, Academic Planning's request for revision, and the Super
+ * Administrator's late reopening. A change to a section no revision item
+ * names is refused, with the sections that may change.
  */
 import prisma from "@/lib/prisma";
 import { SECTION_TITLES } from "@/lib/submissions/section-titles";
 import { FIELD_SECTIONS } from "@/lib/submissions/field-sections";
 
-/** The sections DAP's latest request flagged, while the department is revising; null otherwise. */
-export async function flaggedSections(submissionId: string): Promise<Set<string> | null> {
+/** Send-backs whose revision items limit what the department may change. */
+const SEND_BACK_ACTIONS = ["RETURN", "REJECT", "REOPEN"];
+
+type FlaggedScope = { sections: Set<string>; by: "DEAN" | "DAP" };
+
+/** The sections the open send-back flagged, and who sent it; null when nothing limits the department. */
+export async function flaggedScope(submissionId: string): Promise<FlaggedScope | null> {
   const submission = await prisma.submission.findUnique({ where: { id: submissionId }, select: { currentPhase: true, status: true } });
-  if (!submission || submission.currentPhase !== 4 || submission.status !== "CORRECTIONS_REQUIRED") return null;
-  const request = await prisma.phaseTransition.findFirst({
-    where: { submissionId, action: "REJECT", toPhase: 4 },
+  if (!submission || submission.status !== "CORRECTIONS_REQUIRED" || ![1, 4].includes(submission.currentPhase)) return null;
+  const sendBack = await prisma.phaseTransition.findFirst({
+    where: { submissionId, toPhase: submission.currentPhase, action: { in: SEND_BACK_ACTIONS } },
     orderBy: { transitionedAt: "desc" },
     select: { id: true },
   });
-  if (!request) return null;
-  const items = await prisma.comment.findMany({ where: { submissionId, type: "REVISION", transitionId: request.id }, select: { section: true } });
-  return new Set(items.map((item) => item.section).filter((section): section is string => Boolean(section)));
+  if (!sendBack) return null;
+  const items = await prisma.comment.findMany({ where: { submissionId, type: "REVISION", transitionId: sendBack.id }, select: { section: true } });
+  // A return from before items were required (or without any) limits nothing.
+  if (items.length === 0) return null;
+  return {
+    sections: new Set(items.map((item) => item.section).filter((section): section is string => Boolean(section))),
+    by: submission.currentPhase === 1 ? "DEAN" : "DAP",
+  };
+}
+
+/** The sections the open send-back flagged, while the department is revising; null otherwise. */
+export async function flaggedSections(submissionId: string): Promise<Set<string> | null> {
+  return (await flaggedScope(submissionId))?.sections ?? null;
 }
 
 /** The refusal for changing these sections now, or null when they may change. */
 export async function revisionScopeBlock(submissionId: string, sections: string[]): Promise<string | null> {
   if (sections.length === 0) return null;
-  const flagged = await flaggedSections(submissionId);
-  if (!flagged) return null;
-  const outside = [...new Set(sections)].filter((section) => !flagged.has(section));
+  const scope = await flaggedScope(submissionId);
+  if (!scope) return null;
+  const outside = [...new Set(sections)].filter((section) => !scope.sections.has(section));
   if (outside.length === 0) return null;
-  const allowed = [...flagged].map((section) => SECTION_TITLES[section] ?? section).join(", ");
-  return `At Departmental Revision only the sections Academic Planning flagged can change (${allowed || "none"}). ${outside
+  const allowed = [...scope.sections].map((section) => SECTION_TITLES[section] ?? section).join(", ");
+  const opening =
+    scope.by === "DEAN"
+      ? `While the Dean's return is open, only the sections the Dean flagged can change (${allowed || "none"}).`
+      : `At Departmental Revision only the sections Academic Planning flagged can change (${allowed || "none"}).`;
+  return `${opening} ${outside
     .map((section) => SECTION_TITLES[section] ?? section)
-    .join(", ")} ${outside.length === 1 ? "isn't" : "aren't"} one of them; ask DAP if it must change.`;
+    .join(", ")} ${outside.length === 1 ? "isn't" : "aren't"} one of them; ask ${scope.by === "DEAN" ? "the Dean" : "DAP"} if it must change.`;
 }
 
 /** The draft sections a content save touches (programme fields, photos, regulations). */

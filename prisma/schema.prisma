@@ -952,6 +952,9 @@ model PhaseTransition {
   minutesFileKey String?
   // N1: the checks and the vetting checklist as they stood when DAP decided
   checkReport    Json?
+  // Stage 3 (December 2, 2026): when a send-back is due back (a Dean's
+  // return, DAP's request, Senate's referral or a late reopening)
+  dueAt          DateTime? @db.Date
 
   // Foreign Keys
   submissionId  String

@@ -180,6 +180,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           remarks,
           override: body.override,
           checkReport: await buildCheckReport(id),
+          // Stage 3: at Consolidation the officer may choose the due date.
+          dueDate: body.dueDate,
         });
         return NextResponse.json({ returned });
       } catch (error) {

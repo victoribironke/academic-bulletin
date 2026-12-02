@@ -75,7 +75,8 @@ import { COORDINATOR_SUBMIT_NOTE } from "@/lib/submissions/workflow";
 import { PageHeader } from "@/components/shared/page-header";
 import { formatDate, formatTime } from "@/lib/dates/format";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { PhaseTracker } from "@/components/shared/phase-tracker";
+import { JourneyStrip } from "@/components/submissions/journey-strip";
+import { LateReopen, tomorrowInLagos } from "@/components/submissions/late-reopen";
 import { EmptyState } from "@/components/shared/states";
 import { cn } from "@/lib/utils";
 import {
@@ -317,6 +318,9 @@ export default function SubmissionDetailPage({
   const [minutes, setMinutes] = useState<UploadedMinutes | null>(null);
   // D7: the revision items a Dean returns a programme with
   const [revisionItems, setRevisionItems] = useState<RevisionItemDraft[]>([blankRevisionItem()]);
+  // Stage 3: at Consolidation the officer may choose when the items are due back.
+  const [sendBackDue, setSendBackDue] = useState("");
+  const [tomorrowKey] = useState(() => tomorrowInLagos());
   // Approving past GRACE results that haven't passed (allowed roles only)
   const [graceOverrideOn, setGraceOverrideOn] = useState(false);
   const [graceOverrideReason, setGraceOverrideReason] = useState("");
@@ -841,6 +845,7 @@ export default function SubmissionDetailPage({
               minutesFileKey: minutes?.key ?? null,
             }),
           ...(withItems && { revisionItems }),
+          ...(action === "REJECT" && submission.currentPhase === 5 && sendBackDue && { dueDate: sendBackDue }),
           ...(action === "APPROVE" &&
             graceGate?.blocked &&
             approvingWithOverride && {
@@ -1213,7 +1218,18 @@ export default function SubmissionDetailPage({
         }
       />
 
-      <PhaseTracker currentPhase={submission.currentPhase} status={submission.status} edition={submission.workflow?.edition ?? null} />
+      {/* Stage 3: the journey strip, with the full history below it. */}
+      <JourneyStrip
+        submissionId={submission.id}
+        refreshKey={`${submission.currentPhase}:${submission.status}:${submission.phaseTransitions?.length ?? 0}`}
+      />
+      {/* Stage 3: the Super Administrator alone reopens a Consolidated programme for a late need. */}
+      {currentUser?.role === "SUPER_ADMIN" &&
+        !currentUser.viewAs &&
+        submission.status === "APPROVED" &&
+        (submission.workflow?.edition?.phase ?? 6) <= 6 && (
+          <LateReopen submissionId={submission.id} programme={submission.programme.name} onDone={() => void fetchSubmission()} />
+        )}
       {/* D6: the School Board approval on record. */}
       {schoolBoardRecords.length > 0 && (
         <ul className="space-y-1 text-sm text-muted-foreground" aria-label="School Board approvals">
@@ -1319,10 +1335,10 @@ export default function SubmissionDetailPage({
         onOpenSection={setActiveSection}
       />
 
-      {/* N2: at Departmental Revision only the flagged sections can change. */}
-      {submission.currentPhase === 4 && submission.status === "CORRECTIONS_REQUIRED" && canEdit && revisionComments.length > 0 && (
+      {/* N2, widened in Stage 3: while a send-back is open, only the flagged sections can change. */}
+      {(submission.currentPhase === 4 || submission.currentPhase === 1) && submission.status === "CORRECTIONS_REQUIRED" && canEdit && revisionComments.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          At Departmental Revision only the flagged sections can change:{" "}
+          {submission.currentPhase === 1 ? "While the Dean's return is open, only the flagged sections can change:" : "At Departmental Revision only the flagged sections can change:"}{" "}
           {[...new Set(revisionComments.map((comment) => sections.find((section) => section.key === comment.section)?.title ?? comment.section))].join(", ")}.
         </p>
       )}
@@ -1863,9 +1879,29 @@ export default function SubmissionDetailPage({
           {returningWithItems && reviewAction === "REJECT" && requestRules && (
             <>
               <RevisionItemsEditor idPrefix="request" items={revisionItems} onChange={setRevisionItems} disabled={isTransitioning} />
-              <p className="text-xs text-muted-foreground">
-                Due {requestRules.due}, the end of Departmental Revision. The check report and your vetting checklist are kept with this decision.
-              </p>
+              {submission.currentPhase === 5 ? (
+                <div className="space-y-1">
+                  <Label htmlFor="send-back-due" className="text-xs">
+                    Due back (optional)
+                  </Label>
+                  <Input
+                    id="send-back-due"
+                    type="date"
+                    value={sendBackDue}
+                    min={tomorrowKey}
+                    onChange={(event) => setSendBackDue(event.target.value)}
+                    className="h-8 w-48"
+                    disabled={isTransitioning}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Leave it empty for {requestRules.due}. The check report and your vetting checklist are kept with this decision.
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Due {requestRules.due}, the end of Departmental Revision. The check report and your vetting checklist are kept with this decision.
+                </p>
+              )}
             </>
           )}
           {returningWithItems && reviewAction === "RETURN" && returnRules && (

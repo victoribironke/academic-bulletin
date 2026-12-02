@@ -415,6 +415,8 @@ function SenateCard({ view, busy, step, upload }: { view: View; busy: string | n
   const [amendments, setAmendments] = useState<(typeof blankChange)[]>([]);
   const [referIds, setReferIds] = useState<string[]>([]);
   const [referReason, setReferReason] = useState("");
+  // Stage 3: when the referred programmes are due back.
+  const [referDue, setReferDue] = useState("");
   const pack = view.senatePack;
   const minutesFiles = view.files.filter((file) => file.kind === "SENATE_MINUTES");
   const chosenMinutes = minutesId ?? minutesFiles[0]?.id ?? null;
@@ -581,14 +583,19 @@ function SenateCard({ view, busy, step, upload }: { view: View; busy: string | n
               ))}
             </div>
             <Textarea className="mt-3" placeholder="What Senate asked for" value={referReason} onChange={(event) => setReferReason(event.target.value)} rows={2} aria-label="What Senate asked for" />
+            <label className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              Due back (optional)
+              <Input type="date" className="h-8 w-48" value={referDue} onChange={(event) => setReferDue(event.target.value)} aria-label="Due back" />
+            </label>
             <Button
               className="mt-2"
               variant="outline"
               disabled={busy !== null || referIds.length === 0}
               onClick={async () => {
-                if (await step("REFER_BACK", { submissionIds: referIds, reason: referReason }, "refer")) {
+                if (await step("REFER_BACK", { submissionIds: referIds, reason: referReason, ...(referDue && { dueDate: referDue }) }, "refer")) {
                   setReferIds([]);
                   setReferReason("");
+                  setReferDue("");
                 }
               }}
             >

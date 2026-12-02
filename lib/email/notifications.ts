@@ -138,6 +138,8 @@ const DECISION_LABELS: Record<string, string> = {
   APPROVE: "Approved",
   REJECT: "Revision requested",
   RETURN: "Returned to the previous phase",
+  // Stage 3: the Super Administrator's late reopening of a Consolidated programme.
+  REOPEN: "Reopened for a late need",
 };
 
 
@@ -212,11 +214,12 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
     `${t.performedBy.firstName} ${t.performedBy.lastName}`;
 
   // Deans: Department -> School hand-offs and work returned to the School.
-  // N2: the Dean is copied when Academic Planning requests revision.
+  // N2: the Dean is copied when Academic Planning requests revision, and
+  // (Stage 3) when a Consolidated programme is reopened.
   const schoolActions = transitions.filter(
     (t) =>
       (t.toPhase === 2 && (t.action === "SUBMIT" || t.action === "RETURN")) ||
-      (t.action === "REJECT" && t.fromPhase >= 3 && t.toPhase === 4),
+      ((t.action === "REJECT" || t.action === "REOPEN") && t.fromPhase >= 3 && t.toPhase === 4),
   );
   if (schoolActions.length > 0) {
     const schoolIds = [
@@ -237,12 +240,14 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
           dean.id !== t.performedById,
       );
       const returned = t.action === "RETURN";
-      const copied = t.action === "REJECT";
+      const copied = t.action === "REJECT" || t.action === "REOPEN";
       const item: DigestItem = {
         title: t.submission.programme.name,
         lines: [
           copied
-            ? `For your information: Academic Planning (${actorName(t)}) requested revision on ${formatDate(t.transitionedAt)}; the Head of Department has the items`
+            ? t.action === "REOPEN"
+              ? `For your information: ${actorName(t)} reopened this Consolidated programme for a late need on ${formatDate(t.transitionedAt)}; the Head of Department has the items`
+              : `For your information: Academic Planning (${actorName(t)}) requested revision on ${formatDate(t.transitionedAt)}; the Head of Department has the items`
             : returned
               ? `Returned to the School by ${actorName(t)} on ${formatDate(t.transitionedAt)}`
               : `${t.submission.programme.department.name} · submitted by ${actorName(t)} on ${formatDate(t.transitionedAt)}`,
@@ -407,7 +412,7 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
         ],
         remarks: t.remarks,
         link: submissionLink(t.submission.id),
-        needsAction: t.action === "REJECT" || t.action === "RETURN",
+        needsAction: t.action === "REJECT" || t.action === "RETURN" || t.action === "REOPEN",
       };
       for (const r of recipients) {
         if (r.id === t.performedById) continue; // don't tell people about their own actions

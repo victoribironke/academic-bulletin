@@ -813,10 +813,23 @@ async function replanPressPhases(tx: Prisma.TransactionClient, cycleId: string, 
   }
 }
 
+/** A referral's due date: optional, a calendar date after today. */
+function readReferralDueDate(value: unknown, now: Date): string | null {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(Date.parse(`${raw}T00:00:00Z`))) {
+    throw new EditionError("Give the due date as a calendar date.");
+  }
+  if (raw <= now.toISOString().slice(0, 10)) throw new EditionError("The due date must be after today.");
+  return raw;
+}
+
 async function referBack(context: Context, body: Body) {
   const { edition, cycle } = context;
   if (edition.senateRecordedAt) throw new EditionError("Senate's decision is recorded; programmes can't be referred back now.", 409);
   const reason = readReason(body.reason, REASON_MIN, "what Senate asked for");
+  // Stage 3: the Super Administrator sets when the referred programmes are due back.
+  const dueDate = readReferralDueDate(body.dueDate, context.now);
   const ids = Array.isArray(body.submissionIds) ? body.submissionIds.filter((id): id is string => typeof id === "string") : [];
   if (ids.length === 0) throw new EditionError("Choose the programmes Senate referred back.");
   const drafts = await prisma.submission.findMany({
@@ -833,6 +846,7 @@ async function referBack(context: Context, body: Body) {
           toPhase: SENATE_PHASE - 1,
           action: "RETURN",
           remarks: `Referred back by Senate: ${reason}`,
+          ...(dueDate && { dueAt: new Date(`${dueDate}T00:00:00.000Z`) }),
           actorRole: context.user.role,
           contentHash: await bulletinContentHash(tx, draft.id),
           ...(context.override && { phaseOverride: { reason: context.override, role: context.user.role } }),
@@ -851,8 +865,8 @@ async function referBack(context: Context, body: Body) {
       tx,
       context,
       "SENATE_REFERRED_BACK",
-      `Senate referred ${drafts.length} programme${drafts.length === 1 ? "" : "s"} back to Consolidation (${drafts.map((draft) => draft.programme.name).join(", ")}). ${reason}`,
-      { submissionIds: drafts.map((draft) => draft.id), reason },
+      `Senate referred ${drafts.length} programme${drafts.length === 1 ? "" : "s"} back to Consolidation (${drafts.map((draft) => draft.programme.name).join(", ")})${dueDate ? `, due back ${dueDate}` : ""}. ${reason}`,
+      { submissionIds: drafts.map((draft) => draft.id), reason, ...(dueDate && { dueDate }) },
     );
   });
   return { message: `${drafts.length} programme${drafts.length === 1 ? " is" : "s are"} back at Consolidation. Lock the Senate pack again once they are Consolidated.` };
