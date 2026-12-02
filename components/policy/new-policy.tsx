@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
+import { useUser } from "@/contexts/user-context";
 import { parseBlocks } from "@/lib/policy/markdown";
 import { formatDate, formatDateWithDay } from "@/lib/dates/format";
 import { cn } from "@/lib/utils";
@@ -347,6 +348,7 @@ function Composer({
   const [text, setText] = useState(edit?.proposedText ?? "");
   const [reason, setReason] = useState(edit?.reason ?? "");
   const [busy, setBusy] = useState(false);
+  const { currentUser } = useUser();
   const pick = (id: string) => {
     setSectionId(id);
     if (kind === "CHANGE" && !edit) setText(sections.find((section) => section.id === id)?.body ?? "");
@@ -359,7 +361,13 @@ function Composer({
       : await send("/api/policy/suggestions", "POST", { kind, sectionId: sectionId || null, title, text, reason });
     setBusy(false);
     if (!ok) return;
-    toast.success(edit ? "Suggestion updated." : "Suggestion sent. Your Dean sees it next.");
+    toast.success(
+      edit
+        ? "Suggestion updated."
+        : currentUser?.role === "HOD"
+          ? "Suggestion sent. Your Dean sees it next."
+          : "Suggestion sent. It is with Academic Planning for a decision.",
+    );
     onClose();
     onSaved();
   };
