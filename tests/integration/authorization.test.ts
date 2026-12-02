@@ -930,7 +930,7 @@ describe("route authorization", () => {
     }
   });
 
-  it("lets admins rename users and users rename themselves, but nothing more", async () => {
+  it("lets the Super Administrator rename users and users rename themselves, but nothing more", async () => {
     const patch = (id: string, body: object) =>
       updateUser(
         new NextRequest(`http://localhost/api/users/${id}`, {
@@ -941,8 +941,12 @@ describe("route authorization", () => {
         { params: Promise.resolve({ id }) },
       );
 
-    // An admin renames an HOD; spelling is kept as typed.
+    // December 2, 2026: an Academic Planning officer may not rename anyone.
     authState.userId = ids.admin;
+    expect((await patch(ids.hod, { firstName: "Refused" })).status).toBe(403);
+
+    // The Super Administrator renames an HOD; spelling is kept as typed.
+    authState.userId = ids.super;
     const renamed = await patch(ids.hod, { firstName: "  Seun ", lastName: "McDonald-O'Neil" });
     expect(renamed.status).toBe(200);
     expect(
@@ -7712,7 +7716,7 @@ describe("DAP's GRACE exemption (F4) and titles fixed for you (V15)", () => {
     );
   };
 
-  it("lets a course DAP exempts past the GRACE gate, with the reason logged", async () => {
+  it("lets no exemption past the GRACE gate at Submit (December 2, 2026)", async () => {
     const course = await prisma.course.findFirstOrThrow({ where: { submissionId, code: "RDY 101" } });
     await prisma.courseDescription.update({ where: { courseId: course.id }, data: { graceStatus: "NEEDS_REVISION", gracePass: false } });
     expect(await (await submit()).json()).toMatchObject({ code: "GRACE_COMPLIANCE_REQUIRED" });
@@ -7725,11 +7729,14 @@ describe("DAP's GRACE exemption (F4) and titles fixed for you (V15)", () => {
     expect((await exempt(ids.hod, reason)).status).toBe(403);
     // Site restructure, December 2, 2026: calendar exceptions, GRACE exemptions included, are the Super Administrator's.
     expect((await exempt(ids.admin, reason)).status).toBe(403);
-    expect((await exempt(ids.super, "too short")).status).toBe(400);
-    expect((await exempt(ids.super, reason)).status).toBe(200);
-    expect(await prisma.activityLog.count({ where: { entityId: submissionId, action: "GRACE_EXEMPTION_GRANTED" } })).toBe(1);
-    expect((await submit()).status).toBe(200);
+    const ended = await exempt(ids.super, reason);
+    expect(ended.status).toBe(410);
+    expect((await ended.json()).code).toBe("GRACE_EXEMPTIONS_ENDED");
+    // An exemption recorded before the change no longer lets the course through.
+    await prisma.graceExemption.create({ data: { courseId: course.id, reason, grantedById: ids.super } });
+    expect(await (await submit()).json()).toMatchObject({ code: "GRACE_COMPLIANCE_REQUIRED" });
 
+    // The Super Administrator may still take an old one off the record.
     authState.userId = ids.super;
     expect((await takeBackExemption(new Request("http://localhost", { method: "DELETE" }), { params: Promise.resolve({ id: course.id }) })).status).toBe(200);
     expect(await prisma.graceExemption.count({ where: { courseId: course.id } })).toBe(0);

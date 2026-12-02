@@ -179,11 +179,11 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       return refuse("Unauthorized: Only Admins can modify users.");
     }
 
-    // Site restructure, Stage 2 (December 2, 2026; decision 3): Academic
-    // Planning's officers correct names; a person's role, access and units
-    // are the Super Administrator's.
-    if (!isOwnNameChange && !onlyNames && requestingUser.role !== "SUPER_ADMIN") {
-      return refuse("Only the Super Administrator changes a person's role, access, school, department or programmes.");
+    // December 2, 2026 (replaces decision 3's split): every change to
+    // someone else's record on People and access is the Super
+    // Administrator's. Academic Planning's officers keep a read-only list.
+    if (!isOwnNameChange && requestingUser.role !== "SUPER_ADMIN") {
+      return refuse("Only the Super Administrator changes people's records on People and access.");
     }
 
     // 2. Get the target user to check their current tier

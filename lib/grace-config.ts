@@ -4,6 +4,14 @@ import type { UserRole } from "@prisma/client";
 export const GRACE_SUBMISSION_REQUIRED = true;
 
 /**
+ * Whether DAP may exempt a course from the GRACE gate (task F4). Off since
+ * December 2, 2026 (DAP): every course description and the philosophy pass
+ * GRACE before a Head can submit, with no exemptions. Exemptions recorded
+ * earlier stay on file but no longer count.
+ */
+export const GRACE_EXEMPTIONS_ALLOWED = false;
+
+/**
  * Who may approve a bulletin on although some of its GRACE results haven't
  * passed for the text as it stands (lib/submissions/grace-gate.ts). Every
  * override needs a written reason and is kept in the workflow ledger with the

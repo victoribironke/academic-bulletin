@@ -19,6 +19,8 @@ vi.mock("@/auth", () => {
 import prisma from "@/lib/prisma";
 import { POST as createSchool } from "@/app/api/schools/route";
 import { PATCH as editUser } from "@/app/api/users/[id]/route";
+import { POST as sendInvite } from "@/app/api/users/[id]/invite/route";
+import { GET as listUsers } from "@/app/api/users/route";
 import { POST as agentAction } from "@/app/api/agent/route";
 import { GET as readActivityLog } from "@/app/api/activity-log/route";
 import { GET as readArchive } from "@/app/api/archive/route";
@@ -84,16 +86,23 @@ describe("Director-level powers (site restructure, Stage 2)", () => {
     expect((await createSchool(json("/api/schools", "POST", { name: "School of Approvals", code: "ZDPX" }))).status).toBe(201);
   });
 
-  it("lets an officer correct a name, but leaves roles and units to the Super Administrator", async () => {
+  it("leaves every change on People and access to the Super Administrator", async () => {
     const params = { params: Promise.resolve({ id: ids.head }) };
     as(ids.officer);
-    expect((await editUser(json(`/api/users/${ids.head}`, "PATCH", { firstName: "Corrected" }), params)).status).toBe(200);
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: ids.head } })).firstName).toBe("Corrected");
-    const refused = await editUser(json(`/api/users/${ids.head}`, "PATCH", { role: "DEAN" }), params);
-    expect(refused.status).toBe(403);
-    expect((await refused.json()).error).toBe("Only the Super Administrator changes a person's role, access, school, department or programmes.");
+    const renamed = await editUser(json(`/api/users/${ids.head}`, "PATCH", { firstName: "Corrected" }), params);
+    expect(renamed.status).toBe(403);
+    expect((await renamed.json()).error).toBe("Only the Super Administrator changes people's records on People and access.");
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: ids.head } })).firstName).toBe("Some");
+    expect((await editUser(json(`/api/users/${ids.head}`, "PATCH", { role: "DEAN" }), params)).status).toBe(403);
     expect((await editUser(json(`/api/users/${ids.head}`, "PATCH", { departmentId: null }), params)).status).toBe(403);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: ids.head } })).role).toBe("HOD");
+    expect((await sendInvite(json(`/api/users/${ids.head}/invite`, "POST", {}), params)).status).toBe(403);
+    // An officer still reads the list.
+    expect((await listUsers()).status).toBe(200);
+
+    as(ids.super);
+    expect((await editUser(json(`/api/users/${ids.head}`, "PATCH", { firstName: "Corrected" }), params)).status).toBe(200);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: ids.head } })).firstName).toBe("Corrected");
   });
 
   it("lets an officer pause one desk, but only the Super Administrator pauses everyone", async () => {

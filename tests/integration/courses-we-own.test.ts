@@ -145,6 +145,18 @@ describe("Courses we own (B6)", () => {
     expect(body.courses.map((course: { code: string }) => course.code)).toEqual(["BU-ZOS 150", "ZOT 201", "ZOW 101", "ZOW 102"]);
   });
 
+  it("lists the General Education the programmes take beside the owned courses, read-only", async () => {
+    // Borrowing Studies (the other department, same school) takes BU-GST 999.
+    as(ids.dean);
+    const dean = await list();
+    expect(dean.body.generalEducation).toEqual([
+      expect.objectContaining({ code: "BU-GST 999", share: "BABCOCK", programmes: 1 }),
+    ]);
+    // Owning Studies doesn't, so its Head's list has none.
+    as(ids.hodOwners);
+    expect((await list()).body.generalEducation).toEqual([]);
+  });
+
   it("lets DAP pick any owner, the General Education desk or the courses with no owner", async () => {
     as(ids.admin);
     const desk = await list();

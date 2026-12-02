@@ -52,15 +52,40 @@ export type OwnedCourse = {
 
 export type OwnerChoice = { key: OwnerKey; name: string; count: number };
 
+/**
+ * A General Education course the department's (or school's) programmes take.
+ * Shown read-only beside the courses it owns (December 2, 2026: GST courses
+ * were missing from the Heads' and Deans' course listing).
+ */
+export type GeneralEducationRow = {
+  id: string;
+  code: string;
+  title: string;
+  units: number;
+  level: number;
+  semester: number | null;
+  /** NUC's General Studies count in the national 70%; Babcock's (BU-) in the 30%. */
+  share: "NUC" | "BABCOCK";
+  programmes: number;
+};
+
 export type CoursesWeOwn = {
   owner: { key: OwnerKey; name: string };
   canEdit: boolean;
   courses: OwnedCourse[];
   /** Administrators only: every owner, with how many courses each has. */
   owners?: OwnerChoice[];
+  /** A department's or school's list: the General Education its programmes take. */
+  generalEducation?: GeneralEducationRow[];
 };
 
-type Scope = { where: Prisma.MasterCourseWhereInput; owner: { key: OwnerKey; name: string }; canEdit: boolean };
+type Scope = {
+  where: Prisma.MasterCourseWhereInput;
+  owner: { key: OwnerKey; name: string };
+  canEdit: boolean;
+  /** The programmes whose General Education is listed with the owned courses. */
+  programmes?: Prisma.ProgrammeWhereInput;
+};
 
 async function scopeFor(user: ApiUser, requested: OwnerKey | null): Promise<Scope | null> {
   if (user.role === "ADMIN" || user.role === "SUPER_ADMIN") {
@@ -76,11 +101,20 @@ async function scopeFor(user: ApiUser, requested: OwnerKey | null): Promise<Scop
     const [kind, id] = key.split(":");
     if (kind === "dept" && id) {
       const department = await prisma.department.findUnique({ where: { id }, select: { name: true } });
-      return department ? { where: { ownerDeptId: id }, owner: { key, name: department.name }, canEdit: true } : null;
+      return department
+        ? { where: { ownerDeptId: id }, owner: { key, name: department.name }, canEdit: true, programmes: { departmentId: id } }
+        : null;
     }
     if (kind === "school" && id) {
       const school = await prisma.school.findUnique({ where: { id }, select: { name: true } });
-      return school ? { where: { ownerDeptId: null, ownerSchoolId: id }, owner: { key, name: school.name }, canEdit: true } : null;
+      return school
+        ? {
+            where: { ownerDeptId: null, ownerSchoolId: id },
+            owner: { key, name: school.name },
+            canEdit: true,
+            programmes: { department: { schoolId: id } },
+          }
+        : null;
     }
     return null;
   }
@@ -94,6 +128,7 @@ async function scopeFor(user: ApiUser, requested: OwnerKey | null): Promise<Scop
       where: { OR: [{ ownerDeptId: department.id }, { ownerDeptId: null, ownerSchoolId: department.schoolId }] },
       owner: { key: `dept:${department.id}`, name: department.name },
       canEdit: true,
+      programmes: { departmentId: department.id },
     };
   }
   if (user.role === "DEAN" && user.schoolId) {
@@ -103,6 +138,7 @@ async function scopeFor(user: ApiUser, requested: OwnerKey | null): Promise<Scop
       where: { OR: [{ ownerSchoolId: school.id }, { ownerDepartment: { schoolId: school.id } }] },
       owner: { key: `school:${school.id}`, name: school.name },
       canEdit: false,
+      programmes: { department: { schoolId: school.id } },
     };
   }
   return null;
@@ -159,10 +195,12 @@ export async function loadCoursesWeOwn(user: ApiUser, requested: OwnerKey | null
     },
     orderBy: [{ level: "asc" }, { code: "asc" }],
   });
+  const generalEducation = scope.programmes ? await generalEducationFor(scope.programmes) : undefined;
   return {
     owner: scope.owner,
     canEdit: scope.canEdit,
     ...(isAdministrator && { owners: await ownerChoices() }),
+    ...(generalEducation && { generalEducation }),
     courses: courses
       // A department's list leaves General Education to its desk (DEC8).
       .filter((course) => scope.owner.key === "ge" || !isGeneralEducationFamily(course.code))
@@ -207,4 +245,31 @@ export async function canWriteOwnedCourse(
   if (!course.ownerSchoolId) return false;
   const department = await prisma.department.findUnique({ where: { id: user.departmentId }, select: { schoolId: true } });
   return department?.schoolId === course.ownerSchoolId;
+}
+
+/** The General Education courses the given programmes take, by level and code. */
+export async function generalEducationFor(programmes: Prisma.ProgrammeWhereInput): Promise<GeneralEducationRow[]> {
+  const rows = await prisma.masterCourse.findMany({
+    where: { AND: [GENERAL_EDUCATION_WHERE, { programmeLinks: { some: { programme: programmes } } }] },
+    select: {
+      id: true,
+      code: true,
+      title: true,
+      units: true,
+      level: true,
+      semester: true,
+      _count: { select: { programmeLinks: { where: { programme: programmes } } } },
+    },
+    orderBy: [{ level: "asc" }, { semester: "asc" }, { code: "asc" }],
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    code: row.code,
+    title: row.title,
+    units: row.units,
+    level: row.level,
+    semester: row.semester,
+    share: row.code.startsWith("BU-") ? "BABCOCK" : "NUC",
+    programmes: row._count.programmeLinks,
+  }));
 }

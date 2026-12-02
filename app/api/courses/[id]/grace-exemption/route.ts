@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireApiUser } from "@/lib/api-auth";
 import { recordActivity } from "@/lib/activity-log";
-import { GRACE_OVERRIDE_REASON_LENGTH } from "@/lib/grace-config";
+import { GRACE_EXEMPTIONS_ALLOWED, GRACE_OVERRIDE_REASON_LENGTH } from "@/lib/grace-config";
 import { couldNot } from "@/lib/messages";
 
 type RouteParams = { params: Promise<{ id: string }> };
@@ -23,6 +23,13 @@ export async function POST(request: Request, { params }: RouteParams) {
     // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
     const auth = await requireApiUser(["SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
+    // December 2, 2026 (DAP): no exemptions from GRACE any more.
+    if (!GRACE_EXEMPTIONS_ALLOWED) {
+      return NextResponse.json(
+        { error: "GRACE exemptions have ended: every course description must pass GRACE before a Head can submit.", code: "GRACE_EXEMPTIONS_ENDED" },
+        { status: 410 },
+      );
+    }
     const { id } = await params;
     const row = await course(id);
     if (!row) return NextResponse.json({ error: "Course not found" }, { status: 404 });

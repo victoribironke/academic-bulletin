@@ -329,7 +329,11 @@ export default function UsersPage() {
       )}
       <PageHeader
         title="Users"
-        description="People who can sign in. Each person signs in with Google using the email added here."
+        description={
+          isSuperAdmin
+            ? "People who can sign in. Each person signs in with Google using the email added here."
+            : "People who can sign in. This list is read-only for you: changes to anyone's record are the Super Administrator's."
+        }
         actions={
           canManage && (
             <div className="flex flex-wrap items-center gap-2">
@@ -543,14 +547,13 @@ export default function UsersPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-2">
-                        {canManage && (
+                        {isSuperAdmin && (
                           <EditUserDialog
                             user={user}
                             schools={schools}
                             departments={departments}
                             programmes={programmes}
                             canChangeRole={canChangeRole}
-                            namesOnly={!isSuperAdmin}
                             allowSuperAdmin={isSuperAdmin}
                             onSuccess={reload}
                           />
@@ -564,7 +567,7 @@ export default function UsersPage() {
                           !isPrivilegedRole(user.role) && (
                             <SignInExceptionDialog user={user} onSuccess={reload} />
                           )}
-                        {canManage && user.isActive && INVITED_ROLES.includes(user.role) && (
+                        {isSuperAdmin && user.isActive && INVITED_ROLES.includes(user.role) && (
                           <InviteButton userId={user.id} invited={Boolean(user.invitedAt)} onSent={reload} />
                         )}
                         {/* D11: a DAP officer resets a Head, coordinator or Dean; a Super Administrator anyone. */}

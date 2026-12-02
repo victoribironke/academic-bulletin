@@ -113,7 +113,7 @@ export function quickStartFor(role: string, submitOpens: string | null = null): 
       EARLY_VETTING_STEP,
       vetting,
       POLICY_DAP_STEP,
-      "**Course Catalogue**, **Staff Lists** and **People** hold the records. On **People** you can correct a name and resend an invitation; calendars, access and the Archive are the Super Administrator's.",
+      "**Course Catalogue**, **Staff Lists** and **People** hold the records. **People** is a read-only list for you: changes to anyone's record, invitations, calendars, access and the Archive are the Super Administrator's.",
     ],
   };
 }

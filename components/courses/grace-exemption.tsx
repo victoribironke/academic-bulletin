@@ -10,7 +10,7 @@ import { Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { GRACE_OVERRIDE_REASON_LENGTH } from "@/lib/grace-config";
+import { GRACE_EXEMPTIONS_ALLOWED, GRACE_OVERRIDE_REASON_LENGTH } from "@/lib/grace-config";
 import { TRY_AGAIN } from "@/lib/messages";
 
 export function GraceExemption({
@@ -56,7 +56,12 @@ export function GraceExemption({
         <p className="flex items-start gap-2">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
-            <span className="font-medium">Exempted from GRACE by Academic Planning:</span> {reason}
+            {GRACE_EXEMPTIONS_ALLOWED ? (
+              <span className="font-medium">Exempted from GRACE by Academic Planning:</span>
+            ) : (
+              <span className="font-medium">An earlier GRACE exemption, which no longer counts: this description must pass GRACE.</span>
+            )}{" "}
+            {reason}
           </span>
         </p>
         {canGrant && (
@@ -67,7 +72,7 @@ export function GraceExemption({
       </div>
     );
   }
-  if (!canGrant) return null;
+  if (!canGrant || !GRACE_EXEMPTIONS_ALLOWED) return null;
   return open ? (
     <div className="space-y-2 rounded-md border p-3">
       <Textarea

@@ -59,6 +59,16 @@ type Result = {
   canEdit: boolean;
   courses: OwnedCourse[];
   owners?: { key: string; name: string; count: number }[];
+  generalEducation?: {
+    id: string;
+    code: string;
+    title: string;
+    units: number;
+    level: number;
+    semester: number | null;
+    share: "NUC" | "BABCOCK";
+    programmes: number;
+  }[];
 };
 
 type Draft = { learningOutcomes: string; courseContent: string; labWork: string; entrepreneurialAspect: string };
@@ -297,6 +307,61 @@ function CoursesWeOwn() {
             </TableBody>
           </Table>
         </TableCard>
+      )}
+
+      {/* December 2, 2026: the General Education these programmes take, read-only. */}
+      {result?.generalEducation && result.generalEducation.length > 0 && (
+        <section aria-labelledby="general-education-heading" className="space-y-2">
+          <div>
+            <h2 id="general-education-heading" className="text-base font-semibold">
+              General Education your students take ({result.generalEducation.length})
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Every programme takes these; the General Education desk writes their descriptions. NUC&apos;s General
+              Studies (GST, ENT) count in the national 70%, Babcock&apos;s (BU-GST) in the 30%.
+            </p>
+          </div>
+          <TableCard>
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/50 hover:bg-muted/50">
+                  <TableHead scope="col">Course</TableHead>
+                  <TableHead scope="col" className="hidden sm:table-cell">
+                    Level and semester
+                  </TableHead>
+                  <TableHead scope="col" className="text-right">
+                    Units
+                  </TableHead>
+                  <TableHead scope="col">Share</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {result.generalEducation
+                  .filter((course) => {
+                    const term = search.trim().toLowerCase();
+                    return !term || `${course.code} ${course.title}`.toLowerCase().includes(term);
+                  })
+                  .map((course) => (
+                    <TableRow key={course.id}>
+                      <TableCell className="max-w-md align-top">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline">{course.code}</Badge>
+                          <span className="font-medium">{course.title}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden align-top text-sm sm:table-cell">
+                        {course.level} level, {semesterLabel(course.semester)} semester
+                      </TableCell>
+                      <TableCell className="text-right align-top">{course.units}</TableCell>
+                      <TableCell className="align-top">
+                        <Badge variant="secondary">{course.share === "NUC" ? "NUC 70%" : "Babcock 30%"}</Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            </Table>
+          </TableCard>
+        </section>
       )}
 
       <Dialog open={editing !== null} onOpenChange={(next) => !saving && !next && setEditing(null)}>
