@@ -55,6 +55,7 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
           name: true,
           duration: true,
           isNew: true,
+          computing: true,
           ...PROGRAMME_PLACE_SELECT,
           department: {
             select: {
@@ -127,7 +128,13 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
   return {
     submissionId,
     phase: draft.currentPhase,
-    programme: { code: draft.programme.code, name: draft.programme.name, duration: draft.programme.duration, isNew: draft.programme.isNew },
+    programme: {
+      code: draft.programme.code,
+      name: draft.programme.name,
+      duration: draft.programme.duration,
+      isNew: draft.programme.isNew,
+      computing: draft.programme.computing,
+    },
     offersSiwes: draft.offersSiwes,
     content: draft.content as Record<string, unknown> | null,
     courses: draft.courses.map((course) => {

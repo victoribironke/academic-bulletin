@@ -478,6 +478,8 @@ async function prepareDraftForSubmit(
     select: { programme: { select: { departmentId: true, department: { select: { schoolId: true } } } } },
   });
   const departmentId = programme.departmentId;
+  // DAP, December 2, 2026: the Head has answered the SIWES question (no SIWES here).
+  await prisma.submission.update({ where: { id: submissionId }, data: { offersSiwes: false } });
   // E4: the Dean and the Head, kept on the school and department records (V6).
   await prisma.school.update({
     where: { id: programme.department.schoolId },
@@ -5462,8 +5464,9 @@ describe("removed courses stay removed (G6) and General Education is locked (W1)
       where: { submissionId, code: { in: GENERAL_EDUCATION_BLOCK.map((course) => course.code) } },
       select: { code: true, level: true },
     });
-    // The test programme has no length, so it runs 100 to 400 level: 28 courses.
-    expect(block).toHaveLength(28);
+    // The test programme has no length, so it runs 100 to 400 level: 29 courses,
+    // the AI course included (it isn't a computing programme; December 2, 2026).
+    expect(block).toHaveLength(29);
     expect(block.some((course) => course.level === 500)).toBe(false);
   });
 
@@ -5509,7 +5512,7 @@ describe("removed courses stay removed (G6) and General Education is locked (W1)
       const registry = await loadRegistryCourses(prisma, ["GXZ 201", "GXZ 399", ...GENERAL_EDUCATION_BLOCK.map((course) => course.code)]);
       const plan = planCourseStructure({ levels: [100, 200, 300, 400], rows, registry, existing: [] });
       const applied = await applyCourseStructure(prisma, { id: draftId, programmeId: ids.programmeA }, plan);
-      expect(applied.added).toBe(30);
+      expect(applied.added).toBe(31);
       expect(applied.descriptions).toBeGreaterThanOrEqual(1);
       expect(
         await prisma.course.findUnique({

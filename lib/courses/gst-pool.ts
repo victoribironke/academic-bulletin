@@ -39,7 +39,7 @@ export async function preloadRegistryCoursesForSubmission(
       status: true,
       dismissedRegistryCourseIds: true,
       offersSiwes: true,
-      programme: { select: { duration: true } },
+      programme: { select: { duration: true, computing: true } },
     },
   });
 
@@ -60,7 +60,7 @@ export async function preloadRegistryCoursesForSubmission(
   });
   // DAP, December 2, 2026: a programme with SIWES keeps its SIWES semester to itself.
   const siwesLevel = siwesLevelFor(submission.programme.duration, before, submission.offersSiwes);
-  const block = generalEducationBlockFor(levels, siwesLevel);
+  const block = generalEducationBlockFor(levels, siwesLevel, { computing: submission.programme.computing });
   const blockCodes = new Set(block.map((course) => course.code));
   const blockRegistry = await loadRegistryCourses(prisma, [...blockCodes]);
   const blockPlan = planCourseStructure({
@@ -70,6 +70,7 @@ export async function preloadRegistryCoursesForSubmission(
     existing: before,
     programmeValues: await loadProgrammeValues(prisma, submission.programmeId),
     siwesLevel,
+    computing: submission.programme.computing,
   });
   const blockAdded = await applyCourseStructure(prisma, submission, blockPlan);
   await placeGeneralEducationAroundSiwes(prisma, submissionId);

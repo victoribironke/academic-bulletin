@@ -193,6 +193,11 @@ model Programme {
   isHidden    Boolean  @default(false)
   /// Newly approved, with no page in the 2023-2027 bulletin (task B18).
   isNew       Boolean  @default(false)
+  /// A computing programme (DAP, December 2, 2026): its students don't take
+  /// the General Education course in Artificial Intelligence, which every
+  /// other programme's students do. The School of Computing's programmes
+  /// start switched on; the Super Administrator switches any programme.
+  computing   Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

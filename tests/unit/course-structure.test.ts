@@ -13,11 +13,19 @@ import { calculateSubmissionProgress } from "@/lib/submissions/progress";
 // Task E1 and rule W1: the General Education block and the pre-filled Course Structure.
 
 describe("the General Education block (section 6.1)", () => {
-  it("has the section 6.1 table, 32 courses from 100 to 500 level", () => {
-    expect(GENERAL_EDUCATION_BLOCK).toHaveLength(32);
+  it("has the section 6.1 table, 33 courses from 100 to 500 level with the AI course", () => {
+    expect(GENERAL_EDUCATION_BLOCK).toHaveLength(33);
     const units = (level: number) =>
       GENERAL_EDUCATION_BLOCK.filter((course) => course.level === level).reduce((total, course) => total + course.units, 0);
-    expect([100, 200, 300, 400, 500].map(units)).toEqual([11, 11, 9, 4, 4]);
+    expect([100, 200, 300, 400, 500].map(units)).toEqual([13, 11, 9, 4, 4]);
+  });
+
+  it("gives every programme but a computing one the AI course, 100 level second semester (December 2, 2026)", () => {
+    const ai = (computing: boolean) =>
+      generalEducationBlockFor(programmeLevels(4), null, { computing }).find((course) => course.code === "BU-GST 124");
+    expect(ai(false)).toMatchObject({ level: 100, semester: 2, units: 2, title: "Introduction to Artificial Intelligence" });
+    expect(ai(true)).toBeUndefined();
+    expect(generalEducationBlockFor(programmeLevels(4), null, { computing: true })).toHaveLength(28);
   });
 
   it("covers every level the programme runs, with Citizenship Orientation every semester", () => {
@@ -25,10 +33,10 @@ describe("the General Education block (section 6.1)", () => {
     expect(programmeLevels(5)).toEqual([100, 200, 300, 400, 500]);
     expect(programmeLevels(4, [100, 600])).toEqual([100, 200, 300, 400, 500, 600]);
 
-    expect(generalEducationBlockFor(programmeLevels(4))).toHaveLength(28);
-    expect(generalEducationBlockFor(programmeLevels(5))).toHaveLength(32);
+    expect(generalEducationBlockFor(programmeLevels(4))).toHaveLength(29);
+    expect(generalEducationBlockFor(programmeLevels(5))).toHaveLength(33);
     const sixYears = generalEducationBlockFor(programmeLevels(6));
-    expect(sixYears).toHaveLength(34);
+    expect(sixYears).toHaveLength(35);
     expect(sixYears.filter((course) => course.level === 600).map((course) => course.code)).toEqual([
       "BU-GST 061",
       "BU-GST 062",
@@ -87,7 +95,7 @@ describe("planning a draft's Course Structure (E1)", () => {
       registry: new Map([["ACC 101", master({ prerequisites: ["MTH 101"] })]]),
       existing: [],
     });
-    expect(plan.counts).toMatchObject({ block: 28, fromFile: 2, coveredByBlock: 0, skipped: 0 });
+    expect(plan.counts).toMatchObject({ block: 29, fromFile: 2, coveredByBlock: 0, skipped: 0 });
     const acc101 = plan.courses.find((course) => course.code === "ACC 101")!;
     expect(acc101).toMatchObject({
       title: "Introduction to Financial Accounting I",
@@ -171,7 +179,7 @@ describe("planning a draft's Course Structure (E1)", () => {
         { code: "GST 111", title: "Communication in English" },
       ],
     });
-    expect(plan.counts).toMatchObject({ alreadyInDraft: 1, fromFile: 0, block: 7 });
+    expect(plan.counts).toMatchObject({ alreadyInDraft: 1, fromFile: 0, block: 8 });
     expect(plan.courses.map((course) => course.code)).not.toContain("GST 111");
   });
 });

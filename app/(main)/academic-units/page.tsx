@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -53,6 +54,8 @@ type Programme = {
   isHidden?: boolean;
   /** A5: old codes that still find this unit. */
   formerCodes?: string[];
+  /** DAP, December 2, 2026: a computing programme doesn't take the AI course. */
+  computing?: boolean;
 };
 type Department = {
   id: string;
@@ -108,6 +111,8 @@ export default function AcademicUnitsPage() {
     duration: "4",
   });
   const [error, setError] = useState("");
+  // DAP, December 2, 2026: whether the programme is in computing (no AI General Education course).
+  const [computing, setComputing] = useState(false);
 
   const canManage = hasPermission("manage:schools");
 
@@ -189,6 +194,7 @@ export default function AcademicUnitsPage() {
         description: prog.description || "",
         duration: prog.duration?.toString() || "4",
       });
+      setComputing(Boolean(prog.computing));
     } else {
       setEditingProg(null);
       setFormData({ name: "", code: "", description: "", duration: "4" });
@@ -229,6 +235,7 @@ export default function AcademicUnitsPage() {
         method = editingProg ? "PUT" : "POST";
         payload.departmentId = parentDeptId;
         payload.duration = parseInt(formData.duration) || 4;
+        if (editingProg) payload.computing = computing;
       }
 
       const response = await fetch(url, {
@@ -483,6 +490,11 @@ export default function AcademicUnitsPage() {
                                         {prog.duration && (
                                           <span className="shrink-0 rounded border px-1.5 py-0.5 text-[11px] text-muted-foreground">
                                             {prog.duration} yrs
+                                          </span>
+                                        )}
+                                        {prog.computing && (
+                                          <span className="shrink-0 rounded border px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                                            Computing: no AI course
                                           </span>
                                         )}
                                         {prog.isNew && (
@@ -776,6 +788,22 @@ export default function AcademicUnitsPage() {
                 </SelectContent>
               </Select>
             </div>
+            {editingProg && (
+              <div className="flex items-start gap-2 rounded-md border p-3">
+                <Checkbox
+                  id="programme-computing"
+                  checked={computing}
+                  onCheckedChange={(value) => setComputing(value === true)}
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="programme-computing">Computing programme</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Its students don&apos;t take BU-GST 124 Introduction to Artificial Intelligence, which every other
+                    programme&apos;s students take in 100 level, second semester.
+                  </p>
+                </div>
+              </div>
+            )}
             <div className="space-y-2">
               <Label>Description</Label>
               <Textarea

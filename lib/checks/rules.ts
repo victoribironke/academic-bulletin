@@ -72,7 +72,7 @@ export type DraftCourse = {
 export type DraftData = {
   submissionId: string;
   phase: number;
-  programme: { code: string; name: string; duration: number | null; isNew: boolean };
+  programme: { code: string; name: string; duration: number | null; isNew: boolean; computing?: boolean };
   /**
    * The Head's SIWES answer when drafting starts (December 2, 2026): null
    * until answered. Left out, SIWES is read from the courses, as before.
@@ -213,7 +213,7 @@ export function runRules(data: DraftData): Finding[] {
   // V5: the General Education block is complete for every level.
   const codes = new Set(courses.map((course) => course.code));
   // DAP, December 2, 2026: a programme with SIWES has no Citizenship Orientation in the SIWES semester.
-  const missingBlock = generalEducationBlockFor(levels, siwesLevelFor(data.programme.duration, courses, data.offersSiwes)).filter((course) => !codes.has(course.code)).map((course) => course.code);
+  const missingBlock = generalEducationBlockFor(levels, siwesLevelFor(data.programme.duration, courses, data.offersSiwes), { computing: data.programme.computing }).filter((course) => !codes.has(course.code)).map((course) => course.code);
   if (missingBlock.length) {
     add({ rule: "V5", level: "MUST", section: "courses", key: "V5", message: `The General Education block is missing ${list(missingBlock)}. Ask DAP to add them.`, items: missingBlock });
   }

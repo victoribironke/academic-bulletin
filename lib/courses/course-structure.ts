@@ -104,6 +104,8 @@ export function planCourseStructure(input: {
   exemptions?: Map<string, string>;
   /** The level whose second semester SIWES has to itself, when the programme runs SIWES (DAP, December 2, 2026). */
   siwesLevel?: number | null;
+  /** A computing programme: no Artificial Intelligence General Education course (DAP, December 2, 2026). */
+  computing?: boolean;
 }): StructurePlan {
   const existingCodes = new Set(input.existing.map((course) => course.code));
   const takenTitles = new Set(input.existing.map((course) => titleKey(course.title)));
@@ -115,7 +117,7 @@ export function planCourseStructure(input: {
 
   // 1. The General Education block (W1) comes first, with section 6.1's
   // titles and units, linked to its Catalogue record where there is one.
-  for (const entry of generalEducationBlockFor(input.levels, input.siwesLevel ?? null)) {
+  for (const entry of generalEducationBlockFor(input.levels, input.siwesLevel ?? null, { computing: input.computing })) {
     if (taken.has(entry.code)) continue;
     const master = input.registry.get(entry.code);
     const own = input.programmeValues?.get(entry.code);

@@ -28,7 +28,7 @@ export const SIGN_IN_STEP =
  * placement of six months, in place of the CCMAS's usual two 3-credit ones.
  */
 export const SIWES_STEP =
-  "SIWES is one 6-credit course with a semester to itself: 300 level, second semester in a four-year programme; 400 level, second semester in a five-year programme. Move every other course out of that semester; the General Education courses leave it by themselves, and that semester's Citizenship Orientation is dropped.";
+  "When you first open the draft you say whether the programme runs SIWES. If it does, SIWES is one 6-credit course with a semester to itself: 300 level, second semester in a four-year programme; 400 level, second semester in a five-year programme. No other course can be entered there; move out any already in it. The General Education courses leave it by themselves, and that semester's Citizenship Orientation is dropped. You can change your answer on Course Structure.";
 
 /** The 70/30 rule and Babcock's innovation (DAP, December 1 and 2, 2026). */
 export const NATIONAL_STEP =
@@ -53,7 +53,7 @@ function departmentSteps(submitOpens: string | null, coordinator = false): strin
     "Your **Home** shows **Your deadline** for Departmental Drafting, the next checkpoint and your programmes. Open a programme there or from **My Programmes**.",
     `Work through the eight sections in order: ${list(DRAFT_SECTION_TITLES)}.`,
     "Your work saves as you type, and **Saved at** with the time shows when it has. If two people change the same box, the second is asked which version to keep. If the connection drops, your changes stay on this device and are sent when you're back online.",
-    "**Course Structure** starts filled in from the 2023-2027 bulletin: check it level by level. The grey rows with a lock are the General Education block. Every student takes them, and only the General Education desk can change them.",
+    "**Course Structure** starts filled in from the 2023-2027 bulletin: check it level by level. The grey rows with a lock are the General Education block. Every student takes them, and only the General Education desk can change them; outside computing, they include BU-GST 124 Introduction to Artificial Intelligence (100 level, second semester).",
     SIWES_STEP,
     NATIONAL_STEP,
     INNOVATION_STEP,

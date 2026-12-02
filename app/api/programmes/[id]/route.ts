@@ -79,8 +79,11 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
     const { id } = await params;
     const body = await request.json();
-    const { name, code, description, degreeType, duration, departmentId } =
+    const { name, code, description, degreeType, duration, departmentId, computing } =
       body;
+    if (computing !== undefined && typeof computing !== "boolean") {
+      return NextResponse.json({ error: "computing must be true or false." }, { status: 400 });
+    }
 
     const programme = await prisma.programme.update({
       where: { id },
@@ -93,6 +96,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
           duration: duration ? parseInt(duration) : null,
         }),
         ...(departmentId && { departmentId }),
+        // DAP, December 2, 2026: a computing programme doesn't take the AI course.
+        ...(computing !== undefined && { computing }),
       },
       include: {
         department: {

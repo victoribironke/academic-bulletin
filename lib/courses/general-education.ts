@@ -18,6 +18,22 @@ export type GeneralEducationCourse = {
   code: string;
   title: string;
   units: number;
+  /** Taken by every student not in a computing programme (DAP, December 2, 2026). */
+  notForComputing?: boolean;
+};
+
+/**
+ * NUC leans towards artificial intelligence; Babcock answers with an
+ * innovative General Education course for every student not in computing
+ * (DAP, December 2, 2026): 100 level, second semester, 2 units.
+ */
+export const AI_COURSE: GeneralEducationCourse = {
+  level: 100,
+  semester: 2,
+  code: "BU-GST 124",
+  title: "Introduction to Artificial Intelligence",
+  units: 2,
+  notForComputing: true,
 };
 
 const CITIZENSHIP_ORIENTATION = "Citizenship Orientation";
@@ -31,6 +47,7 @@ export const GENERAL_EDUCATION_BLOCK: readonly GeneralEducationCourse[] = [
   { level: 100, semester: 2, code: "GST 112", title: "Nigerian Peoples and Culture", units: 2 },
   { level: 100, semester: 2, code: "BU-GST 112", title: "Health Principles", units: 1 },
   { level: 100, semester: 2, code: "BU-GST 126", title: "Life and Teachings of Christ the Messiah", units: 3 },
+  AI_COURSE,
   { level: 100, semester: 2, code: "BU-GST 012", title: CITIZENSHIP_ORIENTATION, units: 0 },
   { level: 200, semester: 1, code: "ENT 211", title: "Entrepreneurship and Innovation", units: 2 },
   { level: 200, semester: 1, code: "BU-GST 215", title: "Adventist Heritage", units: 3 },
@@ -102,9 +119,16 @@ export function siwesLevelFor(
  * of the same level, and its Citizenship Orientation is dropped, since students
  * are away on placement.
  */
-export function generalEducationBlockFor(levels: number[], siwesLevel: number | null = null): GeneralEducationCourse[] {
+export function generalEducationBlockFor(
+  levels: number[],
+  siwesLevel: number | null = null,
+  /** A computing programme leaves out the Artificial Intelligence course. */
+  options: { computing?: boolean } = {},
+): GeneralEducationCourse[] {
   const wanted = new Set(levels);
-  const block = GENERAL_EDUCATION_BLOCK.filter((course) => wanted.has(course.level));
+  const block = GENERAL_EDUCATION_BLOCK.filter(
+    (course) => wanted.has(course.level) && !(options.computing && course.notForComputing),
+  );
   for (const level of [...wanted].filter((item) => item > 500).sort((a, b) => a - b)) {
     const digit = level / 100;
     block.push(
