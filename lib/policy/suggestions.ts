@@ -2,12 +2,13 @@
  * The new Academic Policy, written with the Heads and Deans (site
  * restructure, Stage 3; DAP's decision 8, December 2, 2026).
  *
- * - January 5 to March 9: a Head of Department suggests a change to any
- *   section of the current policy, or a new section, with the new wording and
- *   the reason. Coordinators suggest through their Head. The school's Dean
+ * - January 12 to February 16 (DAP, December 2, 2026; first January 5 to
+ *   March 9): a Head of Department suggests a change to any section of the
+ *   Super Administrator's draft (lib/policy/draft.ts; the current policy until
+ *   the draft begins), or a new section, with the new wording and the reason. Coordinators suggest through their Head. The school's Dean
  *   endorses (perhaps editing the wording) or declines each, with a note, and
  *   may add the school's own.
- * - March 10 to April 30: DAP accepts, merges or declines each, with a reason
+ * - February 17 to April 30: DAP accepts, merges or declines each, with a reason
  *   the author sees. Suggestions that change a rule the bulletin's checks use
  *   (credits, loads, programme length) are flagged.
  * - By May 14: the Super Administrator approves the policy the accepted
@@ -24,7 +25,7 @@ import type { ApiUser } from "@/lib/api-auth";
 import { recordActivity } from "@/lib/activity-log";
 import { getRoleDisplayName } from "@/lib/auth";
 import { type DateKey, dateKeyAt, formatLongDate } from "@/lib/calendar/dates";
-import { readPolicy } from "@/lib/policy/library";
+import { readPolicyBase } from "@/lib/policy/library";
 import { type PolicyDocument, type PolicySection, policyAnchor } from "@/lib/policy/sections";
 
 export class PolicySuggestionError extends Error {
@@ -44,9 +45,12 @@ export const POLICY_WINDOW_KEY = "policy:suggestion-window";
 
 export type PolicyWindow = { opens: DateKey; closes: DateKey; consolidationCloses: DateKey; approveBy: DateKey };
 
+// DAP, December 2, 2026: the Super Administrator drafts the policy over the
+// Heads' 70 days (December 8 to February 16); Heads and Deans read, comment and
+// suggest from the midpoint, January 12, to February 16.
 export const DEFAULT_POLICY_WINDOW: PolicyWindow = {
-  opens: "2027-01-05" as DateKey,
-  closes: "2027-03-09" as DateKey,
+  opens: "2027-01-12" as DateKey,
+  closes: "2027-02-16" as DateKey,
   consolidationCloses: "2027-04-30" as DateKey,
   approveBy: "2027-05-14" as DateKey,
 };
@@ -297,7 +301,7 @@ export async function createSuggestion(user: ApiUser, input: Record<string, unkn
   }
   if (origin === "HOD" && !user.departmentId) throw new PolicySuggestionError("Your account has no department, so it can't suggest for one.", 409);
   if (origin === "DEAN" && !user.schoolId) throw new PolicySuggestionError("Your account has no school, so it can't suggest for one.", 409);
-  const policy = await readPolicy();
+  const policy = await readPolicyBase();
   if (!policy) throw new PolicySuggestionError("The Academic Policy couldn't be read.", 500);
 
   const kind = input.kind === "NEW_SECTION" ? "NEW_SECTION" : "CHANGE";
@@ -441,7 +445,7 @@ export type NewPolicy = {
 /** The current policy with every accepted suggestion applied, as it would go to Senate. */
 export async function buildNewPolicy(): Promise<NewPolicy> {
   const [policy, accepted, undecided] = await Promise.all([
-    readPolicy(),
+    readPolicyBase(),
     prisma.policySuggestion.findMany({ where: { status: "ACCEPTED" }, orderBy: { dapAt: "asc" } }),
     prisma.policySuggestion.count({ where: { status: { in: ["SUGGESTED", "ENDORSED"] } } }),
   ]);

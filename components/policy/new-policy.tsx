@@ -23,12 +23,16 @@ import { parseBlocks } from "@/lib/policy/markdown";
 import { formatDate, formatDateWithDay } from "@/lib/dates/format";
 import { cn } from "@/lib/utils";
 import type { NewPolicy, SuggestionList, SuggestionView } from "@/lib/policy/suggestions";
+import type { DraftView } from "@/lib/policy/draft";
+import { PolicyDraftPanel } from "@/components/policy/policy-draft";
 
 type Section = { id: string; level: 1 | 2 | 3; title: string; body: string };
 
 const STAGE_LINES: Record<SuggestionList["stage"], (w: SuggestionList["window"]) => string> = {
-  BEFORE: (w) => `Suggestions open on ${formatDateWithDay(w.opens)} and close on ${formatDateWithDay(w.closes)}. Academic Planning's own suggestions are here already.`,
-  SUGGESTING: (w) => `Suggestions are open until ${formatDateWithDay(w.closes)}. Heads suggest; each Dean endorses or declines the school's.`,
+  BEFORE: (w) =>
+    `The Super Administrator is drafting it. Heads and Deans read the draft, comment and suggest changes from ${formatDateWithDay(w.opens)} to ${formatDateWithDay(w.closes)}. Academic Planning's own suggestions are here already.`,
+  SUGGESTING: (w) =>
+    `The draft is open for comments and suggestions until ${formatDateWithDay(w.closes)}. Heads comment and suggest; each Dean endorses or declines the school's suggestions.`,
   CONSOLIDATING: (w) => `Suggestions have closed. Academic Planning is deciding each one, until ${formatDateWithDay(w.consolidationCloses)}.`,
   APPROVING: (w) => `The new policy goes to the Super Administrator for approval by ${formatDateWithDay(w.approveBy)}, then to Senate.`,
 };
@@ -54,9 +58,11 @@ export function NewPolicyTab() {
   const [failed, setFailed] = useState(false);
   const [reload, setReload] = useState(0);
   const [filter, setFilter] = useState<"mine" | "all" | "waiting">("all");
-  const [composer, setComposer] = useState<{ kind: "CHANGE" | "NEW_SECTION"; edit?: SuggestionView } | null>(null);
+  const [composer, setComposer] = useState<{ kind: "CHANGE" | "NEW_SECTION"; edit?: SuggestionView; sectionId?: string } | null>(null);
   const [step, setStep] = useState<{ action: string; row: SuggestionView } | null>(null);
-  const [showDraft, setShowDraft] = useState(false);
+  // DAP, December 2, 2026: the draft first, then the suggestions, then the policy they make.
+  const [view, setView] = useState<"draft" | "suggestions" | "built">("draft");
+  const [draftView, setDraftView] = useState<DraftView | null>(null);
   const [datesOpen, setDatesOpen] = useState(false);
   const refresh = useCallback(() => setReload((n) => n + 1), []);
 
@@ -65,11 +71,14 @@ export function NewPolicyTab() {
     Promise.all([
       fetch("/api/policy/suggestions", { cache: "no-store" }).then((res) => (res.ok ? res.json() : Promise.reject(res.status))),
       fetch("/api/policy").then((res) => (res.ok ? res.json() : Promise.reject(res.status))),
+      fetch("/api/policy/draft", { cache: "no-store" }).then((res) => (res.ok ? res.json() : Promise.reject(res.status))),
     ])
-      .then(([suggestions, policy]: [SuggestionList, { sections: Section[] }]) => {
+      .then(([suggestions, policy, draft]: [SuggestionList, { sections: Section[] }, DraftView]) => {
         if (cancelled) return;
         setList(suggestions);
-        setSections(policy.sections);
+        setDraftView(draft);
+        // Suggestions are made against the draft once it has begun.
+        setSections(draft.draft?.sections ?? policy.sections);
         setFailed(false);
       })
       .catch(() => {
@@ -107,9 +116,26 @@ export function NewPolicyTab() {
                 <CalendarDays className="size-4" /> Dates
               </Button>
             )}
-            <Button type="button" variant="outline" size="sm" onClick={() => setShowDraft((open) => !open)}>
-              {showDraft ? "Back to the suggestions" : "Read the new policy as it stands"}
-            </Button>
+            <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-1" role="tablist" aria-label="What to show">
+              {(
+                [
+                  ["draft", "The draft"],
+                  ["suggestions", "Suggestions"],
+                  ["built", "With accepted suggestions"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === key}
+                  onClick={() => setView(key)}
+                  className={cn("rounded-md px-3 py-1 text-sm", view === key ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         <p className="text-sm tabular-nums">
@@ -119,7 +145,14 @@ export function NewPolicyTab() {
         {can.approve && <ApproveBar approved={approved} onDone={refresh} />}
       </div>
 
-      {showDraft ? (
+      {view === "draft" && draftView ? (
+        <PolicyDraftPanel
+          view={draftView}
+          canSuggest={can.suggest}
+          onSuggest={(sectionId) => setComposer({ kind: "CHANGE", sectionId })}
+          onChanged={refresh}
+        />
+      ) : view === "built" ? (
         <DraftPolicy />
       ) : (
         <>
@@ -161,7 +194,7 @@ export function NewPolicyTab() {
               title={filter === "waiting" ? "Nothing is waiting for you" : "No suggestions yet"}
               description={
                 can.suggest
-                  ? "Suggest a change to any section of the current policy, or a new section, with the wording and the reason."
+                  ? "Suggest a change to any section of the draft, or a new section, with the wording and the reason."
                   : stage === "BEFORE"
                     ? `Heads of Department suggest from ${formatDateWithDay(window.opens)}.`
                     : "Suggestions you can see appear here."
@@ -186,7 +219,16 @@ export function NewPolicyTab() {
         </>
       )}
 
-      {composer && <Composer kind={composer.kind} edit={composer.edit} sections={sections} onClose={() => setComposer(null)} onSaved={refresh} />}
+      {composer && (
+        <Composer
+          kind={composer.kind}
+          edit={composer.edit}
+          initialSectionId={composer.sectionId}
+          sections={sections}
+          onClose={() => setComposer(null)}
+          onSaved={refresh}
+        />
+      )}
       {step && (
         <StepDialog
           step={step}
@@ -333,17 +375,20 @@ function SuggestionCard({
 function Composer({
   kind,
   edit,
+  initialSectionId,
   sections,
   onClose,
   onSaved,
 }: {
   kind: "CHANGE" | "NEW_SECTION";
   edit?: SuggestionView;
+  /** The section chosen from the draft's "Suggest a change". */
+  initialSectionId?: string;
   sections: Section[];
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [sectionId, setSectionId] = useState(edit?.sectionId ?? "");
+  const [sectionId, setSectionId] = useState(edit?.sectionId ?? initialSectionId ?? "");
   const [title, setTitle] = useState(edit?.kind === "NEW_SECTION" ? edit.sectionTitle : "");
   const [text, setText] = useState(edit?.proposedText ?? "");
   const [reason, setReason] = useState(edit?.reason ?? "");

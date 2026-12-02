@@ -1156,6 +1156,50 @@ model PolicyVersion {
   @@map("policy_versions")
 }
 
+/// The Super Administrator's draft of the Academic Policy that goes with the
+/// 2027-2031 bulletin (DAP, December 2, 2026). Every save is a revision; the
+/// newest is the draft. It is written over the same 70 days as the Heads'
+/// drafts; from the midpoint, Heads and Deans read it, comment on it and
+/// suggest changes to it.
+model PolicyDraftRevision {
+  id          String   @id @default(cuid())
+  /// The whole draft as markdown, split into sections when read.
+  content     String
+  /// What changed, e.g. "Section 4.2 rewritten".
+  note        String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("policy_draft_revisions")
+}
+
+/// A comment on a section of the draft policy by a Head, a Dean or Academic
+/// Planning (DAP, December 2, 2026), with the Super Administrator's (or DAP's)
+/// reply. Seen as suggestions are: DAP all; a Dean their school's; a
+/// department its own; everyone DAP's.
+model PolicyComment {
+  id           String    @id @default(cuid())
+  sectionId    String
+  sectionTitle String
+  body         String
+  /// HOD, DEAN or DAP
+  origin       String
+  schoolId     String?
+  departmentId String?
+  authorId     String
+  /// The draft revision the comment was made on.
+  revisionId   String?
+  reply        String?
+  repliedById  String?
+  repliedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([sectionId])
+  @@index([createdAt])
+  @@map("policy_comments")
+}
+
 /// The new Academic Policy, written with the Heads and Deans (site
 /// restructure, Stage 3, December 2, 2026). A Head of Department suggests a
 /// change to a section, or a new section, with the wording and the reason;

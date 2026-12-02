@@ -72,6 +72,31 @@ export async function readPolicy(versionId?: string | null): Promise<PolicyView 
   return { ...withoutMaintainerNote(splitPolicy(content)), version, versions };
 }
 
+/** The newest revision of the draft Academic Policy 2027-2031 (lib/policy/draft.ts), or null before the first save. */
+export async function latestDraft() {
+  return prisma.policyDraftRevision.findFirst({ orderBy: { createdAt: "desc" } });
+}
+
+/**
+ * The text suggestions are made against and the new policy is built from
+ * (DAP, December 2, 2026): the draft once there is one, else the current policy.
+ */
+export async function readPolicyBase(): Promise<(PolicyDocument & { version: { id: string } }) | null> {
+  const draft = await latestDraft();
+  if (draft) return { ...splitPolicy(draft.content), version: { id: `draft:${draft.id}` } };
+  return readPolicy();
+}
+
+/** The current version's own markdown, as stored (the starting point of a new draft). */
+export async function readCurrentPolicyMarkdown(): Promise<{ id: string; label: string; content: string } | null> {
+  const version = (await listPolicyVersions()).find((item) => item.isCurrent);
+  if (!version) return null;
+  const content = version.builtIn
+    ? await readFile(BUILT_IN.file, "utf8")
+    : (await prisma.policyVersion.findUniqueOrThrow({ where: { id: version.id }, select: { content: true } })).content;
+  return { id: version.id, label: version.label, content: content.replace(/^(#[^\n]*\n+)Reference copy prepared[^\n]*\n*/i, "$1") };
+}
+
 export const POLICY_UPLOAD_LIMITS = { minSections: 5, maxBytes: 2_000_000 } as const;
 
 export type PolicyUpload = { label: string; note?: string | null; sourceName?: string | null; content: string };
