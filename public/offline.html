@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You're offline · Academic Bulletin</title>
+<style>
+  :root { color-scheme: light dark; --fg: #121a2a; --muted: #586278; --bg: #f6f7fa; --card: #ffffff; --line: #dde2eb; --navy: #004382; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e8ecf6; --muted: #9ba5bc; --bg: #0c111c; --card: #141b2a; --line: #28314a; --navy: #8fb3ec; } }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg); font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 16px; box-sizing: border-box; }
+  main { max-width: 440px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 28px; display: grid; gap: 14px; }
+  img { width: 56px; height: auto; }
+  h1 { margin: 0; font-size: 20px; }
+  p { margin: 0; color: var(--muted); }
+  button { justify-self: start; font: inherit; font-weight: 600; color: #fff; background: #004382; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/icons/icon-192.png" alt="Babcock University">
+  <h1>You're offline</h1>
+  <p>The Academic Bulletin needs a connection to open this page. If you were editing a draft, your changes stay on this device and are sent when you're back online.</p>
+  <button type="button" onclick="location.reload()">Try again</button>
+</main>
+</body>
+</html>

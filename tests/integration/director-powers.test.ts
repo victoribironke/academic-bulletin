@@ -24,6 +24,8 @@ import { GET as readActivityLog } from "@/app/api/activity-log/route";
 import { GET as readArchive } from "@/app/api/archive/route";
 import { POST as createCycle } from "@/app/api/cycles/route";
 import { POST as uploadPolicy } from "@/app/api/policy/route";
+import { GET as readPwa, POST as setPwa } from "@/app/api/pwa/route";
+import { PWA_SETTING_KEY } from "@/lib/pwa";
 
 const ids = { school: "zdp-school", dept: "zdp-dept", officer: "zdp-officer", super: "zdp-super", head: "zdp-head" };
 const users = [ids.officer, ids.super, ids.head];
@@ -38,6 +40,7 @@ const json = (url: string, method: string, body?: unknown) =>
   });
 
 async function cleanUp() {
+  await prisma.appSetting.deleteMany({ where: { key: PWA_SETTING_KEY } });
   await prisma.agentControl.deleteMany({ where: { key: { in: [`pause:HOD:${ids.head}`, "pause:ALL"] }, updatedById: { in: users } } });
   await prisma.activityLog.deleteMany({ where: { OR: [{ actorId: { in: users } }, { entityId: { in: users } }] } });
   await prisma.mfaVerification.deleteMany({ where: { userId: { in: users } } });
@@ -108,5 +111,18 @@ describe("Director-level powers (site restructure, Stage 2)", () => {
     as(ids.super);
     expect((await readActivityLog(new NextRequest("http://localhost/api/activity-log"))).status).toBe(200);
     expect((await readArchive()).status).toBe(200);
+  });
+
+  it("lets only the Super Administrator switch the installable app off, and every signed-in page can read it", async () => {
+    as(ids.officer);
+    expect((await setPwa(json("/api/pwa", "POST", { enabled: false }))).status).toBe(403);
+    expect(await (await readPwa()).json()).toMatchObject({ enabled: true });
+    as(ids.super);
+    expect((await setPwa(json("/api/pwa", "POST", { enabled: "no" }))).status).toBe(400);
+    expect(await (await setPwa(json("/api/pwa", "POST", { enabled: false }))).json()).toEqual({ enabled: false });
+    as(ids.head);
+    expect(await (await readPwa()).json()).toMatchObject({ enabled: false });
+    as(ids.super);
+    expect(await (await setPwa(json("/api/pwa", "POST", { enabled: true }))).json()).toEqual({ enabled: true });
   });
 });

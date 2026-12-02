@@ -45,6 +45,8 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { BabcockLogo } from "@/components/brand/babcock-logo";
+import { OversightPanel } from "@/components/oversight/oversight-panel";
+import { SchoolDashboardPanel } from "@/components/oversight/school-dashboard";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
   CardGridSkeleton,
@@ -318,8 +320,14 @@ export default function DashboardPage() {
         }
       />
 
+      {/* Site restructure, Stage 2 (December 2, 2026): the Super Administrator's Oversight. */}
+      {role === "SUPER_ADMIN" && <OversightPanel />}
+
       {/* C2, C3, T1: your deadline, and the programmes or phases you look after. */}
       <DeadlinesPanel />
+
+      {/* The Dean's school, department by department and programme by programme. */}
+      {role === "DEAN" && <SchoolDashboardPanel />}
 
       {/* Action required: only shown when something needs attention */}
       {stats.actionRequired.total > 0 && (
@@ -412,7 +420,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Charts: Academic Planning's and the Deans' view. A department's Home leads with its deadline and next step (site restructure, December 2, 2026). */}
-      {!isDepartmental && (
+      {!isDepartmental && role !== "DEAN" && (
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardHeader>

@@ -5,6 +5,7 @@ import { CountdownBar } from "@/components/calendar/countdown";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { UserProvider } from "@/contexts/user-context";
 import { OfflineBanner } from "@/components/shared/offline-banner";
+import { PwaRegister } from "@/components/pwa/pwa-register";
 
 export default async function MainLayout({
   children,
@@ -21,6 +22,8 @@ export default async function MainLayout({
         <AppSidebar />
         <SidebarInset>
           <SiteHeader />
+          {/* The installable app (site restructure, Stage 2). */}
+          <PwaRegister />
           {/* C3: everyone's own deadline, on every page. */}
           <CountdownBar />
           <main className="flex-1 p-4 md:p-6">

@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   // from node_modules instead of bundling it.
   serverExternalPackages: ["pdfkit"],
 
+  // The installable app compares the build a page loaded with the one live
+  // (components/pwa/pwa-register.tsx); Railway names each build's commit.
+  env: {
+    NEXT_PUBLIC_BUILD_ID: process.env.RAILWAY_GIT_COMMIT_SHA ?? "dev",
+  },
+
   // The proxy reads each request's body first, up to 10 MB by default; a
   // whole-bulletin proof from Babcock Press (task N7) is up to 60 MB.
   experimental: {

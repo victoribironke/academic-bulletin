@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
@@ -19,7 +19,13 @@ export const metadata: Metadata = {
   title: "Academic Bulletin Review System",
   description:
     "Manage the academic bulletin review process at Babcock University",
+  // The installable app (site restructure, Stage 2, December 2, 2026).
+  applicationName: "Academic Bulletin",
+  appleWebApp: { capable: true, title: "Academic Bulletin", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
+
+export const viewport: Viewport = { themeColor: "#004382" };
 
 export default function RootLayout({
   children,
