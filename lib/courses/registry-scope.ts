@@ -1,6 +1,6 @@
 /**
- * The Course Registry rows a person may list (K6: only what you may see),
- * plus the search term and the "offered" choice (B5). Shared by the Registry
+ * The Course Catalogue rows a person may list (K6: only what you may see),
+ * plus the search term and the "offered" choice (B5). Shared by the Course Catalogue
  * list and its filter counts (K5), so both count the same courses.
  */
 import type { Prisma } from "@prisma/client";

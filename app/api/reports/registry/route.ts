@@ -5,7 +5,7 @@ import { type CompletenessReport, SEMESTER_CREDIT_RANGE, loadCompletenessReport 
 import { couldNot } from "@/lib/messages";
 
 /**
- * GET /api/reports/registry: the Registry completeness report (task B8),
+ * GET /api/reports/registry: the Catalogue completeness report (task B8),
  * for Academic Planning. ?format=xlsx downloads it as a spreadsheet.
  */
 export async function GET(request: Request) {
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     }
     return NextResponse.json({ ...report, tookMs });
   } catch (error) {
-    console.error("Failed to build the Registry completeness report:", error);
+    console.error("Failed to build the Catalogue completeness report:", error);
     return NextResponse.json({ error: couldNot("build the report") }, { status: 500 });
   }
 }

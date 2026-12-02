@@ -27,7 +27,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   new: "New Submission",
   bulletins: "Bulletins",
   "academic-units": "Academic Units",
-  "master-courses": "Course Registry",
+  "master-courses": "Course Catalogue",
   staff: "Staff",
   "review-cycles": "Review Cycles",
   users: "Users",
@@ -36,7 +36,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   policy: "Academic Policy",
   practice: "Practice Programme",
   reports: "Reports",
-  registry: "Registry Completeness",
+  registry: "Catalogue Completeness",
   "courses-we-own": "Courses We Own",
   "course-requests": "Course Requests",
   "dap-questions": "DAP Questions",
@@ -46,37 +46,41 @@ const SEGMENT_LABELS: Record<string, string> = {
   vetting: "Vetting Queue",
   edition: "Bulletin Edition",
   "search-misses": "Failed Searches",
-  "registry-changes": "Registry Changes",
+  "registry-changes": "Catalogue Changes",
   coordinators: "Programme Coordinators",
 };
 
 /** DAP sees every owner's list there, under another name (B6). */
 const ADMINISTRATOR_LABELS: Record<string, string> = { "courses-we-own": "Course Owners", school: "Schools" };
 
+/** The menus' own names for each role's pages (site restructure, December 2, 2026). */
+const DEPARTMENT_LABELS: Record<string, string> = { dashboard: "Home", submissions: "My Programmes", browse: "Other Programmes in My School" };
+const ROLE_LABELS: Partial<Record<string, Record<string, string>>> = {
+  HOD: DEPARTMENT_LABELS,
+  PROGRAMME_COORDINATOR: DEPARTMENT_LABELS,
+  DEAN: { dashboard: "Home", submissions: "My School", bulletins: "Past Bulletins" },
+  COMMITTEE_MEMBER: { dashboard: "Home", submissions: "Programmes to Review" },
+};
+
 type Crumb = { label: string; href: string };
 
-function buildCrumbs(pathname: string, isHod: boolean, isAdministrator = false): Crumb[] {
+function buildCrumbs(pathname: string, role: string | undefined): Crumb[] {
+  const isAdministrator = role === "ADMIN" || role === "SUPER_ADMIN";
+  const roleLabels = (role && ROLE_LABELS[role]) || {};
   const segments = pathname.split("/").filter(Boolean);
   const crumbs: Crumb[] = [];
   let href = "";
 
   segments.forEach((segment, index) => {
     href += `/${segment}`;
-    const known = (isAdministrator ? ADMINISTRATOR_LABELS[segment] : undefined) ?? SEGMENT_LABELS[segment];
+    const known = roleLabels[segment] ?? (isAdministrator ? ADMINISTRATOR_LABELS[segment] : undefined) ?? SEGMENT_LABELS[segment];
     // An unknown segment after /submissions is a submission id.
     const label =
       known ?? (segments[index - 1] === "submissions" ? "Submission" : segment);
-    // HODs don't use the all-submissions list; point them at their own.
-    const target =
-      href === "/submissions" && isHod ? "/submissions/me" : href;
+    // A Dean's programmes live on My School; a Head's on the My Programmes list.
+    const target = href === "/submissions" && role === "DEAN" ? "/school" : href;
     crumbs.push({ label, href: target });
   });
-
-  // "/submissions/me" for an HOD would read "Submissions › My Submission",
-  // which is the same page twice. Keep just the last one.
-  if (isHod && crumbs[0]?.href === "/submissions/me" && crumbs.length > 1) {
-    crumbs.shift();
-  }
 
   return crumbs;
 }
@@ -84,11 +88,7 @@ function buildCrumbs(pathname: string, isHod: boolean, isAdministrator = false):
 export function SiteHeader() {
   const pathname = usePathname();
   const { currentUser } = useUser();
-  const crumbs = buildCrumbs(
-    pathname,
-    currentUser?.role === "HOD",
-    currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN",
-  );
+  const crumbs = buildCrumbs(pathname, currentUser?.role);
 
   return (
     <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:rounded-t-xl">

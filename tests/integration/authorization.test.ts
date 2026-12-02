@@ -4132,7 +4132,7 @@ describe("Deleting into the Archive", () => {
     const needed = await remove(deleteMasterCourse, "/api/master-courses", "arc-pre", "DELETE");
     expect(needed.status).toBe(409);
     expect((await needed.json()).reasons).toEqual([
-      "It is a prerequisite of 1 other Registry course.",
+      "It is a prerequisite of 1 other Catalogue course.",
     ]);
 
     const check = await remove(deleteMasterCourse, "/api/master-courses", "arc-course");

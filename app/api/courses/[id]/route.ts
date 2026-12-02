@@ -170,7 +170,7 @@ export async function PATCH(
     }
 
     // W16: a shared course's code and title belong to the department that
-    // owns it (and the Registry). The table sends every row on save, so only
+    // owns it (and the Course Catalogue). The table sends every row on save, so only
     // a real change is refused.
     if (
       !isAdministrator(user!) &&

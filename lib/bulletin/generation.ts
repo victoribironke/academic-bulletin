@@ -135,7 +135,7 @@ export interface BulletinData {
 }
 
 
-/** The Registry owner of each course, for its department code and for W4. */
+/** The Course Catalogue owner of each course, for its department code and for W4. */
 const BULLETIN_OWNER_SELECT = {
   ...COURSE_OWNER_SELECT,
   ownerDepartment: { select: { code: true, name: true } },

@@ -321,7 +321,7 @@ export function runRules(data: DraftData): Finding[] {
     });
   }
 
-  // V16: every course is in the Course Registry under its code.
+  // V16: every course is in the Course Catalogue under its code.
   const notInRegistry = courses.filter((course) => !course.inRegistry).map((course) => course.code);
   if (notInRegistry.length) {
     add({
@@ -329,7 +329,7 @@ export function runRules(data: DraftData): Finding[] {
       level: "MUST",
       section: "courses",
       key: "V16",
-      message: `These courses aren't in the Course Registry yet: ${list(notInRegistry)}. Ask DAP to add them, or correct the code.`,
+      message: `These courses aren't in the Course Catalogue yet: ${list(notInRegistry)}. Ask DAP to add them, or correct the code.`,
       items: notInRegistry,
     });
   }

@@ -102,7 +102,7 @@ export function isGeneralEducationFamily(code: string | null | undefined): boole
   return Boolean(code) && /^(GST|BU-GST|ENT) \d{3}$/.test(code!.trim().toUpperCase());
 }
 
-/** A Registry course run by the General Education desk (GST and BU-GST types). */
+/** A Catalogue course run by the General Education desk (GST and BU-GST types). */
 export function isGeneralEducationMaster(
   master: { type: string; ownership: string } | null | undefined,
 ): boolean {
@@ -112,7 +112,7 @@ export function isGeneralEducationMaster(
 /**
  * A draft's course row that belongs to the General Education block: locked,
  * and never the Head of Department's progress. Rows are recognised by their
- * code too, so the block is locked even before its Registry records exist.
+ * code too, so the block is locked even before its Catalogue records exist.
  */
 export function isGeneralEducationCourse(course: {
   code: string;

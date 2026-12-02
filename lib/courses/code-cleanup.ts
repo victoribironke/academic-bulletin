@@ -1,7 +1,7 @@
 /**
  * Task B3: one course code format ("GST 112", "BU-GST 112").
  *
- * - A Registry course whose code isn't in the format is renamed to it.
+ * - A Catalogue course whose code isn't in the format is renamed to it.
  * - Courses whose codes become the same are merged only when their titles
  *   and units match: programme links, draft rows, prerequisites and "removed"
  *   marks move to the course kept, and the other goes to the Archive.
@@ -391,7 +391,7 @@ async function mergeInto(tx: Prisma.TransactionClient, keepId: string, fromId: s
   await tx.masterCourse.delete({ where: { id: fromId } });
 }
 
-/** Archives a Registry course nothing uses (DAP's decision), then deletes it. */
+/** Archives a Catalogue course nothing uses (DAP's decision), then deletes it. */
 async function archiveUnused(tx: Prisma.TransactionClient, course: CodeArchive, actorId: string) {
   const record = await tx.masterCourse.findUniqueOrThrow({
     where: { id: course.id },
@@ -444,7 +444,7 @@ export async function applyCodeCleanup(
           action: "COURSE_CODES_CLEANED",
           entityType: "MASTER_COURSE",
           entityId: "registry",
-          description: `Put course codes in the standard format (B3): ${plan.renames.length} Registry codes tidied, ${merged} duplicate Registry courses merged into ${plan.merges.length}, ${plan.draftRenames.length} draft rows tidied${plan.archives.length ? `, ${plan.archives.length} unused records archived on DAP's decision` : ""}. ${plan.forDap.length} groups left for DAP to decide. Merged and archived courses are in the Archive.`,
+          description: `Put course codes in the standard format (B3): ${plan.renames.length} Catalogue codes tidied, ${merged} duplicate Catalogue courses merged into ${plan.merges.length}, ${plan.draftRenames.length} draft rows tidied${plan.archives.length ? `, ${plan.archives.length} unused records archived on DAP's decision` : ""}. ${plan.forDap.length} groups left for DAP to decide. Merged and archived courses are in the Archive.`,
           metadata: {
             renamed: plan.renames.length,
             merged,
@@ -471,7 +471,7 @@ export function codeCleanupReport(plan: CodeCleanupPlan, heading: string): strin
   const out: string[] = [
     `# ${heading}`,
     "",
-    `- Registry courses: ${String(plan.registryCourses).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`,
+    `- Catalogue courses: ${String(plan.registryCourses).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`,
     `- Codes to tidy (no duplicate): ${plan.renames.length}`,
     `- Duplicate groups to merge (same title and units): ${plan.merges.length}, removing ${plan.merges.reduce((sum, merge) => sum + merge.merge.length, 0)} records`,
     `- Groups for DAP to decide (titles or units differ): ${plan.forDap.length}`,

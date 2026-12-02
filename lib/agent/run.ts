@@ -328,7 +328,7 @@ function emailHtml(body: string): string {
     .map((block) =>
       `<p style="margin:0 0 12px;color:#334155;line-height:1.5">${escapeHtml(block)
         .replace(/\n/g, "<br>")
-        .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#003cbb">$1</a>')}</p>`,
+        .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#004382">$1</a>')}</p>`,
     )
     .join("");
   return `${SHELL_START}${paragraphs}${SHELL_END}`;

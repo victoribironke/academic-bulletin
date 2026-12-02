@@ -1,13 +1,13 @@
 /**
- * R1 (B18 and B6): corrections to Registry codes that two programmes share by
+ * R1 (B18 and B6): corrections to Catalogue codes that two programmes share by
  * accident. Medicinal Chemistry's national codes (MCM) are Mass
  * Communication's at Babcock, so its courses take their own prefix (MDC):
  *
- * - rename: a Registry course keeps its identity and takes a new code; its
+ * - rename: a Catalogue course keeps its identity and takes a new code; its
  *   rows in current drafts take the code too.
  * - relink: one programme's draft rows and programme link move from a course
  *   that is not theirs (another department's course with the same code) to
- *   the right one, created in the Registry if it isn't there. The row's copied
+ *   the right one, created in the Course Catalogue if it isn't there. The row's copied
  *   description goes, because it was the other course's text.
  * - owners: a course with no owner gets one (B6). An owner already set stays.
  *
@@ -102,7 +102,7 @@ export async function planRecode(input: RecodeInput, db: Db = prisma): Promise<R
     const course = await courseByCode(db, item.from);
     const to = validCode(item.to);
     if (!course) {
-      problems.push(`${item.from} is not in the Registry.`);
+      problems.push(`${item.from} is not in the Course Catalogue.`);
       continue;
     }
     const taken = await courseByCode(db, to);
@@ -119,10 +119,10 @@ export async function planRecode(input: RecodeInput, db: Db = prisma): Promise<R
     const toCode = validCode(item.to.code);
     const owner = department(item.to.owner);
     if (!programme) problems.push(`No programme has the code ${item.programme}.`);
-    if (!from) problems.push(`${item.from} is not in the Registry.`);
+    if (!from) problems.push(`${item.from} is not in the Course Catalogue.`);
     if (!programme || !from || !owner) continue;
     const existing = await courseByCode(db, toCode);
-    if (existing && existing.id === from.id) problems.push(`${item.from} and ${toCode} are the same Registry course.`);
+    if (existing && existing.id === from.id) problems.push(`${item.from} and ${toCode} are the same Catalogue course.`);
     const rows = await draftRows(db, { masterCourseId: from.id, submission: { programmeId: programme.id } });
     for (const row of rows) if (row.assigned) problems.push(`${row.code} in ${row.programme} is assigned to a lecturer; take the assignment back first.`);
     const link = Boolean(await db.programmeCourse.findFirst({ where: { programmeId: programme.id, courseId: from.id }, select: { id: true } }));
@@ -135,7 +135,7 @@ export async function planRecode(input: RecodeInput, db: Db = prisma): Promise<R
     const course = await courseByCode(db, renamed ? renamed.from : item.code);
     const owner = department(item.owner);
     if (!course) {
-      problems.push(`${item.code} is not in the Registry.`);
+      problems.push(`${item.code} is not in the Course Catalogue.`);
       continue;
     }
     if (!owner) continue;
@@ -220,7 +220,7 @@ export async function applyRecode(db: PrismaClient, plan: RecodePlan, options: {
           action: "REGISTRY_CODES_CORRECTED",
           entityType: "MASTER_COURSE",
           entityId: "registry",
-          description: `Corrected Registry codes (R1): ${counts.renamed} renamed, ${counts.rowsMoved} draft rows moved to the right course, ${counts.owned} owners named. ${plan.reason}`.slice(0, 1000),
+          description: `Corrected Catalogue codes (R1): ${counts.renamed} renamed, ${counts.rowsMoved} draft rows moved to the right course, ${counts.owned} owners named. ${plan.reason}`.slice(0, 1000),
           metadata: {
             renames: plan.renames.map((item) => `${item.course.code} > ${item.to}`),
             relinks: plan.relinks.map((item) => `${item.programme.code}: ${item.from.code} > ${item.to.code}`),
@@ -239,11 +239,11 @@ export async function applyRecode(db: PrismaClient, plan: RecodePlan, options: {
 export function recodeReport(plan: RecodePlan, heading: string): string {
   const lines = [`# ${heading}`, "", plan.reason, ""];
   if (plan.problems.length) lines.push("## Problems (nothing is written until they are fixed)", "", ...plan.problems.map((problem) => `- ${problem}`), "");
-  lines.push("## Registry courses renamed", "", "| From | To | Title | Owner | Draft rows |", "|---|---|---|---|---|");
+  lines.push("## Catalogue courses renamed", "", "| From | To | Title | Owner | Draft rows |", "|---|---|---|---|---|");
   for (const item of plan.renames) lines.push(`| ${item.course.code} | ${item.to} | ${item.course.title} | ${item.course.owner ?? item.owner?.code ?? "none"} | ${item.rows.map((row) => row.programme).join(", ") || "none"} |`);
   lines.push("", "## Draft rows moved to the right course", "", "| Programme | Was (another department's course) | Now | Units | Row's copied description removed |", "|---|---|---|---|---|");
   for (const item of plan.relinks) {
-    lines.push(`| ${item.programme.code} | ${item.from.code} ${item.from.title} (${item.from.owner ?? "no owner"}) | ${item.to.code} ${item.to.title}${item.to.id ? "" : " (new in the Registry)"} | ${item.to.units} | ${item.rows.some((row) => row.hasDescription) ? "yes" : "no"} |`);
+    lines.push(`| ${item.programme.code} | ${item.from.code} ${item.from.title} (${item.from.owner ?? "no owner"}) | ${item.to.code} ${item.to.title}${item.to.id ? "" : " (new in the Course Catalogue)"} | ${item.to.units} | ${item.rows.some((row) => row.hasDescription) ? "yes" : "no"} |`);
   }
   lines.push("", "## Owners named (B6)", "", "| Course | Owner |", "|---|---|");
   for (const item of plan.owners) lines.push(`| ${item.course.code} ${item.course.title} | ${item.owner.code} |`);

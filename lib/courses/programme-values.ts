@@ -1,9 +1,9 @@
 /**
  * Task B14: programme-specific course settings.
  *
- * One course code keeps one Registry record. What a programme does
+ * One course code keeps one Catalogue record. What a programme does
  * differently (units, semester, level, core or elective) sits on the link
- * between the course and the programme, starting from the Registry's value,
+ * between the course and the programme, starting from the Course Catalogue's value,
  * so the same code can be 2 units in one programme and 3 in another.
  *
  * Package file 09 holds the 83 values DAP took from the programmes' own
@@ -47,7 +47,7 @@ export type LinkValues = {
 
 type RegistryValues = { units: number; semester: number | null; level: number; type?: CourseType | null };
 
-/** A course's units, semester, level and status in one programme: the programme's value, else the Registry's. */
+/** A course's units, semester, level and status in one programme: the programme's value, else the Course Catalogue's. */
 export function effectiveCourseValues(master: RegistryValues, link?: LinkValues | null) {
   const type = link?.typeOverride ?? master.type ?? null;
   return {
@@ -137,7 +137,7 @@ export function readProgrammeValueRows(records: SpreadsheetRecord[]): {
       courseCode,
       courseTitle: text("Course Title"),
       field,
-      registryValue: number(record["Registry value"]),
+      registryValue: number(record["Registry value"]), // the column name in DAP's file
       programmeValue: programmeValue!,
     });
   });
@@ -158,9 +158,9 @@ export type ProgrammeValueChange = {
   title: string;
   field: ProgrammeValueField;
   registryValue: number | null;
-  /** What the link holds now (null: the Registry's value). */
+  /** What the link holds now (null: the Course Catalogue's value). */
   current: number | null;
-  /** What the link will hold (null: the Registry's value). */
+  /** What the link will hold (null: the Course Catalogue's value). */
   next: number | null;
   /** The value the programme uses. */
   programmeValue: number;
@@ -181,7 +181,7 @@ const registryValueOf = (course: PlanCourse, field: ProgrammeValueField) =>
 
 /**
  * Matches each row to its programme (by code, an old code still in its grace
- * period, or the programme's name) and its Registry course (by code in any
+ * period, or the programme's name) and its Catalogue course (by code in any
  * spacing), and works out what each link should hold.
  */
 export function planProgrammeValues(input: {
@@ -230,7 +230,7 @@ export function planProgrammeValues(input: {
     const exact = input.courses.filter((course) => course.code === row.courseCode);
     const candidates = exact.length > 0 ? exact : (coursesByKey.get(courseCodeKey(row.courseCode)) ?? []);
     if (candidates.length === 0) {
-      note("NO_COURSE", `Row ${row.rowNumber}: ${row.courseCode} isn't in the Registry.`);
+      note("NO_COURSE", `Row ${row.rowNumber}: ${row.courseCode} isn't in the Course Catalogue.`);
       continue;
     }
     if (candidates.length > 1) {
@@ -260,17 +260,17 @@ export function planProgrammeValues(input: {
     if (row.registryValue !== null && registryValue !== row.registryValue) {
       note(
         "REGISTRY_DIFFERS",
-        `Row ${row.rowNumber}: the file says the Registry has ${course.code} ${FIELD_LABEL[row.field]} ${row.registryValue}; it now has ${registryValue ?? "none"}. The programme's value (${row.programmeValue}) is what counts.`,
+        `Row ${row.rowNumber}: the file says the Course Catalogue has ${course.code} ${FIELD_LABEL[row.field]} ${row.registryValue}; it now has ${registryValue ?? "none"}. The programme's value (${row.programmeValue}) is what counts.`,
       );
     }
     const link = linkByPair.get(`${programme.id}:${course.id}`);
     const current = (link?.[FIELD_COLUMN[row.field]] as number | null | undefined) ?? null;
-    // The link holds a value only where the programme differs from the Registry.
+    // The link holds a value only where the programme differs from the Course Catalogue.
     const next = registryValue === row.programmeValue ? null : row.programmeValue;
     if (next === null) {
       note(
         "SAME_AS_REGISTRY",
-        `Row ${row.rowNumber}: the Registry already has ${course.code} ${FIELD_LABEL[row.field]} ${row.programmeValue}, as ${programme.code} uses; nothing to store.`,
+        `Row ${row.rowNumber}: the Course Catalogue already has ${course.code} ${FIELD_LABEL[row.field]} ${row.programmeValue}, as ${programme.code} uses; nothing to store.`,
       );
     }
     if (link && current === next) {
@@ -347,7 +347,7 @@ const EDITABLE = ["DRAFT", "CORRECTIONS_REQUIRED"] as const;
 
 /**
  * Sets the planned values on the links (adding missing links), then brings
- * the programme's open drafts in line: a row still showing the Registry's
+ * the programme's open drafts in line: a row still showing the Course Catalogue's
  * value (or, for a General Education row, which Heads can't edit, any other
  * value) takes the programme's value. A value a Head chose is left alone, and
  * so is every draft in an archived cycle, or one under review or approved.
@@ -449,19 +449,19 @@ export function programmeValuesReport(plan: ProgrammeValuePlan, heading: string)
   const byKind = (kind: ProgrammeValueNoteKind) => plan.notes.filter((note) => note.kind === kind);
   lines.push(
     `- Rows in file 09: ${plan.counts.fileRows}`,
-    `- Matched to a programme and a Registry course: ${plan.counts.matched}`,
+    `- Matched to a programme and a Catalogue course: ${plan.counts.matched}`,
     `- Rows with code errors: ${plan.counts.codeErrors}`,
     `- Values to store on the programme link: ${plan.changes.length} (${plan.changes.filter((change) => change.newLink).length} on links to add)`,
     `- Already stored: ${plan.alreadySet}`,
     "",
-    "Each value sits on the link between the course and the programme, so the Registry keeps one record per code. Open drafts outside archived cycles take the programme's value where the row still shows the Registry's (General Education rows, which Heads can't edit, always do). Drafts under review or approved, and archived cycles, are left alone.",
+    "Each value sits on the link between the course and the programme, so the Course Catalogue keeps one record per code. Open drafts outside archived cycles take the programme's value where the row still shows the Course Catalogue's (General Education rows, which Heads can't edit, always do). Drafts under review or approved, and archived cycles, are left alone.",
     "",
   );
   if (plan.changes.length) {
-    lines.push("## Values to store", "", "| Row | Programme | Course | Field | Registry | Programme uses | Link now |", "| --- | --- | --- | --- | --- | --- | --- |");
+    lines.push("## Values to store", "", "| Row | Programme | Course | Field | Catalogue | Programme uses | Link now |", "| --- | --- | --- | --- | --- | --- | --- |");
     for (const change of plan.changes) {
       lines.push(
-        `| ${change.rowNumber} | ${change.programmeCode} ${change.programmeName} | ${change.code} ${change.title} | ${FIELD_LABEL[change.field]} | ${change.registryValue ?? "none"} | ${change.programmeValue} | ${change.newLink ? "no link yet" : (change.current ?? "Registry's")} |`,
+        `| ${change.rowNumber} | ${change.programmeCode} ${change.programmeName} | ${change.code} ${change.title} | ${FIELD_LABEL[change.field]} | ${change.registryValue ?? "none"} | ${change.programmeValue} | ${change.newLink ? "no link yet" : (change.current ?? "Catalogue's")} |`,
       );
     }
     lines.push("");
@@ -469,11 +469,11 @@ export function programmeValuesReport(plan: ProgrammeValuePlan, heading: string)
   const sections: [ProgrammeValueNoteKind, string][] = [
     ["BAD_ROW", "Rows that can't be read"],
     ["NO_PROGRAMME", "Programmes not found"],
-    ["NO_COURSE", "Courses not in the Registry"],
-    ["SAME_CODE_TWICE", "Codes held by two Registry records (B3)"],
+    ["NO_COURSE", "Courses not in the Course Catalogue"],
+    ["SAME_CODE_TWICE", "Codes held by two Catalogue records (B3)"],
     ["LISTED_TWICE", "Rows listed twice"],
-    ["REGISTRY_DIFFERS", "The Registry has changed since the file was made"],
-    ["SAME_AS_REGISTRY", "The Registry already has the programme's value"],
+    ["REGISTRY_DIFFERS", "The Course Catalogue has changed since the file was made"],
+    ["SAME_AS_REGISTRY", "The Course Catalogue already has the programme's value"],
   ];
   for (const [kind, title] of sections) {
     const notes = byKind(kind);

@@ -1,20 +1,20 @@
 /**
- * Rule W16: shared courses. One Registry course serves every programme that
+ * Rule W16: shared courses. One Catalogue course serves every programme that
  * uses it (ACC 101 serves five). The department or school that owns it (B6)
  * writes its learning outcomes and course content; every programme sees the
  * same text. A programme keeps its own units, semester, level and core or
  * elective status on its link to the course (B14).
  *
- * In a draft, a row linked to the Registry is one of three kinds:
+ * In a draft, a row linked to the Course Catalogue is one of three kinds:
  *   OWNER   the programme's department (or school) owns the course: its
- *           description is saved on the Registry course and reaches every
+ *           description is saved on the Course Catalogue course and reaches every
  *           open draft that uses it.
- *   LOCAL   the programme's own row (not in the Registry), or a Registry
+ *   LOCAL   the programme's own row (not in the Course Catalogue), or a Catalogue
  *           course nobody owns yet: the text stays in this draft.
  *   LOCKED  another department owns it, or it is General Education (W1)
  *           and this department isn't its host: read-only here, and not
  *           this Head of Department's progress (G5).
- * DAP's administrators may edit any row; a Registry row then works as OWNER.
+ * DAP's administrators may edit any row; a Catalogue row then works as OWNER.
  */
 import type { Prisma } from "@prisma/client";
 import type prisma from "@/lib/prisma";
@@ -39,7 +39,7 @@ export type ProgrammePlace = { departmentId: string; schoolId: string };
 
 export const SHARED_COURSE_LOCKED_CODE = "SHARED_COURSE_LOCKED";
 
-/** Selects what the rules below need from a draft row's Registry course. */
+/** Selects what the rules below need from a draft row's Catalogue course. */
 export const COURSE_OWNER_SELECT = {
   type: true,
   ownership: true,
@@ -115,7 +115,7 @@ export type TeachingText = {
 
 /**
  * W16: the owner saved a shared course's description, in a draft or on
- * "Courses we own" (B6). The text goes on the Registry course and into every
+ * "Courses we own" (B6). The text goes on the Catalogue course and into every
  * other open draft row that uses it (drafts under review or approved, and
  * archived cycles, stay as they are). Call it inside a transaction.
  */
@@ -148,9 +148,9 @@ export async function shareTeachingText(
 }
 
 /**
- * W16: a Registry course added to a draft starts with the course's shared
+ * W16: a Catalogue course added to a draft starts with the course's shared
  * text, so every programme shows the same description. Nothing is written
- * when the Registry has no text yet.
+ * when the Course Catalogue has no text yet.
  */
 export async function startDescriptionFromRegistry(
   db: Prisma.TransactionClient | typeof prisma,

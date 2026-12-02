@@ -218,7 +218,7 @@ export async function applyCourseOwners(db: PrismaClient, plan: OwnerPlan, optio
           action: "COURSE_OWNERS_FILLED",
           entityType: "MASTER_COURSE",
           entityId: "registry",
-          description: `Gave ${filled} Registry courses an owner (B6); ${plan.gaps.length} are left for DAP.`,
+          description: `Gave ${filled} Catalogue courses an owner (B6); ${plan.gaps.length} are left for DAP.`,
           metadata: {
             byRule: Object.fromEntries(
               (["WORK_ORDER", "SAME_PREFIX", "PROGRAMMES"] as const).map((rule) => [rule, plan.changes.filter((change) => change.rule === rule).length]),
@@ -250,7 +250,7 @@ export function courseOwnersReport(plan: OwnerPlan, heading: string): string {
     `- Owners to fill in: ${plan.counts.toFill}`,
     `- Left for DAP: ${plan.counts.gaps}`,
     "",
-    "An owner is only ever filled in, never changed. DAP can change any owner in the Course Registry.",
+    "An owner is only ever filled in, never changed. DAP can change any owner in the Course Catalogue.",
   ];
   if (plan.changes.length) {
     lines.push("", "## Owners to fill in", "", "| Course | Owner | Rule | Why |", "| --- | --- | --- | --- |");

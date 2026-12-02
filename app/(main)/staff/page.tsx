@@ -4,6 +4,7 @@ import { UrlSearchTerm } from "@/components/shared/url-search-term";
 import { useLowData } from "@/components/layout/low-data-toggle";
 import { useState, useEffect, Suspense } from "react";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { TableCard, TableToolbar } from "@/components/shared/table-toolbar";
 import { EmptyState, TableSkeleton } from "@/components/shared/states";
 import {
@@ -410,6 +411,7 @@ export default function StaffPage() {
       <Suspense fallback={null}>
         <UrlSearchTerm onTerm={setSearchTerm} />
       </Suspense>
+      <WorkspaceTabs area="team" />
       <PageHeader
         title="Staff Directory"
         description={

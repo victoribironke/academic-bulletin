@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Loader2, UserPlus, UsersRound, X } from "lucide-react";
 import { useUser } from "@/contexts/user-context";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { TableCard } from "@/components/shared/table-toolbar";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
 import { DELETE_WORD, useConfirmDelete } from "@/components/shared/typed-delete-dialog";
@@ -137,6 +138,7 @@ export default function CoordinatorsPage() {
 
   return (
     <div className="space-y-6">
+      <WorkspaceTabs area="team" />
       <PageHeader
         title="Programme coordinators"
         description={

@@ -103,12 +103,12 @@ export async function GET(request: NextRequest) {
   }
 
   // B12: the Heads of Department whose programmes use a course that changed
-  // in the Registry. L2: on Mondays, the weekly summary for the Deputy Director.
+  // in the Course Catalogue. L2: on Mondays, the weekly summary for the Deputy Director.
   let registry: Record<string, unknown> = { ok: false };
   try {
     registry = { ok: true, ...(await tellHeadsAboutRegistryChanges()) };
   } catch (error) {
-    console.error("Telling Heads about Registry changes failed:", error);
+    console.error("Telling Heads about Catalogue changes failed:", error);
   }
   let weekly: Record<string, unknown> = { ok: false };
   try {

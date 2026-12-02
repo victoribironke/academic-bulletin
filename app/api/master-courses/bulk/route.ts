@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   try {
     const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
-    // B12: after sign-off, the Registry changes by approved request only.
+    // B12: after sign-off, the Catalogue changes by approved request only.
     const locked = await registryLockedResponse();
     if (locked) return locked;
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     const plan = await planRegistryUpload(rows);
     if (plan.invalid.length > 0) {
       return NextResponse.json(
-        { error: "The import contains invalid or duplicate Registry rows.", issues: plan.invalid },
+        { error: "The import contains invalid or duplicate Catalogue rows.", issues: plan.invalid },
         { status: 400 },
       );
     }
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
-    console.error("Failed to bulk import Registry courses:", error);
-    return NextResponse.json({ error: couldNot("import Registry courses") }, { status: 500 });
+    console.error("Failed to bulk import Catalogue courses:", error);
+    return NextResponse.json({ error: couldNot("import Catalogue courses") }, { status: 500 });
   }
 }

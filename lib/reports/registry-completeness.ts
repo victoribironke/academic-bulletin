@@ -1,11 +1,11 @@
 /**
- * The Registry completeness report (work order task B8), for DAP: for each
- * programme, its Registry courses per level and semester, credits per
+ * The Catalogue completeness report (work order task B8), for DAP: for each
+ * programme, its Catalogue courses per level and semester, credits per
  * semester against the 16 to 24 range, total credits against the figure the
  * draft states for graduation, and the courses missing a description,
  * learning outcomes or an owner, or that look duplicated.
  *
- * Built from the Registry's programme links (with each programme's own
+ * Built from the Course Catalogue's programme links (with each programme's own
  * units and semester where it has them). The builder is pure; loading is one
  * query, so all 66 programmes take well under 5 seconds.
  */
@@ -169,7 +169,7 @@ export function buildCompletenessReport(input: {
   return { generatedAt: (input.now ?? new Date()).toISOString(), programmes, semesters, issues };
 }
 
-/** Loads the Registry and the current drafts' stated totals, then builds the report. */
+/** Loads the Course Catalogue and the current drafts' stated totals, then builds the report. */
 export async function loadCompletenessReport(): Promise<CompletenessReport> {
   const [programmes, links, cycle] = await Promise.all([
     prisma.programme.findMany({

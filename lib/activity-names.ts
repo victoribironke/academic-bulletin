@@ -12,14 +12,14 @@ const ENTITY_LABELS: Record<string, string> = {
   SCHOOL: "School",
   DEPARTMENT: "Department",
   PROGRAMME: "Programme",
-  MASTER_COURSE: "Registry course",
+  MASTER_COURSE: "Catalogue course",
   STAFF: "Staff",
   POLICY: "Academic Policy",
   SYSTEM: "System",
   SEARCH: "Search",
 };
 
-/** "Review cycle", "Registry course", or the type in words. */
+/** "Review cycle", "Catalogue course", or the type in words. */
 export function entityLabel(entityType: string): string {
   return ENTITY_LABELS[entityType] ?? entityType.toLowerCase().replace(/_/g, " ").replace(/^./, (letter) => letter.toUpperCase());
 }

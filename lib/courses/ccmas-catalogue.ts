@@ -72,7 +72,7 @@ function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
-/** The Registry values a CCMAS course should have. */
+/** The Course Catalogue values a CCMAS course should have. */
 function masterValues(source: CcmasCourse) {
   const type: CourseType = source.code.startsWith("GST ") ? "GST_NUC" : "CORE";
   const ownership: CourseOwnership = "INSTITUTIONAL";
@@ -150,7 +150,7 @@ function changedFields<K extends string>(
 }
 
 /**
- * Loads or refreshes the official CCMAS catalogue into the Registry.
+ * Loads or refreshes the official CCMAS catalogue into the Course Catalogue.
  *
  * - Courses Babcock already created itself (same code, not from CCMAS) are
  *   never changed; they are reported as `skippedUniversityCodes`.
@@ -190,7 +190,7 @@ export async function syncCcmasCatalogue(actorId?: string | null) {
   ]);
   const existingByCode = new Map(existingCourses.map((c) => [c.code, c]));
 
-  // ── 1. Registry courses ──
+  // ── 1. Catalogue courses ──
   const toCreate: Prisma.MasterCourseCreateManyInput[] = [];
   const toUpdate: Array<{ id: string; data: MasterValues }> = [];
   const skippedUniversityCodes: string[] = [];

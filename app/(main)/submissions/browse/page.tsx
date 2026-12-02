@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { usePermission, useUser } from "@/contexts/user-context";
-import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { TableSkeleton } from "@/components/shared/states";
 import { SubmissionsList } from "@/components/submissions/submissions-list";
 
@@ -27,17 +25,10 @@ export default function SubmissionsBrowsePage() {
 
   return (
     <div>
+      <WorkspaceTabs area="programmes" />
       <PageHeader
-        title="Programmes in your school"
-        description="Other departments' bulletins in your school are read-only. Your own department is listed first."
-        actions={
-          <Button asChild variant="outline">
-            <Link href="/submissions/me">
-              <ArrowLeft />
-              Back to my submission
-            </Link>
-          </Button>
-        }
+        title="Other programmes in my school"
+        description="Other departments' programmes in your school, read only. Your own department is listed first."
       />
 
       {userLoading || !currentUser || !isHod ? (

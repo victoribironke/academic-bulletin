@@ -1,5 +1,5 @@
 /**
- * Task K5: the Course Registry's filters, with the count of courses next to
+ * Task K5: the Course Catalogue's filters, with the count of courses next to
  * each choice. Each facet's counts apply every other filter but its own, so
  * a person sees how many courses each choice would show. Browser-safe.
  */

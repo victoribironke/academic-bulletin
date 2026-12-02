@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Task B12: changes to the Course Registry after DAP signs it off. A Head of
+ * Task B12: changes to the Course Catalogue after DAP signs it off. A Head of
  * Department asks for changes to their own department's courses; Academic
  * Planning to any course, or for a new one. Someone else in Academic
  * Planning approves or declines; an approved change reaches every programme
@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Loader2, Lock, LockOpen, Plus } from "lucide-react";
 import { useUser } from "@/contexts/user-context";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { ErrorState, TableSkeleton } from "@/components/shared/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -204,7 +205,7 @@ export default function RegistryChangesPage() {
   };
 
   if (!allowed) return null;
-  if (failed) return <ErrorState title="Couldn't load the Registry changes." onRetry={() => void load()} />;
+  if (failed) return <ErrorState title="Couldn't load the Catalogue changes." onRetry={() => void load()} />;
   if (!data) return <TableSkeleton columns={4} rows={6} />;
 
   const open = data.requests.filter((request) => request.status === "OPEN");
@@ -276,9 +277,10 @@ export default function RegistryChangesPage() {
 
   return (
     <div className="space-y-6">
+      <WorkspaceTabs area="courses" />
       <PageHeader
-        title="Registry Changes"
-        description="After the Registry is signed off, its courses change through requests Academic Planning approves. An approved change reaches every programme that uses the course."
+        title="Catalogue Changes"
+        description="After the Course Catalogue is signed off, its courses change through requests Academic Planning approves. An approved change reaches every programme that uses the course."
       />
 
       <Card>
@@ -286,12 +288,12 @@ export default function RegistryChangesPage() {
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
               {data.signedOff ? <Lock className="size-4" aria-hidden="true" /> : <LockOpen className="size-4" aria-hidden="true" />}
-              {data.signedOff ? "The Registry is signed off" : "The Registry isn't signed off yet"}
+              {data.signedOff ? "The Course Catalogue is signed off" : "The Course Catalogue isn't signed off yet"}
             </CardTitle>
             <CardDescription>
               {data.signedOff
                 ? `Signed off on ${formatDate(data.signedOff.at)}${data.signedOff.by ? ` by ${data.signedOff.by}` : ""} for ${data.signedOff.cycle}. Code, title, units, level, semester and type change only by request.`
-                : "Until Academic Planning signs it off (task B9), Academic Planning changes courses directly in the Course Registry."}
+                : "Until Academic Planning signs it off (task B9), Academic Planning changes courses directly in the Course Catalogue."}
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -301,11 +303,11 @@ export default function RegistryChangesPage() {
                 size="sm"
                 disabled={busy}
                 onClick={async () => {
-                  if (!window.confirm("Sign off the Course Registry? From now on its courses change only through approved requests.")) return;
+                  if (!window.confirm("Sign off the Course Catalogue? From now on its courses change only through approved requests.")) return;
                   if (await send("/api/registry/sign-off", "POST", { signOff: true }, "Couldn't sign it off")) void load();
                 }}
               >
-                Sign off the Registry
+                Sign off the Course Catalogue
               </Button>
             )}
             {currentUser?.role === "SUPER_ADMIN" && data.signedOff && (
@@ -494,7 +496,7 @@ export default function RegistryChangesPage() {
       <Dialog open={reopening} onOpenChange={setReopening}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reopen the Registry?</DialogTitle>
+            <DialogTitle>Reopen the Course Catalogue?</DialogTitle>
             <DialogDescription>Academic Planning can then change courses directly again. It is logged and flagged.</DialogDescription>
           </DialogHeader>
           <Label htmlFor="reopen-reason">Why * (at least 20 characters)</Label>

@@ -9,7 +9,7 @@
  * - each row goes to the Archive with its course description, so it can be
  *   restored for the life of the cycle;
  * - one activity log entry says who deleted what, where and how many;
- * - a Registry course the department removed stays removed (G6).
+ * - a Catalogue course the department removed stays removed (G6).
  */
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
@@ -141,8 +141,8 @@ export async function applyCourseRowDelete(
     }
     await tx.course.deleteMany({ where: { id: { in: rows.map((row) => row.id) } } });
 
-    // G6: a Registry course the department removed stays removed when the
-    // Registry is uploaded again. (General Education always comes back.)
+    // G6: a Catalogue course the department removed stays removed when the
+    // Catalogue is uploaded again. (General Education always comes back.)
     const dismissed = rows
       .filter((row) => row.masterCourseId && !isGeneralEducationCourse(row))
       .map((row) => row.masterCourseId as string);

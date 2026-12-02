@@ -19,13 +19,13 @@ export type RegistryPreloadResult = {
 };
 
 /**
- * Makes a draft's Registry courses available in it:
+ * Makes a draft's Catalogue courses available in it:
  * 1. the General Education block of section 6.1 for every level the
- *    programme runs (rule W1), from the Registry where it has the course and
+ *    programme runs (rule W1), from the Course Catalogue where it has the course and
  *    from section 6.1 where it doesn't yet; and
- * 2. every discoverable Registry course linked to the programme.
- * Existing rows are kept as they are (only linked to the Registry); missing
- * ones get the Registry values as their starting point.
+ * 2. every discoverable Catalogue course linked to the programme.
+ * Existing rows are kept as they are (only linked to the Course Catalogue); missing
+ * ones get the Course Catalogue values as their starting point.
  */
 export async function preloadRegistryCoursesForSubmission(
   submissionId: string,
@@ -67,7 +67,7 @@ export async function preloadRegistryCoursesForSubmission(
     programmeValues: await loadProgrammeValues(prisma, submission.programmeId),
   });
   const blockAdded = await applyCourseStructure(prisma, submission, blockPlan);
-  // Block rows already there are linked once their Registry record exists.
+  // Block rows already there are linked once their Catalogue record exists.
   let blockLinked = 0;
   for (const course of before) {
     const master = blockRegistry.get(course.code);
@@ -83,7 +83,7 @@ export async function preloadRegistryCoursesForSubmission(
     blockLinked += 1;
   }
 
-  // 2. Registry courses linked to the programme. G6: courses the department
+  // 2. Catalogue courses linked to the programme. G6: courses the department
   // removed stay removed.
   const registryCourses = await prisma.masterCourse.findMany({
     where: {
@@ -118,7 +118,7 @@ export async function preloadRegistryCoursesForSubmission(
     select: { id: true, code: true, title: true, masterCourseId: true },
   });
   const existingCodes = new Set(existing.map((course) => course.code));
-  // Course titles are unique per submission. Some Registry courses share a
+  // Course titles are unique per submission. Some Catalogue courses share a
   // title (e.g. GST 112 and GST 113), so later ones get their code appended.
   const takenTitles = new Set(existing.map((course) => titleKey(course.title)));
   let added = blockAdded.added;
@@ -173,5 +173,5 @@ export async function preloadRegistryCoursesForSubmission(
 }
 
 // Backwards-compatible name used by existing routes. The broader function now
-// includes programme-linked CCMAS/Registry courses as well as university-wide GST.
+// includes programme-linked CCMAS/Catalogue courses as well as university-wide GST.
 export const preloadGstCoursesForSubmission = preloadRegistryCoursesForSubmission;

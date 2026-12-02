@@ -1,5 +1,5 @@
 /**
- * Task K5 on the server: the Registry rows a person may see, with what the
+ * Task K5 on the server: the Course Catalogue rows a person may see, with what the
  * filters need (school, department, programmes, source, description, GRACE).
  */
 import type { Prisma } from "@prisma/client";

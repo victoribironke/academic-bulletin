@@ -50,9 +50,9 @@
 
 :root {
   --radius: 0.625rem;
-  /* Canonical brand — keep in sync with emails/*.html (inline hex required there) */
-  --brand-blue: #003cbb;
-  --brand-gold: #e3b122;
+  /* Canonical brand: the Babcock logo's navy and gold (DAP decision, December 2, 2026). Keep in sync with the inline hex in lib/email, lib/agent and lib/people emails. */
+  --brand-blue: #004382;
+  --brand-gold: #b3890d;
 
   /* App shell: white content area inside a light grey frame (inset sidebar) */
   --background: #ffffff;
@@ -83,7 +83,7 @@
   --sidebar-primary: var(--brand-blue);
   --sidebar-primary-foreground: #ffffff;
   /* Hover and selected nav items: a light tint of the brand blue */
-  --sidebar-accent: #eaf0fc;
+  --sidebar-accent: #e6edf6;
   --sidebar-accent-foreground: var(--brand-blue);
   --sidebar-border: #e5e5e5;
   --sidebar-ring: var(--brand-blue);

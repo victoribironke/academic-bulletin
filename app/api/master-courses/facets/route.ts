@@ -6,7 +6,7 @@ import { facetCounts, matchesFilters, readFilters } from "@/lib/courses/registry
 import { couldNot } from "@/lib/messages";
 
 /**
- * Task K5: GET /api/master-courses/facets - each Registry filter's choices,
+ * Task K5: GET /api/master-courses/facets - each Catalogue filter's choices,
  * with how many courses each would show given the other filters and the
  * search. Only courses this person may see are counted (K6).
  */
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       total: rows.filter((row) => matchesFilters(row, filters)).length,
     });
   } catch (error) {
-    console.error("Failed to count the Registry filters:", error);
+    console.error("Failed to count the Course Catalogue filters:", error);
     return NextResponse.json({ error: couldNot("count the filters") }, { status: 500 });
   }
 }

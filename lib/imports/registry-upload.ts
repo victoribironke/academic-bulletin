@@ -1,5 +1,5 @@
 /**
- * Registry bulk upload (Course Registry, Bulk upload; work order tasks B2,
+ * Catalogue bulk upload (Course Catalogue, Bulk upload; work order tasks B2,
  * B13, B16 and B17), shared by the upload screen and
  * `scripts/upload-registry.ts`.
  *
@@ -27,7 +27,7 @@ type Database = PrismaClient;
 export type RowIssue = { row: number; errors: string[] };
 export type RowNote = { row: number; code: string; note: string };
 
-/** The Registry fields an upload writes. */
+/** The Course Catalogue fields an upload writes. */
 type CourseFields = {
   title: string;
   units: number;
@@ -356,7 +356,7 @@ export async function applyRegistryUpload(
           actorId: input.actorId ?? undefined,
           action: "REGISTRY_COURSES_IMPORTED",
           entityType: "MASTER_COURSE",
-          description: `Imported ${creates.length} new and updated ${updates.length} existing Registry courses${unchanged ? ` (${unchanged} already up to date)` : ""}${input.label ? ` (${input.label})` : ""}.`,
+          description: `Imported ${creates.length} new and updated ${updates.length} existing Catalogue courses${unchanged ? ` (${unchanged} already up to date)` : ""}${input.label ? ` (${input.label})` : ""}.`,
           metadata: {
             created: creates.length,
             updated: updates.length,
@@ -381,7 +381,7 @@ export async function applyRegistryUpload(
   );
 }
 
-/** The editable drafts an upload adds Registry courses to (none before A3 opens the real cycle). */
+/** The editable drafts an upload adds Catalogue courses to (none before A3 opens the real cycle). */
 export async function draftsToPreload(plan: RegistryUploadPlan, affectedProgrammeIds: string[], db: Database = prisma) {
   return db.submission.findMany({
     where: {
@@ -393,7 +393,7 @@ export async function draftsToPreload(plan: RegistryUploadPlan, affectedProgramm
   });
 }
 
-/** Adds the uploaded Registry courses to the editable drafts, as the upload screen always has. */
+/** Adds the uploaded Catalogue courses to the editable drafts, as the upload screen always has. */
 export async function preloadAfterUpload(plan: RegistryUploadPlan, result: RegistryUploadResult, db: Database = prisma) {
   const drafts = await draftsToPreload(plan, result.affectedProgrammeIds, db);
   for (const draft of drafts) await preloadRegistryCoursesForSubmission(draft.id);

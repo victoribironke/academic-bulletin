@@ -33,7 +33,7 @@ export async function POST() {
   try {
     const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
-    // B12: after sign-off, the Registry changes by approved request only.
+    // B12: after sign-off, the Catalogue changes by approved request only.
     const locked = await registryLockedResponse();
     if (locked) return locked;
 

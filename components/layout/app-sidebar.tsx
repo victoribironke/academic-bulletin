@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Archive,
   Newspaper,
@@ -14,7 +14,6 @@ import {
   CalendarClock,
   ChevronsUpDown,
   FileText,
-  GraduationCap,
   LayoutDashboard,
   LibraryBig,
   ScrollText,
@@ -61,6 +60,8 @@ import { getRoleDisplayName, type Permission } from "@/lib/auth";
 import { logOut } from "@/app/actions/auth";
 import { TwoStepSettingsDialog } from "@/components/auth/two-step-settings-dialog";
 import type { UserRole } from "@prisma/client";
+import { BabcockLogo } from "@/components/brand/babcock-logo";
+import { useActiveCycle } from "@/hooks/use-active-cycle";
 
 type NavItem = {
   title: string;
@@ -105,13 +106,6 @@ const NAV_GROUPS: NavGroup[] = [
         matches: ["/submissions"],
         limitedRoles: ["COMMITTEE_MEMBER"],
       },
-      // L1: every programme in the Dean's school, and the school-wide checks.
-      {
-        title: "My School",
-        href: "/school",
-        icon: School,
-        roles: ["DEAN"],
-      },
       // L2: Academic Planning's view of the whole cycle.
       {
         title: "Control Tower",
@@ -144,7 +138,7 @@ const NAV_GROUPS: NavGroup[] = [
         title: "Bulletins",
         href: "/bulletins",
         icon: LibraryBig,
-        roles: ["DEAN", "ADMIN", "SUPER_ADMIN"],
+        roles: ["ADMIN", "SUPER_ADMIN"],
       },
       // H9: everyone can read the Academic Policy.
       {
@@ -158,7 +152,7 @@ const NAV_GROUPS: NavGroup[] = [
         title: "Practice Programme",
         href: "/practice",
         icon: FlaskConical,
-        roles: ["HOD", "PROGRAMME_COORDINATOR", "DEAN", "ADMIN", "SUPER_ADMIN"],
+        roles: ["ADMIN", "SUPER_ADMIN"],
       },
     ],
   },
@@ -172,24 +166,18 @@ const NAV_GROUPS: NavGroup[] = [
         permission: "view:schools",
       },
       {
-        title: "Course Registry",
+        title: "Course Catalogue",
         href: "/master-courses",
         icon: BookOpen,
         permission: "view:schools",
       },
       // B6: the courses a department teaches for the university (W16).
-      // B12: after sign-off, Registry changes go through a request DAP approves.
+      // B12: after sign-off, Catalogue changes go through a request DAP approves.
       {
-        title: "Registry Changes",
+        title: "Catalogue Changes",
         href: "/registry-changes",
         icon: GitPullRequestArrow,
-        roles: ["HOD", "ADMIN", "SUPER_ADMIN"],
-      },
-      {
-        title: "Courses We Own",
-        href: "/courses-we-own",
-        icon: BookMarked,
-        roles: ["HOD", "PROGRAMME_COORDINATOR", "DEAN"],
+        roles: ["ADMIN", "SUPER_ADMIN"],
       },
       {
         title: "Course Owners",
@@ -197,9 +185,9 @@ const NAV_GROUPS: NavGroup[] = [
         icon: BookMarked,
         roles: ["ADMIN", "SUPER_ADMIN"],
       },
-      // B8: DAP's Registry completeness report.
+      // B8: DAP's Catalogue completeness report.
       {
-        title: "Registry Report",
+        title: "Catalogue Report",
         href: "/reports/registry",
         icon: ClipboardList,
         roles: ["ADMIN", "SUPER_ADMIN"],
@@ -209,19 +197,6 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/staff",
         icon: UserCog,
         permission: "view:staff",
-      },
-      // G2: the Head names programme coordinators for the department's programmes.
-      {
-        title: "Lecturers & Committee",
-        href: "/lecturers",
-        icon: UsersRound,
-        roles: ["HOD"],
-      },
-      {
-        title: "Coordinators",
-        href: "/coordinators",
-        icon: UsersRound,
-        roles: ["HOD"],
       },
     ],
   },
@@ -281,6 +256,67 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+/**
+ * Site restructure, Stage 1 (December 2, 2026): Heads, programme
+ * coordinators, Deans and committee members each get a short menu of their
+ * own. A Head's team and courses, and a Dean's school, are single entries
+ * whose pages carry tabs (components/navigation/section-tabs.tsx).
+ */
+const WORKSPACE_ROLES: UserRole[] = ["HOD", "PROGRAMME_COORDINATOR", "DEAN", "COMMITTEE_MEMBER"];
+
+function workspaceNav(role: UserRole): NavGroup[] {
+  const home: NavItem = { title: "Home", href: "/dashboard", icon: LayoutDashboard };
+  const policy: NavItem = { title: "Academic Policy", href: "/policy", icon: BookOpenText };
+  const practice: NavItem = { title: "Practice Programme", href: "/practice", icon: FlaskConical };
+  const programmes: NavItem = { title: "My Programmes", href: "/submissions", icon: FileText, matches: ["/submissions"] };
+  if (role === "HOD") {
+    return [
+      {
+        label: "Work",
+        items: [
+          home,
+          programmes,
+          { title: "Courses", href: "/courses-we-own", icon: BookMarked, matches: ["/courses-we-own", "/registry-changes"] },
+          { title: "My Team", href: "/staff", icon: UsersRound, matches: ["/staff", "/coordinators", "/lecturers"] },
+        ],
+      },
+      { label: "Guidance", items: [policy, practice] },
+    ];
+  }
+  if (role === "PROGRAMME_COORDINATOR") {
+    return [
+      {
+        label: "Work",
+        items: [
+          home,
+          programmes,
+          { title: "Courses", href: "/courses-we-own", icon: BookMarked },
+          { title: "Staff", href: "/staff", icon: UserCog },
+        ],
+      },
+      { label: "Guidance", items: [policy, practice] },
+    ];
+  }
+  if (role === "DEAN") {
+    return [
+      {
+        label: "Work",
+        items: [
+          home,
+          { title: "My School", href: "/school", icon: School, matches: ["/school", "/courses-we-own", "/submissions"] },
+          { title: "Staff", href: "/staff", icon: UserCog },
+        ],
+      },
+      { label: "Guidance", items: [policy, { title: "Past Bulletins", href: "/bulletins", icon: LibraryBig }, practice] },
+    ];
+  }
+  return [
+    // A committee member's Home is the list of programmes to read.
+    { label: "Work", items: [{ title: "Programmes to Review", href: "/submissions", icon: FileText, matches: ["/submissions"] }] },
+    { label: "Guidance", items: [policy] },
+  ];
+}
+
 function isItemActive(item: NavItem, pathname: string): boolean {
   const prefixes = item.matches ?? [item.href];
   return prefixes.some(
@@ -290,25 +326,6 @@ function isItemActive(item: NavItem, pathname: string): boolean {
 
 function initials(firstName?: string, lastName?: string): string {
   return `${firstName?.[0] ?? ""}${lastName?.[0] ?? ""}`.toUpperCase() || "?";
-}
-
-function useActiveCycleName(): string | null {
-  const [name, setName] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/cycles")
-      .then((res) => (res.ok ? res.json() : []))
-      .then((cycles: Array<{ name: string; isActive: boolean }>) => {
-        if (!cancelled) {
-          setName(cycles.find((c) => c.isActive)?.name ?? null);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return name;
 }
 
 function NavUser() {
@@ -402,10 +419,13 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const { hasPermission } = usePermission();
   const { currentUser } = useUser();
   const { setOpenMobile } = useSidebar();
-  const cycleName = useActiveCycleName();
+  const cycleName = useActiveCycle()?.name ?? null;
+  const workspace = currentUser ? WORKSPACE_ROLES.includes(currentUser.role) : false;
+  const groups = workspace && currentUser ? workspaceNav(currentUser.role) : NAV_GROUPS;
 
   const canSee = (item: NavItem) => {
     if (!currentUser) return false;
+    if (workspace) return true;
     if (item.roles && !item.roles.includes(currentUser.role)) return false;
     if (LIMITED_ROLES.includes(currentUser.role) && !item.limitedRoles?.includes(currentUser.role)) return false;
     return !item.permission || hasPermission(item.permission);
@@ -422,9 +442,9 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild tooltip="Academic Bulletin">
               <Link href="/dashboard">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <GraduationCap className="size-4" />
-                </div>
+                <span className="flex size-8 items-center justify-center">
+                  <BabcockLogo height={32} priority />
+                </span>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">
                     Academic Bulletin
@@ -440,7 +460,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
 
       <SidebarContent>
-        {NAV_GROUPS.map((group) => {
+        {groups.map((group) => {
           const items = group.items.filter(canSee);
           if (items.length === 0) return null;
           return (

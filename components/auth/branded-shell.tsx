@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { GraduationCap } from "lucide-react";
+import { BabcockLogo } from "@/components/brand/babcock-logo";
 import { cn } from "@/lib/utils";
 
 type BrandedShellProps = {
@@ -12,9 +12,7 @@ type BrandedShellProps = {
 function Brand() {
   return (
     <span className="flex items-center justify-center gap-3">
-      <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <GraduationCap className="size-5" />
-      </span>
+      <BabcockLogo height={56} priority />
       <span className="text-left">
         <span className="block text-base font-semibold leading-snug text-foreground">
           Academic Bulletin

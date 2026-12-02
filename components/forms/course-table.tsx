@@ -210,7 +210,7 @@ export function CourseTable({
   // Import from registry state
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [masterCourses, setMasterCourses] = useState<MasterCourse[]>([]);
-  // Selected Registry courses, kept across pages and searches.
+  // Selected Catalogue courses, kept across pages and searches.
   const [selectedMasterCourses, setSelectedMasterCourses] = useState<
     Map<string, MasterCourse>
   >(new Map());
@@ -397,7 +397,7 @@ export function CourseTable({
     isNew: true,
   });
 
-  // One page of the Registry picker at a time; search runs on the server.
+  // One page of the Course Catalogue picker at a time; search runs on the server.
   useEffect(() => {
     if (!importDialogOpen || !departmentId) return;
     const controller = new AbortController();
@@ -760,7 +760,7 @@ export function CourseTable({
               createdMap.set(course.code, { id: created.id, code: course.code, level });
               currentCourseIds.add(created.id);
 
-              // W16: a Registry course already starts with its shared text.
+              // W16: a Catalogue course already starts with its shared text.
               if (course.importedDescription && !created.description) {
                 const descriptionRes = await fetch(
                   `/api/courses/${created.id}/description`,
@@ -1031,7 +1031,7 @@ export function CourseTable({
             </Button>
             <Button variant="outline" onClick={openImportDialog}>
               <Import className="h-4 w-4 mr-2" />
-              Select from Registry
+              Select from Catalogue
             </Button>
             {/* G3: the courses save as you type. */}
             <SaveStatus state={isDirty && saveState !== "saving" && saveState !== "offline" && saveState !== "error" ? "pending" : saveState} savedAt={savedAt} />
@@ -1106,7 +1106,7 @@ export function CourseTable({
                     disabled={disabled}
                     isRowLocked={(row) => !!row.isMandatory} // W1: the General Education block
                     lockedRowLabel={GENERAL_EDUCATION_LABEL}
-                    // Registry courses and the General Education block are read-only
+                    // Catalogue courses and the General Education block are read-only
                     isRowEditable={(row) => !row.masterCourseId && !row.isMandatory}
                     onRowUpdate={handleRowUpdate}
                     confirmRemove={confirmRemoveCourse}
@@ -1170,11 +1170,11 @@ export function CourseTable({
         </section>
       </CardContent>
 
-      {/* Import from Registry Dialog */}
+      {/* Import from Catalogue Dialog */}
       <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
         <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
           <DialogHeader className="shrink-0">
-            <DialogTitle>Select Courses from Registry</DialogTitle>
+            <DialogTitle>Select Courses from Catalogue</DialogTitle>
           </DialogHeader>
 
           <Alert className="mx-1">
@@ -1237,12 +1237,12 @@ export function CourseTable({
             ) : masterCourses.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 {registrySearch || registryLevel !== "all"
-                  ? "No Registry courses match this search."
-                  : "No Registry courses are shown in course search yet."}
+                  ? "No Catalogue courses match this search."
+                  : "No Catalogue courses are shown in course search yet."}
                 <br />
                 <span className="text-sm">
                   {includeNational
-                    ? "A course appears here once the Course Registry has \u201cShow in course search\u201d on for it."
+                    ? "A course appears here once the Course Catalogue has \u201cShow in course search\u201d on for it."
                     : "Only courses Babcock offers are shown. Turn on \u201cInclude the national curriculum\u201d to search it too."}
                 </span>
               </div>

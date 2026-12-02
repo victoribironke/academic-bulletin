@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Tasks D9 and B6: the GRACE check on a Registry course's shared text, from
+ * Tasks D9 and B6: the GRACE check on a Catalogue course's shared text, from
  * Courses We Own. The General Education desk (DAP) runs it for GST, BU-GST
  * and ENT; owning departments for their own courses. One result serves
  * every draft with the same text.

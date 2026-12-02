@@ -1,7 +1,7 @@
 /**
- * Task B12: changes to the Registry after DAP signs it off (task B9).
+ * Task B12: changes to the Course Catalogue after DAP signs it off (task B9).
  *
- * - From sign-off, the Registry's facts (code, title, units, level,
+ * - From sign-off, the Course Catalogue's facts (code, title, units, level,
  *   semester, type, owner, availability and the short summary) change only
  *   through a change request that Academic Planning approves. The teaching
  *   text (outcomes and content) is still written by the course's owner, as
@@ -12,7 +12,7 @@
  *   Administrator may approve their own).
  * - An approved change reaches every programme that uses the course, and the
  *   affected Heads of Department are told in the next morning's run.
- * - The Registry keeps a version for each cycle: every applied change records
+ * - The Course Catalogue keeps a version for each cycle: every applied change records
  *   the course before and after, with the cycle it fell in.
  */
 import type { CourseType, Prisma, UserRole } from "@prisma/client";
@@ -32,7 +32,7 @@ export const COURSE_TYPES: CourseType[] = ["GENERAL", "CORE", "ELECTIVE", "REQUI
 export const COURSE_LEVELS = [100, 200, 300, 400, 500, 600];
 export const REASON_LENGTH = { min: 10, max: 1000 } as const;
 
-/** The Registry's facts that change only by request after sign-off. */
+/** The Course Catalogue's facts that change only by request after sign-off. */
 export const REGISTRY_FACT_FIELDS = ["code", "title", "units", "level", "semester", "type", "description", "ownership", "ownerDeptId", "discoverable", "prerequisiteIds"] as const;
 /** What a Head of Department may ask to change on their own courses. */
 const HEAD_FIELDS = ["title", "units", "level", "semester", "type", "description"] as const;
@@ -63,7 +63,7 @@ export class RegistryChangeError extends Error {
 type Actor = { id: string; role: UserRole; departmentId: string | null };
 const isDap = (role: UserRole) => role === "ADMIN" || role === "SUPER_ADMIN";
 
-/** The active cycle's Registry sign-off, if DAP has signed it off. */
+/** The active cycle's Catalogue sign-off, if DAP has signed it off. */
 export async function registrySignOff() {
   const cycle = await prisma.reviewCycle.findFirst({
     where: { isActive: true, archivedAt: null },
@@ -74,7 +74,7 @@ export async function registrySignOff() {
 }
 
 /**
- * The refusal for a direct change to the Registry's facts after sign-off, or
+ * The refusal for a direct change to the Course Catalogue's facts after sign-off, or
  * null while they may change directly.
  */
 export async function registryLockedResponse(touchedFields?: string[]): Promise<NextResponse | null> {
@@ -83,7 +83,7 @@ export async function registryLockedResponse(touchedFields?: string[]): Promise<
   if (!cycle?.registrySignedOffAt) return null;
   return NextResponse.json(
     {
-      error: `The Registry was signed off on ${formatDate(cycle.registrySignedOffAt)}. Ask for this change on the Registry Changes page; Academic Planning approves it, and it then reaches every programme that uses the course.`,
+      error: `The Course Catalogue was signed off on ${formatDate(cycle.registrySignedOffAt)}. Ask for this change on the Catalogue Changes page; Academic Planning approves it, and it then reaches every programme that uses the course.`,
       code: "REGISTRY_SIGNED_OFF",
     },
     { status: 409 },
@@ -184,7 +184,7 @@ export async function requestRegistryChange(
   user: Actor,
   input: { masterCourseId?: unknown; changes?: unknown; reason?: unknown },
 ) {
-  if (user.role !== "HOD" && !isDap(user.role)) throw new RegistryChangeError("Only Heads of Department and Academic Planning ask for Registry changes.", 403);
+  if (user.role !== "HOD" && !isDap(user.role)) throw new RegistryChangeError("Only Heads of Department and Academic Planning ask for Catalogue changes.", 403);
   const reason = readReason(input.reason);
   const courseId = typeof input.masterCourseId === "string" && input.masterCourseId ? input.masterCourseId : null;
   const course = courseId
@@ -193,8 +193,8 @@ export async function requestRegistryChange(
         select: { id: true, code: true, title: true, units: true, level: true, semester: true, type: true, description: true, discoverable: true, ownerDeptId: true },
       })
     : null;
-  if (courseId && !course) throw new RegistryChangeError("That Registry course wasn't found.", 404);
-  if (!course && !isDap(user.role)) throw new RegistryChangeError("Ask Academic Planning to add a new course to the Registry.", 403);
+  if (courseId && !course) throw new RegistryChangeError("That Catalogue course wasn't found.", 404);
+  if (!course && !isDap(user.role)) throw new RegistryChangeError("Ask Academic Planning to add a new course to the Course Catalogue.", 403);
   if (course && !isDap(user.role) && (!user.departmentId || course.ownerDeptId !== user.departmentId)) {
     throw new RegistryChangeError(`${course.code} isn't one of your department's courses. Ask its owning department, or DAP.`, 403);
   }
@@ -215,7 +215,7 @@ export async function requestRegistryChange(
         entityId: course?.id ?? created.id,
         description: course
           ? `Asked to change the ${Object.keys(changes).map((key) => FIELD_WORDS[key] ?? key).join(", ")} of ${course.code}: ${reason}`
-          : `Asked to add ${changes.code} ${changes.title} to the Registry: ${reason}`,
+          : `Asked to add ${changes.code} ${changes.title} to the Course Catalogue: ${reason}`,
         metadata: { requestId: created.id, changes },
       },
       tx,
@@ -241,7 +241,7 @@ const SNAPSHOT = {
 
 /** Academic Planning approves (and applies) or declines a request. */
 export async function decideRegistryChange(user: Actor, requestId: string, input: { decision?: unknown; response?: unknown }) {
-  if (!isDap(user.role)) throw new RegistryChangeError("Only Academic Planning decides Registry changes.", 403);
+  if (!isDap(user.role)) throw new RegistryChangeError("Only Academic Planning decides Catalogue changes.", 403);
   const decision = input.decision;
   if (decision !== "APPROVE" && decision !== "DECLINE") throw new RegistryChangeError("Approve or decline it.");
   const response = typeof input.response === "string" ? input.response.trim().slice(0, 1000) : "";
@@ -262,7 +262,7 @@ export async function decideRegistryChange(user: Actor, requestId: string, input
           action: "REGISTRY_CHANGE_DECLINED",
           entityType: request.masterCourseId ? "MASTER_COURSE" : "REGISTRY",
           entityId: request.masterCourseId ?? request.id,
-          description: `Declined a Registry change: ${response}`,
+          description: `Declined a Catalogue change: ${response}`,
           metadata: { requestId },
         },
         tx,
@@ -278,14 +278,14 @@ export async function decideRegistryChange(user: Actor, requestId: string, input
     let before: Prisma.InputJsonValue | null = null;
     if (courseId) {
       const current = await tx.masterCourse.findUnique({ where: { id: courseId }, select: SNAPSHOT });
-      if (!current) throw new RegistryChangeError("The course was removed from the Registry after this was asked.", 409);
+      if (!current) throw new RegistryChangeError("The course was removed from the Course Catalogue after this was asked.", 409);
       before = current as unknown as Prisma.InputJsonValue;
       await tx.masterCourse.update({
         where: { id: courseId },
         data: { ...changes, ...(changes.ownerDeptId !== undefined && { ownership: changes.ownerDeptId ? "DEPARTMENT" : undefined }) },
       });
     } else {
-      if (changes.code && (await findSameCodeCourse(changes.code))) throw new RegistryChangeError(`${changes.code} is already in the Registry.`, 409);
+      if (changes.code && (await findSameCodeCourse(changes.code))) throw new RegistryChangeError(`${changes.code} is already in the Course Catalogue.`, 409);
       const created = await tx.masterCourse.create({
         data: {
           code: changes.code!,
@@ -326,7 +326,7 @@ export async function decideRegistryChange(user: Actor, requestId: string, input
         entityId: courseId,
         description: request.masterCourseId
           ? `Approved and applied a change to ${after.code}: ${Object.keys(changes).map((key) => FIELD_WORDS[key] ?? key).join(", ")}.`
-          : `Approved and added ${after.code} ${after.title} to the Registry.`,
+          : `Approved and added ${after.code} ${after.title} to the Course Catalogue.`,
         metadata: { requestId, changes },
       },
       tx,
@@ -396,7 +396,7 @@ export async function tellHeadsAboutRegistryChanges(): Promise<{ requests: numbe
       const fields = Object.keys(request.changes as Record<string, unknown>).map((key) => FIELD_WORDS[key] ?? key);
       for (const head of heads) {
         const content = renderEmail({
-          heading: `${request.masterCourse.code} changed in the Course Registry`,
+          heading: `${request.masterCourse.code} changed in the Course Catalogue`,
           intro: `Academic Planning approved a change to ${request.masterCourse.code} ${request.masterCourse.title}, a course your programmes use. Open drafts already show it; check it still reads well in each programme.`,
           details: [
             ["What changed", fields.join(", ")],
@@ -405,7 +405,7 @@ export async function tellHeadsAboutRegistryChanges(): Promise<{ requests: numbe
           link: `${getSiteUrl()}/registry-changes`,
           linkLabel: "See the change",
         });
-        if (await sendEmail({ to: [head.email], subject: `Registry change: ${request.masterCourse.code}`, ...content })) told += 1;
+        if (await sendEmail({ to: [head.email], subject: `Catalogue change: ${request.masterCourse.code}`, ...content })) told += 1;
       }
     }
     emails += told;

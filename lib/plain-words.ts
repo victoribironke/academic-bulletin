@@ -8,7 +8,7 @@
 import type { CommentType, CourseOwnership, CourseStatus, CourseType } from "@prisma/client";
 
 /** What the course registry is called on screen (was "Master Courses"). */
-export const REGISTRY_NAME = "Course Registry";
+export const REGISTRY_NAME = "Course Catalogue";
 
 export const COURSE_TYPE_LABELS: Record<CourseType, string> = {
   CORE: "Core",

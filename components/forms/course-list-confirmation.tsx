@@ -232,7 +232,7 @@ export function CourseListConfirmation({
             <DialogHeader>
               <DialogTitle>Ask DAP to change the course list</DialogTitle>
               <DialogDescription>
-                DAP sees your request in their queue and answers here. Changes to the Registry, such as
+                DAP sees your request in their queue and answers here. Changes to the Course Catalogue, such as
                 units or a semester, are theirs to make.
               </DialogDescription>
             </DialogHeader>

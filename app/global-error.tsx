@@ -15,7 +15,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
     <html lang="en">
       <body style={{ fontFamily: "system-ui, sans-serif", background: "#f8fafc", color: "#0f172a", margin: 0 }}>
         <main role="alert" style={{ maxWidth: 520, margin: "15vh auto", padding: "0 16px", textAlign: "center" }}>
-          <h1 style={{ fontSize: 20, fontWeight: 600, color: "#003cbb" }}>The Academic Bulletin Review System couldn&apos;t open</h1>
+          <h1 style={{ fontSize: 20, fontWeight: 600, color: "#004382" }}>The Academic Bulletin Review System couldn&apos;t open</h1>
           <p style={{ color: "#475569", lineHeight: 1.5 }}>
             {OUR_SIDE} If it keeps happening, tell Academic Planning through Ask DAP.
           </p>

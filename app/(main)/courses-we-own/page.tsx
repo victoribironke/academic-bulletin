@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { BookOpen, Loader2, Pencil, FileText } from "lucide-react";
 import { useUser } from "@/contexts/user-context";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { TableCard, TableToolbar } from "@/components/shared/table-toolbar";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
 import { Badge } from "@/components/ui/badge";
@@ -174,11 +175,12 @@ function CoursesWeOwn() {
 
   return (
     <div className="space-y-4">
+      <WorkspaceTabs area="courses" />
       <PageHeader
         title={isAdministrator ? "Course owners" : "Courses we own"}
         description={
           isAdministrator
-            ? "Every course Babcock offers has an owner, a department or a school, that writes its learning outcomes and content for every programme that uses it. General Education courses belong to the General Education desk. Change an owner in the Course Registry."
+            ? "Every course Babcock offers has an owner, a department or a school, that writes its learning outcomes and content for every programme that uses it. General Education courses belong to the General Education desk. Change an owner in the Course Catalogue."
             : "The courses your department teaches for the university. Their learning outcomes and content are the same in every programme that uses them: what you save here reaches every programme's open draft at once."
         }
       />
@@ -229,7 +231,7 @@ function CoursesWeOwn() {
           }
           description={
             result.courses.length === 0
-              ? "Courses appear here once DAP records their owner in the Registry."
+              ? "Courses appear here once DAP records their owner in the Course Catalogue."
               : "Try another search or show all courses."
           }
         />

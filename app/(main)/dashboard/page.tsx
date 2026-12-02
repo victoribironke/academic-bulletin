@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
+import { BabcockLogo } from "@/components/brand/babcock-logo";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
   CardGridSkeleton,
@@ -279,7 +280,12 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`${greeting()}, ${currentUser.firstName}`}
+        title={
+          <span className="flex items-center gap-3">
+            <BabcockLogo height={44} decorative priority />
+            <span>{`${greeting()}, ${currentUser.firstName}`}</span>
+          </span>
+        }
         description={
           <>
             {getRoleDisplayName(role)} · {scope}
@@ -292,7 +298,7 @@ export default function DashboardPage() {
               <Button asChild variant="outline">
                 <Link href="/submissions">
                   <FileText />
-                  My submissions
+                  My programmes
                 </Link>
               </Button>
             )}
@@ -401,7 +407,8 @@ export default function DashboardPage() {
         />
       </div>
 
-      {/* Charts */}
+      {/* Charts: Academic Planning's and the Deans' view. A department's Home leads with its deadline and next step (site restructure, December 2, 2026). */}
+      {!isDepartmental && (
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardHeader>
@@ -459,6 +466,7 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+      )}
 
       {/* Activity + admin overview */}
       <div className={cn("grid gap-6", isAdmin && "lg:grid-cols-2")}>
@@ -550,7 +558,7 @@ export default function DashboardPage() {
                 className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50"
               >
                 <BookOpen className="size-5 text-primary" />
-                <span className="text-sm font-medium">Course Registry</span>
+                <span className="text-sm font-medium">Course Catalogue</span>
               </Link>
               <Link
                 href="/bulletins"

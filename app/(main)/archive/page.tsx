@@ -45,7 +45,7 @@ const TYPE_LABELS: Record<string, string> = {
   SCHOOL: "School",
   DEPARTMENT: "Department",
   PROGRAMME: "Programme",
-  MASTER_COURSE: "Registry course",
+  MASTER_COURSE: "Catalogue course",
   STAFF: "Staff",
   COURSE_ROW: "Course row",
 };
@@ -176,7 +176,7 @@ export default function ArchivePage() {
     <div className="space-y-4">
       <PageHeader
         title="Archive"
-        description={`Archived review cycles with their drafts, and deleted schools, departments, programmes, Registry courses, staff and course rows. Restoring puts a record back exactly as it was.${canRemoveForGood ? " Removing one for good can't be undone." : ""}`}
+        description={`Archived review cycles with their drafts, and deleted schools, departments, programmes, Catalogue courses, staff and course rows. Restoring puts a record back exactly as it was.${canRemoveForGood ? " Removing one for good can't be undone." : ""}`}
       />
 
       {cycles && cycles.length > 0 && (

@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { Loader2, UserPlus, X } from "lucide-react";
 import { useUser } from "@/contexts/user-context";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { ErrorState, TableSkeleton } from "@/components/shared/states";
 import { DELETE_WORD, useConfirmDelete } from "@/components/shared/typed-delete-dialog";
 import { Button } from "@/components/ui/button";
@@ -169,6 +170,7 @@ export default function LecturersPage() {
 
   return (
     <div className="space-y-6">
+      <WorkspaceTabs area="team" />
       <PageHeader
         title="Lecturers & Committee"
         description="Lecturers write the descriptions of the courses you give them (in Course Details); committee members read and comment on the programmes you name. Only you submit."

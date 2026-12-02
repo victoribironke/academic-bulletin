@@ -221,7 +221,7 @@ export async function DELETE(request: Request, { params }: RouteParams) {
       action: "REGISTRY_COURSE_UNLINKED",
       entityType: "MASTER_COURSE",
       entityId: id,
-      description: "Removed a Registry course from a programme.",
+      description: "Removed a Catalogue course from a programme.",
       metadata: { programmeId },
     });
 

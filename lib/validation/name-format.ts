@@ -253,11 +253,11 @@ export function withoutTypedCode(title: string, ownCode?: string): string {
     .trim();
 }
 
-/** Typing slips seen in the Registry, put right before formatting. */
+/** Typing slips seen in the Course Catalogue, put right before formatting. */
 const TITLE_SLIPS: [RegExp, string][] = [[/\bt he\b/gi, "the"]];
 
 /**
- * Registry titles and uploads: the code taken out, then formatted. Draft rows
+ * Catalogue titles and uploads: the code taken out, then formatted. Draft rows
  * keep a code suffix on purpose (titles are unique within a draft), so their
  * own saves use formatCourseTitle alone.
  */

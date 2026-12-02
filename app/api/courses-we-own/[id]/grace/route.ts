@@ -35,7 +35,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
     const auth = await requireApiUser();
     if (!auth.ok) return auth.response;
     const course = await loadCourse((await params).id);
-    if (!course) return NextResponse.json({ error: "That course isn't in the Registry." }, { status: 404 });
+    if (!course) return NextResponse.json({ error: "That course isn't in the Course Catalogue." }, { status: 404 });
     const hash = courseGraceContentHash({ title: course.title, courseContent: course.courseContent, learningOutcomes: course.learningOutcomes });
     if (!hash) return NextResponse.json({ status: "NO_TEXT" });
     return NextResponse.json(summary(await prisma.graceAssessment.findUnique({ where: { contentHash: hash } })));
@@ -56,7 +56,7 @@ export async function POST(_request: Request, { params }: RouteParams) {
     const auth = await requireApiUser();
     if (!auth.ok) return auth.response;
     const course = await loadCourse((await params).id);
-    if (!course) return NextResponse.json({ error: "That course isn't in the Registry." }, { status: 404 });
+    if (!course) return NextResponse.json({ error: "That course isn't in the Course Catalogue." }, { status: 404 });
     if (!(await canWriteOwnedCourse(auth.user, course))) {
       return NextResponse.json(
         { error: `Only the department that owns ${course.code}, or DAP, can run its GRACE check here.` },
@@ -77,7 +77,7 @@ export async function POST(_request: Request, { params }: RouteParams) {
     const assessment = await processGraceAssessment(state.graceContentHash, { retry: state.graceStatus === "ERROR" });
     return NextResponse.json(summary(assessment));
   } catch (error) {
-    console.error("GRACE check on a Registry course failed:", error);
+    console.error("GRACE check on a Catalogue course failed:", error);
     return NextResponse.json({ error: couldNot("run the GRACE check") }, { status: 500 });
   }
 }

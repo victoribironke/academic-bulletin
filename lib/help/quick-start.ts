@@ -23,22 +23,30 @@ export const DRAFT_SECTION_TITLES = [
 export const SIGN_IN_STEP =
   "Sign in with Google using your babcock.edu.ng account, then type the six-digit code from your authenticator app. On your own computer or phone, tick **Remember this device for 30 days**.";
 
+/**
+ * Babcock's SIWES rule (DAP, December 1, 2026): one contiguous 6-credit
+ * placement of six months, in place of the CCMAS's usual two 3-credit ones.
+ */
+export const SIWES_STEP =
+  "SIWES is one 6-credit course with a semester to itself: 300 level, second semester in a four-year programme; 400 level, second semester in a five-year programme. Move every other course out of that semester into another one.";
+
 const list = (items: readonly string[]) =>
   `${items.slice(0, -1).map((item) => `**${item}**`).join(", ")} and **${items[items.length - 1]}**`;
 
 function departmentSteps(submitOpens: string | null, coordinator = false): string[] {
   return [
-    "Your **Dashboard** shows **Your deadline** for Departmental Drafting, the next checkpoint and your programmes. Open a programme there or from **Submissions**.",
+    "Your **Home** shows **Your deadline** for Departmental Drafting, the next checkpoint and your programmes. Open a programme there or from **My Programmes**.",
     `Work through the eight sections in order: ${list(DRAFT_SECTION_TITLES)}.`,
     "Your work saves as you type, and **Saved at** with the time shows when it has. If two people change the same box, the second is asked which version to keep. If the connection drops, your changes stay on this device and are sent when you're back online.",
     "**Course Structure** starts filled in from the 2023-2027 bulletin: check it level by level. The grey rows with a lock are the General Education block. Every student takes them, and only the General Education desk can change them.",
+    SIWES_STEP,
     coordinator
       ? "When every section is complete, tell your Head of Department: only the Head submits the programme to the School. Until then you can keep editing."
       : `When every section is complete, use **Submit to School**${submitOpens ? ` (it opens on ${submitOpens})` : ""}. Your Dean then reviews the programme at School Board Harmonisation.`,
     `If the Dean sends it back, it shows **${STATUS_LABELS.CORRECTIONS_REQUIRED}**, with the Dean's remarks at the top of the programme.`,
     ...(coordinator
       ? []
-      : ["To share the drafting, name a **programme coordinator** for a programme under **Coordinators**. They can edit the whole programme; only you submit it."]),
+      : ["To share the drafting, name a **programme coordinator** for a programme under **My Team**, then **Coordinators**. They can edit the whole programme; only you submit it."]),
   ];
 }
 
@@ -52,7 +60,7 @@ export function quickStartFor(role: string, submitOpens: string | null = null): 
     return {
       title: "Quick start for Deans",
       steps: [
-        "Your **Dashboard** shows **Your deadline** for School Board Harmonisation and, under **Action required**, the programmes from your school waiting for you.",
+        "Your **Home** shows **Your deadline** for School Board Harmonisation and, under **Action required**, the programmes from your school waiting for you. **My School** lists every programme in your school.",
         "Open a programme and read each section. Leave a comment where something needs to change.",
         `When it is ready, use **${approveActionLabel(2)}**. To send it back to the department, use **${REQUEST_REVISION_LABEL}** and say what to change.`,
         `Programmes reach you as departments submit them${submitOpens ? `, from ${submitOpens}` : ""}.`,

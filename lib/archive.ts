@@ -1,6 +1,6 @@
 /**
  * "Delete" for the records other records hang off: review cycles, schools,
- * departments, programmes, Registry courses and staff.
+ * departments, programmes, Catalogue courses and staff.
  *
  * 1. A record anything still uses can't be deleted; the reply says what uses it.
  * 2. The person types DELETE to confirm (work order Q7, Appendix D).
@@ -33,7 +33,7 @@ export const ARCHIVE_NOUNS: Record<ArchivableType, string> = {
   SCHOOL: "school",
   DEPARTMENT: "department",
   PROGRAMME: "programme",
-  MASTER_COURSE: "Registry course",
+  MASTER_COURSE: "Catalogue course",
   STAFF: "staff record",
   COURSE_ROW: "course row",
 };
@@ -170,7 +170,7 @@ export async function deleteBlockers(
       const { departments, users, masterCourses } = school._count;
       if (departments) reasons.push(`It has ${count(departments, "department")}.`);
       if (users) reasons.push(`${count(users, "user is", "users are")} assigned to it.`);
-      if (masterCourses) reasons.push(`It owns ${count(masterCourses, "Registry course")}.`);
+      if (masterCourses) reasons.push(`It owns ${count(masterCourses, "Catalogue course")}.`);
       break;
     }
     case "DEPARTMENT": {
@@ -187,7 +187,7 @@ export async function deleteBlockers(
       if (programmes) reasons.push(`It has ${count(programmes, "programme")}.`);
       if (staff) reasons.push(`It has ${count(staff, "staff record")}.`);
       if (users) reasons.push(`${count(users, "user is", "users are")} assigned to it.`);
-      if (masterCourses) reasons.push(`It owns ${count(masterCourses, "Registry course")}.`);
+      if (masterCourses) reasons.push(`It owns ${count(masterCourses, "Catalogue course")}.`);
       break;
     }
     case "PROGRAMME": {
@@ -203,7 +203,7 @@ export async function deleteBlockers(
       const { submissions, programmeCourses, userAssignments } = programme._count;
       if (submissions) reasons.push(`It has ${count(submissions, "bulletin")}.`);
       if (programmeCourses)
-        reasons.push(`${count(programmeCourses, "Registry course is", "Registry courses are")} linked to it.`);
+        reasons.push(`${count(programmeCourses, "Catalogue course is", "Catalogue courses are")} linked to it.`);
       if (userAssignments)
         reasons.push(`${count(userAssignments, "user is", "users are")} assigned to it.`);
       break;
@@ -224,7 +224,7 @@ export async function deleteBlockers(
         reasons.push(`${count(submissionCourses, "bulletin uses", "bulletins use")} it.`);
       if (prerequisiteOf)
         reasons.push(
-          `It is a prerequisite of ${count(prerequisiteOf, "other Registry course", "other Registry courses")}.`,
+          `It is a prerequisite of ${count(prerequisiteOf, "other Catalogue course", "other Catalogue courses")}.`,
         );
       break;
     }
@@ -248,7 +248,7 @@ function toJson(value: unknown): Prisma.InputJsonValue {
 
 /**
  * Keeps a copy of the record in the Archive. Call it in the same transaction
- * that deletes the record. `data` is the record's own columns; a Registry
+ * that deletes the record. `data` is the record's own columns; a Catalogue
  * course also passes `prerequisiteIds`.
  */
 export async function archiveRecord(
@@ -349,7 +349,7 @@ async function missingParent(
 async function recreateCourseRow(tx: Prisma.TransactionClient, data: Record<string, unknown>) {
   const { description, ...course } = data as Record<string, unknown> & { description?: unknown };
   const values = columns(course);
-  // The Registry course it came from may have been deleted since.
+  // The Course Catalogue course it came from may have been deleted since.
   if (
     typeof values.masterCourseId === "string" &&
     !(await tx.masterCourse.count({ where: { id: values.masterCourseId } }))
@@ -371,7 +371,7 @@ async function recreateCourseRow(tx: Prisma.TransactionClient, data: Record<stri
     });
   }
 
-  // G6: a Registry course that comes back is no longer marked removed.
+  // G6: a Catalogue course that comes back is no longer marked removed.
   if (typeof values.masterCourseId === "string") {
     const draft = await tx.submission.findUniqueOrThrow({
       where: { id: values.submissionId as string },

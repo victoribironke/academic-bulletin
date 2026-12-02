@@ -104,7 +104,7 @@ export type SharedRow = {
   level: number;
   prerequisites: string | null;
   masterCourseId: string | null;
-  /** The Registry record, when the caller has its type and ownership. */
+  /** The Course Catalogue record, when the caller has its type and ownership. */
   masterCourse?: { type?: string; ownership?: string; [key: string]: unknown } | null;
 };
 

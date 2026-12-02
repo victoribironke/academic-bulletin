@@ -85,7 +85,7 @@ export function invitationEmail(person: InvitationPerson, context: InvitationCon
     )
     .join("");
   const html = `${SHELL_START}
-<h1 style="margin:0 0 12px;font-size:18px;color:#003cbb">Your Academic Bulletin desk is ready</h1>
+<h1 style="margin:0 0 12px;font-size:18px;color:#004382">Your Academic Bulletin desk is ready</h1>
 <p style="margin:0 0 16px;color:#334155;line-height:1.5">${escapeHtml(intro)}</p>
 <table style="border-collapse:collapse;font-size:14px">${rows}</table>
 <p style="margin:16px 0 6px;color:#0f172a;font-weight:600">Getting in takes about five minutes</p>

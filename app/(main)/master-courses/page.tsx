@@ -18,18 +18,16 @@ export default function MasterCoursesPage() {
 
   if (isLoading) return <TableSkeleton columns={5} />;
 
-  const canAccess =
-    currentUser?.role === "ADMIN" ||
-    currentUser?.role === "SUPER_ADMIN" ||
-    currentUser?.role === "DEAN" ||
-    currentUser?.role === "HOD";
+  // Academic Planning's alone since December 2, 2026: Heads and Deans keep
+  // their own courses on Courses we own.
+  const canAccess = currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN";
 
   if (!canAccess) {
     return (
       <EmptyState
         icon={ShieldAlert}
         title="You don't have access to this page"
-        description="The Course Registry is Academic Planning's. To change a course in your programme, use Course Structure in your draft, or Courses We Own; for anything else, use Ask DAP."
+        description="The Course Catalogue is Academic Planning's. To change a course in your programme, use Course Structure in your draft, or Courses We Own; for anything else, use Ask DAP."
         className="mt-8"
       />
     );
@@ -38,8 +36,8 @@ export default function MasterCoursesPage() {
   return (
     <div>
       <PageHeader
-        title="Course Registry"
-        description="The central course registry. University-wide GST courses are automatically preloaded into programme submissions, and their hosting departments can maintain the shared learning details."
+        title="Course Catalogue"
+        description="The central course catalogue. University-wide GST courses are automatically preloaded into programme submissions, and their hosting departments can maintain the shared learning details."
       />
       <MasterCourseManager departmentId={currentUser?.departmentId || undefined} />
     </div>

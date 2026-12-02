@@ -56,8 +56,8 @@ export async function GET(request: Request) {
     }
 
     // Reading the list never adds courses (G6: a course the department
-    // removed used to come back here). Registry courses are added when a
-    // draft is created and when the Registry changes.
+    // removed used to come back here). Catalogue courses are added when a
+    // draft is created and when the Catalogue changes.
 
     const where: Record<string, unknown> = { submissionId };
     if (level) where.level = parseInt(level);
@@ -241,7 +241,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // G6: adding a Registry course back clears its "removed" mark.
+    // G6: adding a Catalogue course back clears its "removed" mark.
     if (masterCourseId) {
       const draft = await prisma.submission.findUnique({
         where: { id: submissionId },
@@ -293,7 +293,7 @@ export async function POST(request: Request) {
       },
     });
 
-    // W16: a Registry course starts with the text every programme shares.
+    // W16: a Catalogue course starts with the text every programme shares.
     if (course.masterCourseId) {
       await startDescriptionFromRegistry(prisma, {
         id: course.id,

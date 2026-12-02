@@ -22,7 +22,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     return NextResponse.json(await decideRegistryChange(auth.user, id, body));
   } catch (error) {
     if (error instanceof RegistryChangeError) return NextResponse.json({ error: error.message }, { status: error.status });
-    console.error("Failed to decide a Registry change:", error);
+    console.error("Failed to decide a Catalogue change:", error);
     return NextResponse.json({ error: couldNot("decide the request") }, { status: 500 });
   }
 }

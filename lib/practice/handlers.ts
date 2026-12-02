@@ -621,7 +621,7 @@ function practiceCourses(state: PracticeState) {
       level: course.level,
       semester: course.semester,
       status: course.status,
-      // The practice courses come from the Registry and the General Education block.
+      // The practice courses come from the Course Catalogue and the General Education block.
       inRegistry: true,
       generalEducation: course.isGeneralEducation,
       owned: true,
@@ -759,7 +759,7 @@ export function handlePracticeRequest(state: PracticeState, viewer: PracticeView
     if (sub === "importable-courses" && method === "GET") return ok(state, []);
   }
 
-  // The Course Registry is real and read-only here: search it without the
+  // The Course Catalogue is real and read-only here: search it without the
   // practice ids. The whole-registry summary isn't needed in the practice.
   if (area === "master-courses" && !id && method === "GET") {
     if (query.get("fields") === "summary") return ok(state, []);

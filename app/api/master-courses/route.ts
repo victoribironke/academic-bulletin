@@ -77,7 +77,7 @@ export async function GET(request: Request) {
     const paginated = searchParams.has("page");
     const summaryOnly = searchParams.get("fields") === "summary";
     // B14: with a draft, each course comes with that programme's own units,
-    // semester and level where they differ from the Registry's.
+    // semester and level where they differ from the Course Catalogue's.
     const forSubmission = searchParams.get("submissionId");
     const forProgrammeId = forSubmission
       ? ((await prisma.submission.findUnique({ where: { id: forSubmission }, select: { programmeId: true } }))
@@ -418,7 +418,7 @@ export async function POST(request: Request) {
       action: "REGISTRY_COURSE_CREATED",
       entityType: "MASTER_COURSE",
       entityId: course.id,
-      description: `Created Registry course ${course.code} - ${course.title}.`,
+      description: `Created Catalogue course ${course.code} - ${course.title}.`,
       metadata: { type: course.type, ownership: course.ownership },
     });
 

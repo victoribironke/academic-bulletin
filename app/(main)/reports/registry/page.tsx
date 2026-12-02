@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The Registry completeness report (work order task B8), for Academic
+ * The Catalogue completeness report (work order task B8), for Academic
  * Planning: one line per programme, its semesters and course issues on
  * request, and the whole report as a spreadsheet.
  */
@@ -81,11 +81,11 @@ export default function RegistryReportPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Registry completeness"
+        title="Catalogue completeness"
         description={
           report
-            ? `Each programme's Registry courses, as of ${formatDateTime(report.generatedAt)} (built in ${(report.tookMs / 1000).toFixed(1)} seconds). Semesters should carry 16 to 24 credits.`
-            : "Each programme's Registry courses: credits per semester, totals, and courses to fix."
+            ? `Each programme's Catalogue courses, as of ${formatDateTime(report.generatedAt)} (built in ${(report.tookMs / 1000).toFixed(1)} seconds). Semesters should carry 16 to 24 credits.`
+            : "Each programme's Catalogue courses: credits per semester, totals, and courses to fix."
         }
         actions={
           <Button asChild variant="outline">
@@ -102,7 +102,7 @@ export default function RegistryReportPage() {
       ) : !report ? (
         <TableSkeleton columns={6} rows={8} />
       ) : report.programmes.length === 0 ? (
-        <EmptyState icon={ClipboardList} title="No programmes yet" description="Programmes appear here once the Registry has them." />
+        <EmptyState icon={ClipboardList} title="No programmes yet" description="Programmes appear here once the Course Catalogue has them." />
       ) : (
         <>
           <TableCard>

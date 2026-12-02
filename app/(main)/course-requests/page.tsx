@@ -124,7 +124,7 @@ export default function CourseRequestsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Course change requests"
-        description="Heads of Department ask here for changes to their course lists: a course added or removed, or its units or semester changed. Make the change in the Registry or the draft, then mark the request done; the Head sees your answer on the draft."
+        description="Heads of Department ask here for changes to their course lists: a course added or removed, or its units or semester changed. Make the change in the Course Catalogue or the draft, then mark the request done; the Head sees your answer on the draft."
       />
 
       <Tabs value={filter} onValueChange={(value) => setFilter(value as "OPEN" | "ALL")}>

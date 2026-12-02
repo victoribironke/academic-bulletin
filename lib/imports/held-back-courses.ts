@@ -3,7 +3,7 @@
  * sheet "Not uploaded"; work order task B13): 0-unit Citizenship
  * Orientation, the 12-unit internship, and sessional courses with no
  * semester (mostly MBBS). The sheet lists only code, title, units, level,
- * semester and programme names, so this turns each row into a Registry
+ * semester and programme names, so this turns each row into a Catalogue
  * upload row with stated defaults, and says which default it used:
  *
  * - General Education courses (Citizenship Orientation) are university-wide

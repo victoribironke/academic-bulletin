@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Task K5: the Course Registry's filters, each choice with how many courses
+ * Task K5: the Course Catalogue's filters, each choice with how many courses
  * it would show. A filter with a single choice isn't offered.
  */
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";

@@ -12,7 +12,7 @@ export function courseCodeKey(code: string): string {
   return formatCourseCode(code).toUpperCase().replace(/[\s-]+/g, "");
 }
 
-/** Another Registry course with the same code in any spacing, if there is one. */
+/** Another Catalogue course with the same code in any spacing, if there is one. */
 export async function findSameCodeCourse(
   code: string,
   excludeId?: string,

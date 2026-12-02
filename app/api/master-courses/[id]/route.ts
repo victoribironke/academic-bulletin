@@ -115,7 +115,7 @@ export async function PATCH(
       prerequisiteIds,
     } = body;
 
-    // B12: after sign-off, the Registry's facts change only by approved request.
+    // B12: after sign-off, the Course Catalogue's facts change only by approved request.
     const locked = await registryLockedResponse(Object.keys(body ?? {}).filter((key) => body[key] !== undefined));
     if (locked) return locked;
 
@@ -144,7 +144,7 @@ export async function PATCH(
       return NextResponse.json(
         {
           error:
-            "Hosting HoDs may edit GST teaching details, but Registry ownership and availability are managed by Academic Planning.",
+            "Hosting HoDs may edit GST teaching details, but Catalogue ownership and availability are managed by Academic Planning.",
         },
         { status: 403 },
       );
@@ -293,7 +293,7 @@ export async function PATCH(
       action: "REGISTRY_COURSE_UPDATED",
       entityType: "MASTER_COURSE",
       entityId: id,
-      description: `Updated Registry course ${course.code} - ${course.title}.`,
+      description: `Updated Catalogue course ${course.code} - ${course.title}.`,
       metadata: {
         fields: Object.keys(updateData),
         propagatedToSubmissions: propagationResult.updatedCount,
@@ -334,8 +334,8 @@ export async function DELETE(
     }
 
     const blockers = await deleteBlockers("MASTER_COURSE", id);
-    if (blockers.length) return inUseResponse("Registry course", blockers);
-    const unconfirmed = await requireDeleteConfirmation(request, "Registry course");
+    if (blockers.length) return inUseResponse("Catalogue course", blockers);
+    const unconfirmed = await requireDeleteConfirmation(request, "Catalogue course");
     if (unconfirmed) return unconfirmed;
 
     const { prerequisites, ...columns } = course;
@@ -346,7 +346,7 @@ export async function DELETE(
           action: "REGISTRY_COURSE_DELETED",
           entityType: "MASTER_COURSE",
           entityId: id,
-          description: `Deleted Registry course ${course.code} - ${course.title}. It can be restored from the Archive.`,
+          description: `Deleted Catalogue course ${course.code} - ${course.title}. It can be restored from the Archive.`,
         },
         tx,
       );

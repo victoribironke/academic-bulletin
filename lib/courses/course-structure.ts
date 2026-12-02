@@ -4,7 +4,7 @@
  * Each draft gets, for every level its programme runs:
  * 1. the General Education block of section 6.1, locked (W1); and
  * 2. its programme's courses from package file 02: level, semester, code,
- *    title, units, core or elective, with prerequisites from the Registry.
+ *    title, units, core or elective, with prerequisites from the Course Catalogue.
  *
  * Where the programme has its own units, semester or level for a course
  * (B14, package file 09), that value is used, General Education rows included.
@@ -39,7 +39,7 @@ export type StructureRow = {
   option: string | null;
 };
 
-/** What the Registry holds for a course code. */
+/** What the Course Catalogue holds for a course code. */
 export type RegistryCourse = {
   id: string;
   code: string;
@@ -98,7 +98,7 @@ export function planCourseStructure(input: {
   rows: StructureRow[];
   registry: Map<string, RegistryCourse>;
   existing: { code: string; title: string }[];
-  /** The programme's own units, semester and level by code (B14), which win over the block's and the Registry's. */
+  /** The programme's own units, semester and level by code (B14), which win over the block's and the Course Catalogue's. */
   programmeValues?: Map<string, { units: number | null; semester: number | null; level: number | null }>;
   /** General Education courses outside the block that DAP has let this programme keep (codes), with the reason. */
   exemptions?: Map<string, string>;
@@ -112,7 +112,7 @@ export function planCourseStructure(input: {
   const prerequisitesOf = (master: RegistryCourse | undefined) => master?.prerequisites.join(", ") || null;
 
   // 1. The General Education block (W1) comes first, with section 6.1's
-  // titles and units, linked to its Registry record where there is one.
+  // titles and units, linked to its Catalogue record where there is one.
   for (const entry of generalEducationBlockFor(input.levels)) {
     if (taken.has(entry.code)) continue;
     const master = input.registry.get(entry.code);
@@ -193,7 +193,7 @@ export function planCourseStructure(input: {
         kind: "NO_UNITS",
         code,
         rowNumber: row.rowNumber,
-        message: `${code} ${row.title} has no units in file 02${master ? "" : " or the Registry"}; DAP to supply them.`,
+        message: `${code} ${row.title} has no units in file 02${master ? "" : " or the Course Catalogue"}; DAP to supply them.`,
       });
       counts.skipped += 1;
       continue;
@@ -203,7 +203,7 @@ export function planCourseStructure(input: {
         kind: "NOT_IN_REGISTRY",
         code,
         rowNumber: row.rowNumber,
-        message: `${code} isn't in the Registry yet; added from file 02 and linked once the Registry has it.`,
+        message: `${code} isn't in the Course Catalogue yet; added from file 02 and linked once the Course Catalogue has it.`,
       });
     }
     const title = uniqueTitle(master?.title ?? cleanCourseTitle(row.title.trim(), code), code, takenTitles);
@@ -226,7 +226,7 @@ export function planCourseStructure(input: {
   return { courses, notes, counts };
 }
 
-/** The Registry records for these codes, with their prerequisites' codes. */
+/** The Course Catalogue records for these codes, with their prerequisites' codes. */
 export async function loadRegistryCourses(db: Database, codes: string[]): Promise<Map<string, RegistryCourse>> {
   const masters = await db.masterCourse.findMany({
     where: { code: { in: [...new Set(codes)] } },
@@ -259,7 +259,7 @@ type ProgrammeOverrides = {
   courseContentOverride: string | null;
 } | null | undefined;
 
-/** The Registry's shared details for a course, with the programme's own wording first; null when there are none. */
+/** The Course Catalogue's shared details for a course, with the programme's own wording first; null when there are none. */
 function registryDetails(master: RegistryDetailsSource, programmeLink: ProgrammeOverrides) {
   const outcomes = programmeLink?.learningOutcomesOverride ?? master.learningOutcomes;
   const learningOutcomes = Array.isArray(outcomes)
@@ -274,8 +274,8 @@ function registryDetails(master: RegistryDetailsSource, programmeLink: Programme
 }
 
 /**
- * Starts a draft course's details from the Registry's shared description,
- * when the Registry has one and the draft doesn't yet. Heads of Department
+ * Starts a draft course's details from the Course Catalogue's shared description,
+ * when the Course Catalogue has one and the draft doesn't yet. Heads of Department
  * keep editorial control over their copy.
  */
 export async function seedRegistryDescription(
@@ -308,7 +308,7 @@ export async function seedRegistryDescription(
 }
 
 /**
- * The same for every Registry-linked row of a draft that has no details yet,
+ * The same for every Catalogue-linked row of a draft that has no details yet,
  * in a few queries. Picks up rows a stopped run left without details.
  */
 export async function seedRegistryDescriptions(
@@ -360,8 +360,8 @@ export async function seedRegistryDescriptions(
 }
 
 /**
- * Adds the planned rows to the draft, links Registry courses to the
- * programme, and starts details from the Registry for linked rows that have
+ * Adds the planned rows to the draft, links Catalogue courses to the
+ * programme, and starts details from the Course Catalogue for linked rows that have
  * none. Returns how many rows and details were added.
  */
 export async function applyCourseStructure(
@@ -399,7 +399,7 @@ export async function applyCourseStructure(
 }
 
 /**
- * Registry courses linked to the programme whose codes aren't in `codes`
+ * Catalogue courses linked to the programme whose codes aren't in `codes`
  * (the draft's rows once pre-filled). Read only.
  */
 export async function registryLinksOutside(
@@ -418,11 +418,11 @@ export async function registryLinksOutside(
 }
 
 /**
- * A draft pre-filled from file 02 follows file 02 (E1). Registry courses
+ * A draft pre-filled from file 02 follows file 02 (E1). Catalogue courses
  * linked to its programme but not in it are marked as removed, as when a
- * Head removes one (G6), so a later Registry upload doesn't add them. A
+ * Head removes one (G6), so a later Catalogue upload doesn't add them. A
  * Head can still add one on purpose, which clears the mark. Nothing in the
- * Registry changes. Returns how many were newly marked.
+ * Catalogue changes. Returns how many were newly marked.
  */
 export async function keepRegistryLinksOut(
   db: Database,

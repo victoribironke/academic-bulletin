@@ -7,6 +7,7 @@ import { Plus, Sparkles } from "lucide-react";
 import { usePermission, useUser } from "@/contexts/user-context";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { TableSkeleton } from "@/components/shared/states";
 import { SubmissionsList } from "@/components/submissions/submissions-list";
 
@@ -55,16 +56,19 @@ export default function SubmissionsPage() {
 
   return (
     <div>
+      <WorkspaceTabs area="programmes" />
       <PageHeader
-        title="Submissions"
+        title={isDepartmentalUser ? "My Programmes" : currentUser?.role === "COMMITTEE_MEMBER" ? "Programmes to Review" : "Submissions"}
         description={
           isDepartmentalUser
-            ? "Bulletin submissions you are assigned to. Open one to continue the work."
-            : "Bulletin submissions from every programme. Open one to review it."
+            ? "The programmes you are drafting. Open one to continue the work."
+            : currentUser?.role === "COMMITTEE_MEMBER"
+              ? "The programmes your Head of Department asked you to read. Open one to read it and comment."
+              : "Bulletin submissions from every programme. Open one to review it."
         }
         actions={
           <>
-            {isAdmin && cycleId && (
+            {currentUser?.role === "SUPER_ADMIN" && cycleId && (
               <Button variant="outline" onClick={handleInitialize} disabled={initializing}>
                 <Sparkles />
                 {initializing ? "Creating..." : "Create missing drafts"}

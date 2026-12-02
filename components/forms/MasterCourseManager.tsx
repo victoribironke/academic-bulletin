@@ -98,7 +98,7 @@ interface MasterCourse {
   _count?: { programmeLinks: number };
 }
 
-/** A programme's own units, semester and level for the course (B14), or null when it follows the Registry. */
+/** A programme's own units, semester and level for the course (B14), or null when it follows the Course Catalogue. */
 function programmeValuesText(link: {
   unitsOverride?: number | null;
   semesterOverride?: number | null;
@@ -180,7 +180,7 @@ export function MasterCourseManager({
     ownerDeptId: "",
   });
   const [search, setSearch] = useState("");
-  // K5: every Registry filter, with counts from the server.
+  // K5: every Catalogue filter, with counts from the server.
   const [filters, setFilters] = useState<RegistryFilters>({});
   const [facets, setFacets] = useState<Partial<Record<FacetKey, FacetChoice[]>> | null>(null);
   const [page, setPage] = useState(1);
@@ -223,7 +223,7 @@ export function MasterCourseManager({
         result.reviewProgrammeNames.length;
       if (reviewCount > 0) {
         toast.warning(
-          `${reviewCount} source programme name(s) are not configured locally or need manual review. Their courses remain available in the central Registry.`,
+          `${reviewCount} source programme name(s) are not configured locally or need manual review. Their courses remain available in the central Catalogue.`,
         );
       }
       await fetchData();
@@ -411,7 +411,7 @@ export function MasterCourseManager({
       });
       const result = await response.json();
       if (!response.ok) {
-        throw new Error(result.error || "Failed to update the Registry course.");
+        throw new Error(result.error || "Failed to update the Catalogue course.");
       }
       toast.success(
         `Updated ${selectedCourse.code} and synchronized editable programme submissions.`,
@@ -488,7 +488,7 @@ export function MasterCourseManager({
     const confirmed = await confirmUnlink({
       title: `Remove ${selectedCourse.code} from ${programmeName}?`,
       description:
-        "The course stays in the Registry; only its link to this programme goes. Drafts that already list it keep their row until the department removes it.",
+        "The course stays in the Course Catalogue; only its link to this programme goes. Drafts that already list it keep their row until the department removes it.",
       actionLabel: "Remove link",
     });
     if (!confirmed) return;
@@ -540,7 +540,7 @@ export function MasterCourseManager({
   const handleDeleteCourse = (course: MasterCourse) =>
     requestDelete({
       url: `/api/master-courses/${course.id}`,
-      noun: "Registry course",
+      noun: "Catalogue course",
       name: `${course.code} - ${course.title}`,
       onDeleted: () => {
         fetchData();
@@ -989,7 +989,7 @@ export function MasterCourseManager({
       {visibleCourses.length === 0 ? (
         <EmptyState
           icon={BookOpen}
-          title={filtersActive ? "No courses match these filters" : "No courses in the registry yet"}
+          title={filtersActive ? "No courses match these filters" : "No courses in the catalogue yet"}
           description={
             filtersActive
               ? "Try a different search or clear the filters."
@@ -1019,7 +1019,7 @@ export function MasterCourseManager({
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
-                Edit {selectedCourse?.code || "Registry Course"}
+                Edit {selectedCourse?.code || "Catalogue Course"}
               </DialogTitle>
             </DialogHeader>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -1108,7 +1108,7 @@ export function MasterCourseManager({
                 </div>
               )}
               <div className="sm:col-span-2">
-                <Label>Short Registry Summary</Label>
+                <Label>Short Catalogue Summary</Label>
                 <Textarea
                   value={editDraft.description}
                   onChange={(event) =>
@@ -1237,7 +1237,7 @@ export function MasterCourseManager({
         <BulkImportDialog<MasterCourseImportData>
           open={bulkImportOpen}
           onOpenChange={setBulkImportOpen}
-          title="Bulk Upload Registry Courses"
+          title="Bulk Upload Catalogue Courses"
           description="Upload or refresh centrally managed courses, including official CCMAS and university-wide GST courses. Add programme codes to preload courses into the correct programme submissions. Existing course codes are updated without creating duplicates."
           templateFilename="registry-course-bulk-upload-template.xlsx"
           templateColumns={MASTER_COURSE_TEMPLATE_COLUMNS}
@@ -1251,7 +1251,7 @@ export function MasterCourseManager({
           ]}
           validateRows={(rows) =>
             // Checks the file itself here; the server compares it with
-            // the whole Registry when it is uploaded.
+            // the whole Catalogue when it is uploaded.
             validateMasterCourseImportRows(rows, {
               existingCodes: [],
               existingTitles: [],
@@ -1266,7 +1266,7 @@ export function MasterCourseManager({
             });
             const data = await response.json();
             if (!response.ok) {
-              throw new Error(data.error || "Failed to import Registry courses.");
+              throw new Error(data.error || "Failed to import Catalogue courses.");
             }
             toast.success(
               `${data.imported} new course(s), ${data.updated} updated, and ${data.linked} programme link(s) processed.`,

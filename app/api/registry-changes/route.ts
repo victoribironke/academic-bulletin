@@ -24,7 +24,7 @@ const SELECT = {
  * Task B12.
  * GET /api/registry-changes: Academic Planning sees every request, open ones
  * first; a Head of Department sees what they asked for and the approved
- * changes to courses their department's programmes use. With the Registry's
+ * changes to courses their department's programmes use. With the Course Catalogue's
  * sign-off.
  * POST /api/registry-changes { masterCourseId?, changes, reason }: ask for a
  * change (or, for DAP, a new course).
@@ -69,8 +69,8 @@ export async function GET() {
       canSignOff: isAdministrator(auth.user),
     });
   } catch (error) {
-    console.error("Failed to load Registry changes:", error);
-    return NextResponse.json({ error: couldNot("load the Registry changes") }, { status: 500 });
+    console.error("Failed to load Catalogue changes:", error);
+    return NextResponse.json({ error: couldNot("load the Catalogue changes") }, { status: 500 });
   }
 }
 
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ id: created.id, status: created.status }, { status: 201 });
   } catch (error) {
     if (error instanceof RegistryChangeError) return NextResponse.json({ error: error.message }, { status: error.status });
-    console.error("Failed to ask for a Registry change:", error);
+    console.error("Failed to ask for a Catalogue change:", error);
     return NextResponse.json({ error: couldNot("send the request") }, { status: 500 });
   }
 }

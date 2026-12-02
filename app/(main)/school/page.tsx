@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Loader2, Timer, Undo2 } from "lucide-react";
 import { useUser } from "@/contexts/user-context";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { TableCard } from "@/components/shared/table-toolbar";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -150,6 +151,7 @@ export default function SchoolPage() {
 
   return (
     <div className="space-y-6">
+      <WorkspaceTabs area="school" />
       <PageHeader
         title={isAdmin ? "Schools" : "My School"}
         description={`${data.school.name}${data.school.dean ? ` · Dean: ${data.school.dean}` : ""}. Every programme with its stage, readiness and days left; review each one as soon as it arrives.`}
