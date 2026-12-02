@@ -4,6 +4,7 @@ import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { type ColumnPreferences, ColumnToggleMenu } from "@/components/shared/column-toggle";
 
 /**
  * The bar above every table: search on the left, filters next to it,
@@ -15,6 +16,7 @@ export function TableToolbar({
   searchPlaceholder = "Search...",
   filters,
   actions,
+  columns,
   className,
 }: {
   search?: string;
@@ -22,6 +24,8 @@ export function TableToolbar({
   searchPlaceholder?: string;
   filters?: React.ReactNode;
   actions?: React.ReactNode;
+  /** The table's column choices: a Columns menu at the right (December 2, 2026). */
+  columns?: ColumnPreferences;
   className?: string;
 }) {
   return (
@@ -58,8 +62,11 @@ export function TableToolbar({
         )}
         {filters}
       </div>
-      {actions && (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      {(actions || columns) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {columns && <ColumnToggleMenu preferences={columns} />}
+          {actions}
+        </div>
       )}
     </div>
   );

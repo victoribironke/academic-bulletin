@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/shared/states";
+import { useConfirmDelete } from "@/components/shared/typed-delete-dialog";
 import { parseBlocks } from "@/lib/policy/markdown";
 import { formatDate, formatDateWithDay } from "@/lib/dates/format";
 import { cn } from "@/lib/utils";
@@ -53,6 +54,8 @@ export function PolicyDraftPanel({
   const [commenting, setCommenting] = useState<Section | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Q7: removing a section asks for DELETE first.
+  const { confirmDelete, dialog: deleteDialog } = useConfirmDelete();
 
   const bySection = useMemo(() => {
     const map = new Map<string, CommentView[]>();
@@ -220,7 +223,13 @@ export function PolicyDraftPanel({
                           variant="ghost"
                           className="h-7 gap-1 px-2 text-destructive hover:text-destructive"
                           onClick={async () => {
-                            if (!confirmInBrowser(`Remove "${section.title}" from the draft? Its comments stay on the record.`)) return;
+                            const confirmed = await confirmDelete({
+                              title: `Remove "${section.title}" from the draft?`,
+                              description:
+                                "Its heading and text leave the draft; the sections under it stay. Its comments stay on the record, and the revision before this one keeps the text.",
+                              actionLabel: "Remove section",
+                            });
+                            if (!confirmed) return;
                             if (await saveDraft({ action: "REMOVE_SECTION", sectionId: section.id })) {
                               toast.success("Section removed");
                               onChanged();
@@ -248,15 +257,12 @@ export function PolicyDraftPanel({
       )}
 
       {editing && <SectionDialog editing={editing} onClose={() => setEditing(null)} onSaved={onChanged} />}
+      {deleteDialog}
       {commenting && <CommentDialog section={commenting} onClose={() => setCommenting(null)} onSaved={onChanged} />}
     </div>
   );
 }
 
-/** The browser's confirm (the panel's own `window` is the policy's dates). */
-function confirmInBrowser(message: string): boolean {
-  return typeof window !== "undefined" && window.confirm(message);
-}
 
 function CommentItem({ comment, onChanged }: { comment: CommentView; onChanged: () => void }) {
   const [replying, setReplying] = useState(false);

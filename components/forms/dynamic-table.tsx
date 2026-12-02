@@ -63,6 +63,8 @@ interface DynamicTableProps<T extends Record<string, unknown>> {
    * confirmation, which lists them. Resolve false to keep them.
    */
   confirmRemoveMany?: (rows: T[]) => Promise<boolean>;
+  /** Columns the person has hidden (components/shared/column-toggle.tsx), by key. */
+  hiddenColumns?: ReadonlySet<string>;
 }
 
 export function DynamicTable<T extends Record<string, unknown>>({
@@ -80,7 +82,10 @@ export function DynamicTable<T extends Record<string, unknown>>({
   onRowUpdate,
   confirmRemove,
   confirmRemoveMany,
+  hiddenColumns,
 }: DynamicTableProps<T>) {
+  // DAP, December 2, 2026: the person may hide columns; the rest show in order.
+  const shownColumns = hiddenColumns ? columns.filter((column) => !hiddenColumns.has(String(column.key))) : columns;
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   // Ticked rows (Q7), kept by row so reordering doesn't move the ticks.
   const [selected, setSelected] = useState<Set<T>>(() => new Set());
@@ -304,7 +309,7 @@ export function DynamicTable<T extends Record<string, unknown>>({
                 </TableHead>
               )}
               {showRowNumbers && <TableHead className="w-12">#</TableHead>}
-              {columns.map((column) => (
+              {shownColumns.map((column) => (
                 <TableHead
                   key={String(column.key)}
                   style={{ width: column.width }}
@@ -326,7 +331,7 @@ export function DynamicTable<T extends Record<string, unknown>>({
               <TableRow>
                 <TableCell
                   colSpan={
-                    columns.length +
+                    shownColumns.length +
                     (showRowNumbers ? 2 : 1) +
                     (selectable ? 1 : 0) +
                     (allowDelete ? 1 : 0)
@@ -374,7 +379,7 @@ export function DynamicTable<T extends Record<string, unknown>>({
                       {rowIndex + 1}
                     </TableCell>
                   )}
-                  {columns.map((column) => (
+                  {shownColumns.map((column) => (
                     <TableCell key={String(column.key)} className="p-1">
                       {renderCell(row, rowIndex, column)}
                     </TableCell>

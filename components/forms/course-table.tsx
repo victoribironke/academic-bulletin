@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/select";
 import { Loader2, BookOpen, Import, History, Upload, Lock } from "lucide-react";
 import { GENERAL_EDUCATION_LABEL } from "@/lib/courses/general-education";
+import { ColumnToggleMenu, type ToggleColumn, useColumnPreferences } from "@/components/shared/column-toggle";
 import {
   MAX_COURSE_UNITS,
   MIN_COURSE_UNITS,
@@ -174,6 +175,19 @@ interface Course {
 /** The "Elective group" column's "no group" choice (a select item can't be empty). */
 const NO_GROUP = "none";
 
+// DAP, December 2, 2026: the columns a person may hide (code and title always show).
+const COURSE_TABLE_COLUMNS: ToggleColumn[] = [
+  { key: "code", label: "Course Code", required: true },
+  { key: "title", label: "Course Title", required: true },
+  { key: "status", label: "Status" },
+  { key: "semester", label: "Semester" },
+  { key: "units", label: "Units" },
+  { key: "lectureHours", label: "Lecture hrs" },
+  { key: "practicalHours", label: "Practical hrs" },
+  { key: "electiveGroupId", label: "Elective group" },
+  { key: "prerequisites", label: "Prerequisites" },
+];
+
 export function CourseTable({
   submissionId,
   departmentId,
@@ -194,6 +208,7 @@ export function CourseTable({
   const [isLoading, setIsLoading] = useState(true);
   const [, setIsSaving] = useState(false);
   const [activeLevel, setActiveLevel] = useState("100");
+  const columnPreferences = useColumnPreferences("course-structure", COURSE_TABLE_COLUMNS);
   // G3 and U2: where the saving stands.
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -1100,8 +1115,9 @@ export function CourseTable({
           canAsk={!disabled}
         />
         <Tabs value={activeLevel} onValueChange={setActiveLevel}>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="overflow-x-auto">
-            <TabsList className="mb-4 w-max">
+            <TabsList className="w-max">
               {LEVELS.map((level) => (
                 <TabsTrigger
                   key={level}
@@ -1112,6 +1128,8 @@ export function CourseTable({
                 </TabsTrigger>
               ))}
             </TabsList>
+          </div>
+          <ColumnToggleMenu preferences={columnPreferences} />
           </div>
 
           {LEVELS.map((level) => {
@@ -1146,6 +1164,7 @@ export function CourseTable({
                 <div className="overflow-x-auto">
                   <DynamicTable<Course>
                     columns={getColumns()}
+                    hiddenColumns={columnPreferences.hidden}
                     data={coursesByLevel[level] || []}
                     onChange={(courses) =>
                       handleLevelChange(level, courses as Course[])

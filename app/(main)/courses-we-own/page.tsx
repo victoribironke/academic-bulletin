@@ -7,6 +7,7 @@
  * of Department edit their department's; Deans read their school's; DAP
  * picks any owner, the General Education desk or the courses with no owner.
  */
+import { HiddenColumnsStyle, type ToggleColumn, useColumnPreferences } from "@/components/shared/column-toggle";
 import { Suspense, useEffect, useId, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -76,6 +77,14 @@ type Draft = { learningOutcomes: string; courseContent: string; labWork: string;
 const semesterLabel = (semester: number | null) => (semester === 1 ? "1st" : semester === 2 ? "2nd" : "Sessional");
 
 // T1: the desk panel links here with ?owner=ge or ?owner=none.
+// DAP, December 2, 2026: the Courses tab's columns a person may hide.
+const OWNED_COLUMNS: ToggleColumn[] = [
+  { key: "course", label: "Course", required: true },
+  { key: "usedBy", label: "Used by" },
+  { key: "description", label: "Description" },
+  { key: "actions", label: "", required: true },
+];
+
 export default function CoursesWeOwnPage() {
   return (
     <Suspense fallback={<TableSkeleton columns={4} rows={6} />}>
@@ -96,6 +105,7 @@ function CoursesWeOwn() {
   const [result, setResult] = useState<Result | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const columnPreferences = useColumnPreferences("courses-we-own", OWNED_COLUMNS);
   const [editing, setEditing] = useState<OwnedCourse | null>(null);
   const [draft, setDraft] = useState<Draft>({ learningOutcomes: "", courseContent: "", labWork: "", entrepreneurialAspect: "" });
   const [saving, setSaving] = useState(false);
@@ -196,6 +206,7 @@ function CoursesWeOwn() {
       />
 
       <TableToolbar
+        columns={columnPreferences}
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search by code or title"
@@ -247,7 +258,8 @@ function CoursesWeOwn() {
         />
       ) : (
         <TableCard>
-          <Table>
+          <HiddenColumnsStyle tableKey="courses-we-own" preferences={columnPreferences} />
+          <Table data-columns="courses-we-own">
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
                 <TableHead scope="col">Course</TableHead>

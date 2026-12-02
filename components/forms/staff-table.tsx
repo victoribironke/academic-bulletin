@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { ColumnToggleMenu, type ToggleColumn, useColumnPreferences } from "@/components/shared/column-toggle";
 import { StoredPhoto } from "@/components/shared/stored-photo";
 import { SaveStatus, type SaveState } from "@/components/shared/save-status";
 import { offerUndo } from "@/lib/undo-toast";
@@ -221,12 +222,26 @@ const nonAcademicColumns: Column<StaffMember>[] = [
   },
 ];
 
+// DAP, December 2, 2026: the columns a person may hide (names always show).
+const STAFF_TABLE_COLUMNS: ToggleColumn[] = [
+  { key: "title", label: "Title" },
+  { key: "surname", label: "Surname", required: true },
+  { key: "firstName", label: "First Name", required: true },
+  { key: "middleName", label: "Middle Name" },
+  { key: "gender", label: "Gender" },
+  { key: "highestQualification", label: "Highest Academic Qualification" },
+  { key: "academicRank", label: "Rank or job title" },
+  { key: "specialization", label: "Specialization" },
+  { key: "email", label: "Email" },
+];
+
 export function StaffTable({
   departmentId,
   disabled = false,
   readOnlyReason,
 }: StaffTableProps) {
   const [academicStaff, setAcademicStaff] = useState<StaffMember[]>([]);
+  const columnPreferences = useColumnPreferences("staff-directory", STAFF_TABLE_COLUMNS);
   const [adjunctStaff, setAdjunctStaff] = useState<StaffMember[]>([]);
   const [nonAcademicStaff, setNonAcademicStaff] = useState<StaffMember[]>([]);
   const [originalStaffIds, setOriginalStaffIds] = useState<Set<string>>(
@@ -732,7 +747,8 @@ export function StaffTable({
           </Alert>
         )}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="mb-4">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <TabsList>
             <TabsTrigger value="academic" className="flex items-center gap-2">
               Academic Staff
               <Badge variant="secondary" className="ml-1">
@@ -755,10 +771,13 @@ export function StaffTable({
               </Badge>
             </TabsTrigger>
           </TabsList>
+          <ColumnToggleMenu preferences={columnPreferences} />
+          </div>
 
           <TabsContent value="academic">
             <DynamicTable
               columns={academicColumns}
+              hiddenColumns={columnPreferences.hidden}
               data={academicStaff}
               onChange={(rows) => {
                 setAcademicStaff(rows);
@@ -774,6 +793,7 @@ export function StaffTable({
           <TabsContent value="adjunct">
             <DynamicTable
               columns={academicColumns}
+              hiddenColumns={columnPreferences.hidden}
               data={adjunctStaff}
               onChange={(rows) => {
                 setAdjunctStaff(rows);
@@ -789,6 +809,7 @@ export function StaffTable({
           <TabsContent value="non-academic">
             <DynamicTable
               columns={nonAcademicColumns}
+              hiddenColumns={columnPreferences.hidden}
               data={nonAcademicStaff}
               onChange={(rows) => {
                 setNonAcademicStaff(rows);

@@ -46,6 +46,8 @@ describe("every delete route asks for DELETE", () => {
     "app/api/users/[id]/mfa/route.ts": "resets two-step verification; asks for the person's email instead",
     "app/api/courses/[id]/grace-exemption/route.ts":
       "takes back DAP's exemption from the GRACE gate (F4): a logged decision DAP can make again, not a record removed",
+    "app/api/policy/comments/[id]/route.ts":
+      "the author takes back their own comment on the draft policy before anyone replies, like withdrawing a suggestion; logged",
   };
 
   it("finds every route with a DELETE handler and checks it", () => {

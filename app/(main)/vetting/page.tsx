@@ -8,6 +8,7 @@
  * officers here. Below it, the drafting watch: the programmes still with
  * their department or Dean, followed without disturbing them.
  */
+import { ColumnToggleMenu, HiddenColumnsStyle, type ToggleColumn, useColumnPreferences } from "@/components/shared/column-toggle";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,6 +31,17 @@ type Officer = { id: string; name: string; school: string | null; role: string }
 type Data = { rows: QueueRow[]; officers: Officer[]; me: string };
 const NOBODY = "nobody";
 
+// DAP, December 2, 2026: the vetting list's columns a person may hide.
+const VETTING_COLUMNS: ToggleColumn[] = [
+  { key: "programme", label: "Programme", required: true },
+  { key: "where", label: "Where it is" },
+  { key: "officer", label: "Officer" },
+  { key: "checklist", label: "Checklist" },
+  { key: "revision", label: "Revision items" },
+  { key: "days", label: "Days left" },
+  { key: "open", label: "", required: true },
+];
+
 export default function VettingQueuePage() {
   const router = useRouter();
   const { currentUser, isLoading: userLoading } = useUser();
@@ -38,6 +50,7 @@ export default function VettingQueuePage() {
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const columnPreferences = useColumnPreferences("vetting", VETTING_COLUMNS);
 
   useEffect(() => {
     if (!userLoading && currentUser && !allowed) router.push("/dashboard");
@@ -88,12 +101,15 @@ export default function VettingQueuePage() {
         title="Vetting Queue"
         description="Programmes waiting for Academic Planning's vetting, and those in Departmental Revision. Open one to fill in its checklist and decide: Approve to Consolidation, or Request revision. The drafting watch below follows programmes still being drafted."
       />
-      <Tabs value={scope} onValueChange={(value) => setScope(value as "mine" | "all")}>
-        <TabsList>
-          <TabsTrigger value="mine">My queue</TabsTrigger>
-          <TabsTrigger value="all">Every programme</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Tabs value={scope} onValueChange={(value) => setScope(value as "mine" | "all")}>
+          <TabsList>
+            <TabsTrigger value="mine">My queue</TabsTrigger>
+            <TabsTrigger value="all">Every programme</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <ColumnToggleMenu preferences={columnPreferences} />
+      </div>
       {!data ? (
         <TableSkeleton columns={6} rows={6} />
       ) : data.rows.length === 0 ? (
@@ -103,7 +119,8 @@ export default function VettingQueuePage() {
         />
       ) : (
         <TableCard>
-          <Table>
+          <HiddenColumnsStyle tableKey="vetting" preferences={columnPreferences} />
+          <Table data-columns="vetting">
             <TableHeader>
               <TableRow>
                 <TableHead>Programme</TableHead>

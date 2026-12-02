@@ -1,5 +1,6 @@
 "use client";
 
+import { HiddenColumnsStyle, type ToggleColumn, useColumnPreferences } from "@/components/shared/column-toggle";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, ScrollText, X } from "lucide-react";
@@ -65,6 +66,14 @@ type ActivityResponse = {
 };
 
 
+// DAP, December 2, 2026: the Activity Log's columns a person may hide.
+const ACTIVITY_COLUMNS: ToggleColumn[] = [
+  { key: "time", label: "Time" },
+  { key: "person", label: "Person" },
+  { key: "activity", label: "Activity", required: true },
+  { key: "record", label: "Record" },
+];
+
 function dayKey(value: string) {
   const date = new Date(value);
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
@@ -89,6 +98,7 @@ export default function ActivityLogPage() {
   const { currentUser, isLoading: userLoading } = useUser();
   const { hasPermission } = usePermission();
   const [data, setData] = useState<ActivityResponse | null>(null);
+  const columnPreferences = useColumnPreferences("activity-log", ACTIVITY_COLUMNS);
   const [failed, setFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [query, setQuery] = useState("");
@@ -168,6 +178,7 @@ export default function ActivityLogPage() {
       />
 
       <TableToolbar
+        columns={columnPreferences}
         search={query}
         onSearchChange={(value) => {
           setQuery(value);
@@ -325,7 +336,8 @@ export default function ActivityLogPage() {
       ) : (
         <>
           <TableCard>
-            <Table>
+            <HiddenColumnsStyle tableKey="activity-log" preferences={columnPreferences} />
+            <Table data-columns="activity-log">
               <TableHeader>
                 <TableRow className="bg-muted/50 hover:bg-muted/50">
                   <TableHead className="w-24">Time</TableHead>

@@ -1,5 +1,6 @@
 "use client";
 
+import { HiddenColumnsStyle, type ToggleColumn, useColumnPreferences } from "@/components/shared/column-toggle";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -108,6 +109,15 @@ const ROLE_STYLES: Record<string, string> = {
   SUPER_ADMIN: "border-primary bg-primary text-primary-foreground",
 };
 
+// DAP, December 2, 2026: People's columns a person may hide.
+const PEOPLE_COLUMNS: ToggleColumn[] = [
+  { key: "user", label: "User", required: true },
+  { key: "role", label: "Role" },
+  { key: "unit", label: "Unit" },
+  { key: "status", label: "Status" },
+  { key: "actions", label: "", required: true },
+];
+
 function RolePill({ role }: { role: string }) {
   return (
     <span
@@ -171,6 +181,7 @@ export default function UsersPage() {
 
   const canManage = hasPermission("manage:users");
   const isSuperAdmin = currentUser?.role === "SUPER_ADMIN";
+  const columnPreferences = useColumnPreferences("people", PEOPLE_COLUMNS);
   const reload = () => setReloadKey((k) => k + 1);
 
   useEffect(() => {
@@ -363,6 +374,7 @@ export default function UsersPage() {
       />
 
       <TableToolbar
+        columns={columnPreferences}
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search name, email or unit"
@@ -431,7 +443,8 @@ export default function UsersPage() {
       ) : (
         <>
         <TableCard>
-          <Table>
+          <HiddenColumnsStyle tableKey="people" preferences={columnPreferences} />
+          <Table data-columns="people">
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
                 <TableHead>User</TableHead>

@@ -1,4 +1,5 @@
 "use client";
+import { HiddenColumnsStyle, type ToggleColumn, useColumnPreferences } from "@/components/shared/column-toggle";
 import { COURSE_TYPE_LABELS, OWNERSHIP_LABELS, REGISTRY_NAME, SHOW_IN_SEARCH, courseTypeLabel } from "@/lib/plain-words";
 import { RegistryFilterSelects } from "@/components/courses/registry-filters";
 import type { FacetChoice, FacetKey, RegistryFilters } from "@/lib/courses/registry-filters";
@@ -145,6 +146,20 @@ const SEMESTER_CHOICES = [
 ];
 const semesterChoice = (semester: number | null) => (semester === 1 || semester === 2 ? String(semester) : "S");
 const semesterFromChoice = (value: string) => parseCourseSemester(value) ?? null;
+
+// DAP, December 2, 2026: the Course Catalogue's columns a person may hide.
+const CATALOGUE_COLUMNS: ToggleColumn[] = [
+  { key: "code", label: "Code", required: true },
+  { key: "title", label: "Title", required: true },
+  { key: "units", label: "Units" },
+  { key: "type", label: "Type" },
+  { key: "ownership", label: "Ownership" },
+  { key: "level", label: "Level" },
+  { key: "semester", label: "Sem" },
+  { key: "programmes", label: "Programmes" },
+  { key: "search", label: "Show in course search" },
+  { key: "actions", label: "", required: true },
+];
 
 export function MasterCourseManager({
   departmentId,
@@ -640,9 +655,10 @@ export function MasterCourseManager({
   const visibleCourses = courses;
 
   const hasCourseActions = canManageRegistry || currentUser?.role === "HOD";
+  const columnPreferences = useColumnPreferences("course-catalogue", CATALOGUE_COLUMNS);
 
   const coursesTable = useMemo(() => (
-    <Table>
+    <Table data-columns="course-catalogue">
       <TableHeader>
         <TableRow className="bg-muted/50 hover:bg-muted/50">
           <TableHead>Code</TableHead>
@@ -743,7 +759,9 @@ export function MasterCourseManager({
       <Suspense fallback={null}>
         <UrlSearchTerm onTerm={setSearch} />
       </Suspense>
+      <HiddenColumnsStyle tableKey="course-catalogue" preferences={columnPreferences} />
       <TableToolbar
+        columns={columnPreferences}
         search={search}
         onSearchChange={(value) => {
           setSearch(value);

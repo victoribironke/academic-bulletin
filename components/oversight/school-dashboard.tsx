@@ -5,6 +5,7 @@
  * department and programme in the school, with its Head, last sign-in, last
  * work, progress, status and 70/30 share, from the first day of drafting.
  */
+import { ColumnToggleMenu, HiddenColumnsStyle, type ToggleColumn, useColumnPreferences } from "@/components/shared/column-toggle";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,9 +23,21 @@ const STATUS_STYLES: Record<string, string> = {
   OVERDUE: "text-red-700 dark:text-red-400",
 };
 
+// DAP, December 2, 2026: the school dashboard's columns a Dean may hide.
+const SCHOOL_DASHBOARD_COLUMNS: ToggleColumn[] = [
+  { key: "programme", label: "Programme", required: true },
+  { key: "head", label: "Head" },
+  { key: "signedIn", label: "Last signed in" },
+  { key: "workedOn", label: "Last worked on" },
+  { key: "done", label: "Done" },
+  { key: "status", label: "Status" },
+  { key: "share", label: "70/30" },
+];
+
 export function SchoolDashboardPanel() {
   const [data, setData] = useState<SchoolDashboard | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const columnPreferences = useColumnPreferences("school-dashboard", SCHOOL_DASHBOARD_COLUMNS);
   useEffect(() => {
     let cancelled = false;
     fetch("/api/school/dashboard")
@@ -56,9 +69,13 @@ export function SchoolDashboardPanel() {
           {data.rows.length} programme{data.rows.length === 1 ? "" : "s"} in {departments} department{departments === 1 ? "" : "s"}. Open one to read it; the
           70/30 column is the national (CCMAS) share in credit units.
         </CardDescription>
+        <div className="pt-2">
+          <ColumnToggleMenu preferences={columnPreferences} />
+        </div>
       </CardHeader>
       <CardContent className="overflow-x-auto p-0">
-        <Table>
+        <HiddenColumnsStyle tableKey="school-dashboard" preferences={columnPreferences} />
+        <Table data-columns="school-dashboard">
           <TableHeader>
             <TableRow>
               <TableHead>Programme</TableHead>

@@ -1,5 +1,6 @@
 "use client";
 
+import { HiddenColumnsStyle, type ToggleColumn, useColumnPreferences } from "@/components/shared/column-toggle";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -74,6 +75,17 @@ interface Cycle {
  * - `reloadKey` refetches when it changes (e.g. after creating drafts).
  * - `onCycleChange` reports the selected cycle to the parent page.
  */
+// DAP, December 2, 2026: the programme list's columns a person may hide.
+const PROGRAMME_LIST_COLUMNS: ToggleColumn[] = [
+  { key: "programme", label: "Programme", required: true },
+  { key: "phase", label: "Phase" },
+  { key: "status", label: "Status" },
+  { key: "cycle", label: "Cycle" },
+  { key: "comments", label: "Comments" },
+  { key: "updated", label: "Updated" },
+  { key: "open", label: "", required: true },
+];
+
 export function SubmissionsList({
   schoolId,
   highlightDepartmentId,
@@ -91,6 +103,7 @@ export function SubmissionsList({
 }) {
   const router = useRouter();
   const [submissions, setSubmissions] = useState<SubmissionRow[] | null>(null);
+  const columnPreferences = useColumnPreferences("programmes-list", PROGRAMME_LIST_COLUMNS);
   const [failed, setFailed] = useState(false);
   const [cycles, setCycles] = useState<Cycle[]>([]);
   const [filterStatus, setFilterStatus] = useState("all");
@@ -186,6 +199,7 @@ export function SubmissionsList({
   return (
     <div className="space-y-4">
       <TableToolbar
+        columns={columnPreferences}
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search programme, department or school"
@@ -260,7 +274,8 @@ export function SubmissionsList({
       ) : (
         <>
         <TableCard>
-          <Table>
+          <HiddenColumnsStyle tableKey="programmes-list" preferences={columnPreferences} />
+          <Table data-columns="programmes-list">
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
                 <TableHead>Programme</TableHead>
