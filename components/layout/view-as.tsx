@@ -18,6 +18,18 @@ import { formatTime } from "@/lib/dates/format";
 
 type Person = { id: string; name: string; role: string; roleLabel: string; unit: string | null };
 
+/** The picker's group headings. */
+const GROUP_NAMES: Record<string, string> = {
+  HOD: "Heads of Department",
+  PROGRAMME_COORDINATOR: "Programme Coordinators",
+  DEAN: "Deans",
+  ADMIN: "Academic Planning officers",
+  LECTURER: "Lecturers",
+  COMMITTEE_MEMBER: "Committee Members",
+  PRESS: "Babcock Press",
+  REGISTRY: "Registry",
+};
+
 /** The order roles are listed in the picker. */
 const ROLE_ORDER = ["HOD", "PROGRAMME_COORDINATOR", "DEAN", "ADMIN", "LECTURER", "COMMITTEE_MEMBER", "PRESS", "REGISTRY"];
 
@@ -84,7 +96,7 @@ function ViewAsPicker({ open, onOpenChange, currentId }: { open: boolean; onOpen
           <>
             <CommandEmpty>No one matches that.</CommandEmpty>
             {groups.map(([role, members]) => (
-              <CommandGroup key={role} heading={`${members[0].roleLabel}s`}>
+              <CommandGroup key={role} heading={GROUP_NAMES[role] ?? members[0].roleLabel}>
                 {members.map((person) => (
                   <CommandItem
                     key={person.id}

@@ -52,7 +52,9 @@ export function WelcomeTour() {
     return () => window.removeEventListener(OPEN_WELCOME_EVENT, reopen);
   }, []);
 
-  const open = Boolean(steps) && (reopened || seen === "");
+  // While the Super Administrator views the site as this person ("View as"),
+  // the tour opens only when asked for from Help.
+  const open = Boolean(steps) && (reopened || (seen === "" && !currentUser?.viewAs));
   if (!currentUser || !steps) return null;
   const close = () => {
     try {
