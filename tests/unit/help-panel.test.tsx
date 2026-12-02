@@ -59,7 +59,9 @@ describe("the help panel", () => {
     render(<HelpButton />);
     fireEvent.click(screen.getByRole("button", { name: "Help and quick start" }));
     expect(await screen.findByRole("heading", { name: "Quick start for Academic Planning" })).toBeTruthy();
-    expect(screen.getByText("Send waiting invitations")).toBeTruthy();
+    expect(screen.getByText("Looks right")).toBeTruthy();
+    // Invitations and two-step resets are the Super Administrator's since Stage 2.
+    expect(screen.queryByText("Send waiting invitations")).toBeNull();
     expect(screen.queryByText("Your DAP officer")).toBeNull();
   });
 });

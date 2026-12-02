@@ -28,7 +28,18 @@ export const SIGN_IN_STEP =
  * placement of six months, in place of the CCMAS's usual two 3-credit ones.
  */
 export const SIWES_STEP =
-  "SIWES is one 6-credit course with a semester to itself: 300 level, second semester in a four-year programme; 400 level, second semester in a five-year programme. Move every other course out of that semester into another one.";
+  "SIWES is one 6-credit course with a semester to itself: 300 level, second semester in a four-year programme; 400 level, second semester in a five-year programme. Move every other course out of that semester; the General Education courses leave it by themselves, and that semester's Citizenship Orientation is dropped.";
+
+/** The 70/30 rule and Babcock's innovation (DAP, December 1 and 2, 2026). */
+export const NATIONAL_STEP =
+  "At least 70% of the programme's credit units come from NUC's national curriculum (CCMAS), counted over the whole programme. The 70/30 card on **Course Structure** shows the split and any national core course still missing; under 70%, Submit asks you why.";
+
+export const INNOVATION_STEP =
+  "Every Babcock course states its innovation under **Babcock innovation** in **Course Details**: choose the kinds and write two to four sentences. A Babcock course that teaches a national course can be linked to it instead, once DAP confirms the link.";
+
+/** Vetting while departments draft (decision 6, December 2, 2026). */
+const EARLY_VETTING_STEP =
+  "While departments draft, mark a section **Looks right** or **Needs work**; a mark shows **Changed since vetted** once the section changes. Tick **Share with the department as early advice** to show a note on the section, with no email. On the 70/30 card, **Confirm** or **Decline** a Babcock course's link to a national course.";
 
 const list = (items: readonly string[]) =>
   `${items.slice(0, -1).map((item) => `**${item}**`).join(", ")} and **${items[items.length - 1]}**`;
@@ -40,6 +51,9 @@ function departmentSteps(submitOpens: string | null, coordinator = false): strin
     "Your work saves as you type, and **Saved at** with the time shows when it has. If two people change the same box, the second is asked which version to keep. If the connection drops, your changes stay on this device and are sent when you're back online.",
     "**Course Structure** starts filled in from the 2023-2027 bulletin: check it level by level. The grey rows with a lock are the General Education block. Every student takes them, and only the General Education desk can change them.",
     SIWES_STEP,
+    NATIONAL_STEP,
+    INNOVATION_STEP,
+    "Your DAP officer may share early advice on a section while you draft. It shows on the section, with no email, and blocks nothing.",
     coordinator
       ? "When every section is complete, tell your Head of Department: only the Head submits the programme to the School. Until then you can keep editing."
       : `When every section is complete, use **Submit to School**${submitOpens ? ` (it opens on ${submitOpens})` : ""}. Your Dean then reviews the programme at School Board Harmonisation.`,
@@ -63,17 +77,32 @@ export function quickStartFor(role: string, submitOpens: string | null = null): 
         "Your **Home** shows **Your deadline** for School Board Harmonisation and, under **Action required**, the programmes from your school waiting for you. **My School** lists every programme in your school.",
         "Open a programme and read each section. Leave a comment where something needs to change.",
         `When it is ready, use **${approveActionLabel(2)}**. To send it back to the department, use **${REQUEST_REVISION_LABEL}** and say what to change.`,
+        "Your **Home** also lists every department and programme in your school with its Head, its progress, its 70/30 share and whether its SIWES semester is set.",
         `Programmes reach you as departments submit them${submitOpens ? `, from ${submitOpens}` : ""}.`,
+      ],
+    };
+  }
+  const vetting = `At Academic Planning Vetting, use **${approveActionLabel(3)}** to move a programme on, or **${REQUEST_REVISION_LABEL}** to send it back.`;
+  if (role === "SUPER_ADMIN") {
+    return {
+      title: "Quick start for the Super Administrator",
+      steps: [
+        "Your **Home** opens with Oversight: **Needs you today**, then a tile for each area, each linking to its detail in **Control Tower**.",
+        "The **Directorate** menu holds what only you do: **Calendar & Cycles**, **People & Access** (with **Send waiting invitations** and **Reset two-step**), **Academic Units**, **Reminder Agent**, **Activity Log**, **Archive** and **Site Settings**, where the installable app is switched on or off.",
+        EARLY_VETTING_STEP,
+        vetting,
+        "On the **Bulletin Edition**, the Senate, publication and lock steps are yours.",
       ],
     };
   }
   return {
     title: "Quick start for Academic Planning",
     steps: [
-      "Your **Dashboard** shows every programme and the next phase to close. **Action required** lists the programmes at Academic Planning Vetting and after.",
-      "On **Users**, see who hasn't signed in yet (**Not signed in yet**), use **Send waiting invitations**, and use **Reset two-step verification** for someone who has lost their phone.",
-      `At Academic Planning Vetting, use **${approveActionLabel(3)}** to move a programme on, or **${REQUEST_REVISION_LABEL}** to send it back.`,
-      "**Review Cycles**, **Archive** and **Activity Log** hold the cycle and its calendar, archived records, and a record of every action.",
+      "Your **Home** is your desk: the programmes waiting for you and the next phase to close. Questions from departments arrive in your **Inbox**.",
+      "**All Programmes** lists every programme, and **Control Tower** shows how each one is moving.",
+      EARLY_VETTING_STEP,
+      vetting,
+      "**Course Catalogue**, **Staff Lists** and **People** hold the records. On **People** you can correct a name and resend an invitation; calendars, access and the Archive are the Super Administrator's.",
     ],
   };
 }
