@@ -17,7 +17,14 @@ export type SiwesPlacement = { moved: string[]; dropped: string[] };
 export async function placeGeneralEducationAroundSiwes(db: Db, submissionId: string): Promise<SiwesPlacement> {
   const draft = await db.submission.findUnique({
     where: { id: submissionId },
-    select: { programme: { select: { duration: true } }, courses: { select: { id: true, code: true, title: true, level: true, semester: true } } },
+    select: {
+      programme: { select: { duration: true } },
+      // In a fixed order, so the courses it reports moved and dropped always read the same way.
+      courses: {
+        select: { id: true, code: true, title: true, level: true, semester: true },
+        orderBy: [{ level: "asc" }, { semester: "asc" }, { code: "asc" }],
+      },
+    },
   });
   const none = { moved: [], dropped: [] };
   if (!draft) return none;

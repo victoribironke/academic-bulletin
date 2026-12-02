@@ -93,7 +93,8 @@ afterAll(cleanUp);
 
 describe("Babcock's SIWES semester", () => {
   it("moves the General Education courses to the first semester and drops Citizenship Orientation, once", async () => {
-    expect(await placeGeneralEducationAroundSiwes(prisma, ids.draft)).toEqual({ moved: ["GST 312", "ENT 312"], dropped: ["BU-GST 032"] });
+    // Reported in code order (it was the database's order, which made this test fail now and then).
+    expect(await placeGeneralEducationAroundSiwes(prisma, ids.draft)).toEqual({ moved: ["ENT 312", "GST 312"], dropped: ["BU-GST 032"] });
     const rows = await prisma.course.findMany({ where: { submissionId: ids.draft, code: { in: ["GST 312", "ENT 312", "BU-GST 032"] } }, select: { code: true, semester: true } });
     expect(rows.sort((a, b) => a.code.localeCompare(b.code))).toEqual([
       { code: "ENT 312", semester: 1 },
