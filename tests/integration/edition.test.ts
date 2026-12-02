@@ -199,25 +199,28 @@ describe("R5: the whole bulletin's Phases 6 to 10", () => {
       programmes: { consolidated: 2, total: 3 },
     });
     expect(dap.body.phases.map((item: { phase: number; owner: string }) => [item.phase, item.owner])).toEqual([
-      [6, "Senate, through the Registry; DAP records the decision"],
+      [6, "Senate; DAP records the decision"],
       [7, "Babcock Press"],
       [8, "Babcock Press"],
       [9, "Babcock Press"],
       [10, "Babcock Press"],
     ]);
     expect((await view(ids.press)).body.desk).toBe("PRESS");
-    // Press and the Registry can't touch programmes (D8, D10).
+    // Press can't touch programmes (D8); the Registry's desk was retired on December 2, 2026.
     as(ids.press);
     expect((await readSubmission(json(`/api/submissions/${ids.draftOne}`), params({ id: ids.draftOne }))).status).toBe(403);
     as(ids.registry);
     expect((await readSubmission(json(`/api/submissions/${ids.draftOne}`), params({ id: ids.draftOne }))).status).toBe(403);
+    expect((await view(ids.registry)).status).toBe(403);
   });
 
-  it("locks the Senate pack of the Consolidated programmes, and the Registry confirms receipt (N6, D10)", async () => {
+  it("locks the Senate pack of the Consolidated programmes, and DAP records its receipt (N6)", async () => {
     expect((await step(ids.press, "LOCK_SENATE_PACK")).status).toBe(403);
     expect((await step(ids.registry, "LOCK_SENATE_PACK")).status).toBe(403);
-    expect((await step(ids.registry, "CONFIRM_RECEIPT")).status).toBe(409);
-    const locked = await step(ids.dap, "LOCK_SENATE_PACK", { note: "Lodged with the Registry." });
+    expect((await step(ids.dap, "CONFIRM_RECEIPT")).status).toBe(409);
+    // Decision 4 (December 2, 2026): an officer prepares the milestones and the Super Administrator confirms them.
+    expect((await step(ids.dap, "LOCK_SENATE_PACK")).status).toBe(403);
+    const locked = await step(ids.super, "LOCK_SENATE_PACK", { note: "Lodged for Senate." });
     expect(locked).toMatchObject({ status: 200, body: { message: "The Senate pack is locked with 2 programmes." } });
     const pack = await prisma.editionVersion.findFirstOrThrow({ where: { edition: { cycleId: ids.cycle }, kind: "SENATE_PACK" } });
     const data = pack.data as { bulletin: { programmes: { code: string }[] }; changesBySchool: { school: string; programmes: { summary: string }[] }[] };
@@ -225,22 +228,17 @@ describe("R5: the whole bulletin's Phases 6 to 10", () => {
     expect(data.changesBySchool).toEqual([expect.objectContaining({ school: "School of Edition Tests", programmes: expect.arrayContaining([expect.objectContaining({ summary: "New editing course." })]) })]);
     expect(pack.hash).toMatch(/^[0-9a-f]{64}$/);
 
-    // The Registry sees the pack and the countdown, nothing else.
-    const registry = await view(ids.registry);
-    expect(registry.body).toMatchObject({ desk: "REGISTRY", senatePack: { receivedAt: null }, events: [], corrections: [], canExport: { draft: false, package: false } });
-    expect(registry.body.versions.map((item: { kind: string }) => item.kind)).toEqual(["SENATE_PACK"]);
-    const pdf = await copy(ids.registry, `which=${pack.id}&format=pdf`);
-    expect(pdf.status).toBe(200);
-    expect(pdf.headers.get("Content-Type")).toBe("application/pdf");
-    expect((await copy(ids.registry, "which=draft&format=pdf")).status).toBe(403);
-    expect((await copy(ids.registry, `which=${pack.id}&format=package`)).status).toBe(404);
-    expect((await step(ids.registry, "CONFIRM_RECEIPT")).status).toBe(200);
-    expect((await step(ids.registry, "CONFIRM_RECEIPT")).status).toBe(409);
-    expect((await edition()).registryReceivedById).toBe(ids.registry);
+    // The Registry no longer opens the edition; Academic Planning records the pack's receipt.
+    expect((await view(ids.registry)).status).toBe(403);
+    expect((await copy(ids.registry, `which=${pack.id}&format=pdf`)).status).toBe(403);
+    expect((await step(ids.registry, "CONFIRM_RECEIPT")).status).toBe(403);
+    expect((await step(ids.dap, "CONFIRM_RECEIPT")).status).toBe(200);
+    expect((await step(ids.dap, "CONFIRM_RECEIPT")).status).toBe(409);
+    expect((await edition()).registryReceivedById).toBe(ids.dap);
   });
 
   it("returns programmes Senate refers back to Consolidation, and the pack is locked again", async () => {
-    const referred = await step(ids.dap, "REFER_BACK", { submissionIds: [ids.draftTwo], reason: "Senate asked for the print schedule." });
+    const referred = await step(ids.super, "REFER_BACK", { submissionIds: [ids.draftTwo], reason: "Senate asked for the print schedule." });
     expect(referred.status).toBe(200);
     expect(await prisma.submission.findUniqueOrThrow({ where: { id: ids.draftTwo }, select: { currentPhase: true, status: true } })).toEqual({ currentPhase: 5, status: "IN_REVIEW" });
     expect(await prisma.phaseTransition.findFirst({ where: { submissionId: ids.draftTwo }, select: { fromPhase: true, toPhase: true, action: true } })).toEqual({ fromPhase: 6, toPhase: 5, action: "RETURN" });
@@ -253,8 +251,8 @@ describe("R5: the whole bulletin's Phases 6 to 10", () => {
     );
     expect(again.status).toBe(200);
     expect(await prisma.submission.findUniqueOrThrow({ where: { id: ids.draftTwo }, select: { currentPhase: true, status: true } })).toEqual({ currentPhase: 6, status: "APPROVED" });
-    expect((await step(ids.dap, "LOCK_SENATE_PACK")).body.message).toBe("The Senate pack is locked with 2 programmes.");
-    expect((await step(ids.registry, "CONFIRM_RECEIPT")).status).toBe(200);
+    expect((await step(ids.super, "LOCK_SENATE_PACK")).body.message).toBe("The Senate pack is locked with 2 programmes.");
+    expect((await step(ids.dap, "CONFIRM_RECEIPT")).status).toBe(200);
   });
 
   it("lets Babcock Press send proofs before the vote (DEC14), read only by DAP and Press", async () => {
@@ -264,7 +262,7 @@ describe("R5: the whole bulletin's Phases 6 to 10", () => {
     expect((await upload(ids.press, "FINAL_PROOF")).status).toBe(409);
     expect((await upload(ids.registry, "PROOF", { round: "1" })).status).toBe(403);
     as(ids.registry);
-    expect((await readFile(json(`/api/edition/files/${proof.body.id}`), params({ id: proof.body.id }))).status).toBe(404);
+    expect((await readFile(json(`/api/edition/files/${proof.body.id}`), params({ id: proof.body.id }))).status).toBe(403);
     as(ids.dap);
     expect((await readFile(json(`/api/edition/files/${proof.body.id}`), params({ id: proof.body.id }))).status).toBe(200);
     // Never through the general file address.
@@ -277,20 +275,20 @@ describe("R5: the whole bulletin's Phases 6 to 10", () => {
   it("records Senate's vote with its evidence and re-plans Babcock Press's dates from it (N6, C7)", async () => {
     clock.now = new Date("2027-06-12T09:00:00Z");
     const decision = { meetingDate: "2027-06-11", resolution: "SEN/2027/06/11" };
-    expect(await step(ids.dap, "RECORD_SENATE_DECISION", decision)).toMatchObject({ status: 400, body: { code: "EVIDENCE_REQUIRED" } });
+    expect(await step(ids.super, "RECORD_SENATE_DECISION", decision)).toMatchObject({ status: 400, body: { code: "EVIDENCE_REQUIRED" } });
     expect((await upload(ids.press, "SENATE_MINUTES")).status).toBe(403);
     const minutes = await upload(ids.dap, "SENATE_MINUTES");
     expect(minutes.status).toBe(201);
     const withMinutes = { ...decision, minutesFileId: minutes.body.id };
-    expect((await step(ids.dap, "RECORD_SENATE_DECISION", { ...withMinutes, meetingDate: "2027-06-14" })).status).toBe(400);
+    expect((await step(ids.super, "RECORD_SENATE_DECISION", { ...withMinutes, meetingDate: "2027-06-14" })).status).toBe(400);
     // An amendment whose text isn't in the pack is refused.
-    const bad = await step(ids.dap, "RECORD_SENATE_DECISION", {
+    const bad = await step(ids.super, "RECORD_SENATE_DECISION", {
       ...withMinutes,
       amendments: [{ programme: "ZEDS-A-ONE", description: "Change the mission", before: "Not in the text", after: "x" }],
     });
     expect(bad.status).toBe(400);
     expect((await step(ids.press, "RECORD_SENATE_DECISION", withMinutes)).status).toBe(403);
-    const recorded = await step(ids.dap, "RECORD_SENATE_DECISION", {
+    const recorded = await step(ids.super, "RECORD_SENATE_DECISION", {
       ...withMinutes,
       amendments: [
         { programme: "zeds-a-one", location: "Mission", description: "Senate added proofreading.", before: "To teach editing well.", after: "To teach editing and proofreading well." },
@@ -314,7 +312,7 @@ describe("R5: the whole bulletin's Phases 6 to 10", () => {
     const press = await view(ids.press);
     expect(press.body.versions.map((item: { kind: string }) => item.kind)).toEqual(["SENATE_PACK", "SENATE_PACK", "APPROVED_MASTER"]);
     expect(press.body.amendments).toHaveLength(2);
-    expect((await step(ids.dap, "LOCK_SENATE_PACK")).body.code).toBe("WRONG_PHASE");
+    expect((await step(ids.super, "LOCK_SENATE_PACK")).body.code).toBe("WRONG_PHASE");
     // A Consolidated programme shows the whole bulletin's phase.
     as(ids.hod);
     const programme = await (await readSubmission(json(`/api/submissions/${ids.draftOne}`), params({ id: ids.draftOne }))).json();
@@ -365,9 +363,9 @@ describe("R5: the whole bulletin's Phases 6 to 10", () => {
   });
 
   it("signs off the final proof only with the proof in, every change settled, and nothing unauthorised (N7)", async () => {
-    expect(await step(ids.dap, "SIGN_OFF_FINAL_PROOF")).toMatchObject({ status: 409, body: { code: "EVIDENCE_REQUIRED" } });
+    expect(await step(ids.super, "SIGN_OFF_FINAL_PROOF")).toMatchObject({ status: 409, body: { code: "EVIDENCE_REQUIRED" } });
     expect((await upload(ids.press, "FINAL_PROOF")).status).toBe(201);
-    expect(await step(ids.dap, "SIGN_OFF_FINAL_PROOF")).toMatchObject({ status: 409, body: { code: "CHANGES_OPEN" } });
+    expect(await step(ids.super, "SIGN_OFF_FINAL_PROOF")).toMatchObject({ status: 409, body: { code: "CHANGES_OPEN" } });
     const correction = await prisma.editionChange.findFirstOrThrow({ where: { edition: { cycleId: ids.cycle }, kind: "CORRECTION" } });
     expect((await step(ids.press, "APPLY_CHANGE", { changeId: correction.id })).status).toBe(200);
 
@@ -380,11 +378,11 @@ describe("R5: the whole bulletin's Phases 6 to 10", () => {
       ["ZEDS-A-TWO", "Vision", ["Correction 1"]],
     ]);
     as(ids.registry);
-    expect((await compare()).status).toBe(404);
+    expect((await compare()).status).toBe(403);
 
     expect((await step(ids.press, "ADVANCE")).body.code).toBe("EVIDENCE_REQUIRED");
     expect((await step(ids.press, "SIGN_OFF_FINAL_PROOF")).status).toBe(403);
-    expect((await step(ids.dap, "SIGN_OFF_FINAL_PROOF")).status).toBe(200);
+    expect((await step(ids.super, "SIGN_OFF_FINAL_PROOF")).status).toBe(200);
     const final = await prisma.editionVersion.findFirstOrThrow({ where: { edition: { cycleId: ids.cycle }, kind: "FINAL" } });
     const text = JSON.stringify(final.data);
     expect(text).toContain("To teach editing and proofreading well.");
@@ -428,7 +426,7 @@ describe("R5: the whole bulletin's Phases 6 to 10", () => {
     expect((await step(ids.press, "RECORD_PRINT_RUN", { copies: 500, printedOn: "2027-06-29" })).status).toBe(200);
     expect((await step(ids.press, "ADVANCE")).status).toBe(200);
     expect((await edition()).phase).toBe(10);
-    expect((await view(ids.registry)).body.publications).toEqual([expect.objectContaining({ version: record.version, links: record.links })]);
+    expect((await view(ids.dap)).body.publications).toEqual([expect.objectContaining({ version: record.version, links: record.links })]);
   });
 
   it("keeps a numbered errata log, then locks the cycle and keeps the final text for the next one (N9)", async () => {
@@ -441,15 +439,16 @@ describe("R5: the whole bulletin's Phases 6 to 10", () => {
       after: "proof-reading",
     });
     expect(erratum.body.message).toBe("Erratum 1 is waiting for DAP's approval.");
-    expect(await step(ids.dap, "LOCK_CYCLE", { confirm: "LOCK" })).toMatchObject({ status: 409, body: { code: "CHANGES_OPEN" } });
+    expect(await step(ids.super, "LOCK_CYCLE", { confirm: "LOCK" })).toMatchObject({ status: 409, body: { code: "CHANGES_OPEN" } });
     const row = await prisma.editionChange.findFirstOrThrow({ where: { edition: { cycleId: ids.cycle }, kind: "ERRATUM" } });
     expect((await step(ids.dap, "DECIDE_CHANGE", { changeId: row.id, decision: "APPROVE" })).status).toBe(200);
     expect((await step(ids.press, "APPLY_CHANGE", { changeId: row.id })).status).toBe(200);
 
     expect((await step(ids.press, "LOCK_CYCLE", { confirm: "LOCK" })).status).toBe(403);
-    expect((await step(ids.dap, "LOCK_CYCLE", { confirm: "lock" })).status).toBe(400);
-    expect((await step(ids.dap, "LOCK_CYCLE", { confirm: "LOCK" })).status).toBe(200);
-    expect((await edition()).lockedById).toBe(ids.dap);
+    expect((await step(ids.super, "LOCK_CYCLE", { confirm: "lock" })).status).toBe(400);
+    expect((await step(ids.dap, "LOCK_CYCLE", { confirm: "LOCK" })).status).toBe(403);
+    expect((await step(ids.super, "LOCK_CYCLE", { confirm: "LOCK" })).status).toBe(200);
+    expect((await edition()).lockedById).toBe(ids.super);
     expect((await prisma.reviewCycle.findUniqueOrThrow({ where: { id: ids.cycle } })).closedAt).not.toBeNull();
     const start = await nextCycleStartingPoint();
     expect(start?.label).toBe("Final, as locked");

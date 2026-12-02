@@ -76,7 +76,11 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     "view:staff",
   ],
   ADMIN: [
-    // Admin can view, comment, review, reject, and approve - NOT create/edit/delete submissions
+    // A DAP officer views, comments, reviews, returns and approves; NOT
+    // create/edit/delete submissions. Since the site restructure (Stage 2,
+    // December 2, 2026), schools, departments, programmes, review cycles and
+    // the activity log are the Super Administrator's; on Users an officer
+    // resends invitations and corrects names only.
     "view:dashboard",
     "view:submissions",
     "comment:submission",
@@ -84,17 +88,12 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     "reject:submission",
     "approve:submission",
     "view:schools",
-    "manage:schools",
     "view:departments",
-    "manage:departments",
     "view:programmes",
-    "manage:programmes",
     "view:users",
     "manage:users",
     "view:staff",
     "manage:staff",
-    "manage:cycles",
-    "view:audit",
   ],
   SUPER_ADMIN: [
     // Super Admin has all permissions

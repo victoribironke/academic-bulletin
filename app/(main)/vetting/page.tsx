@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useUser } from "@/contexts/user-context";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { TableCard } from "@/components/shared/table-toolbar";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
 import { Button } from "@/components/ui/button";
@@ -82,6 +83,7 @@ export default function VettingQueuePage() {
 
   return (
     <div className="space-y-4">
+      <WorkspaceTabs area="desk" />
       <PageHeader
         title="Vetting Queue"
         description="Programmes waiting for Academic Planning's vetting, and those in Departmental Revision. Open one to fill in its checklist and decide: Approve to Consolidation, or Request revision. The drafting watch below follows programmes still being drafted."

@@ -15,7 +15,8 @@ export async function GET() {
  * { hold: true | false, reason? }. While held, the daily job sends none.
  */
 export async function PUT(request: Request) {
-  const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+  // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+  const auth = await requireApiUser(["SUPER_ADMIN"]);
   if (!auth.ok) return auth.response;
   const body = (await request.json().catch(() => ({}))) as { hold?: unknown; reason?: unknown };
   if (typeof body.hold !== "boolean") return NextResponse.json({ error: "Say whether to hold the invitations." }, { status: 400 });
@@ -29,7 +30,8 @@ export async function PUT(request: Request) {
  * for DAP to send them at a moment of its choosing. Refused while held.
  */
 export async function POST() {
-  const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+  // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+  const auth = await requireApiUser(["SUPER_ADMIN"]);
   if (!auth.ok) return auth.response;
   if ((await invitationsHold()).held) {
     return NextResponse.json(

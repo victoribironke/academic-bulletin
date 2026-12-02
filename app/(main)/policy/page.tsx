@@ -45,7 +45,8 @@ const UNDER_REVIEW =
 
 export default function PolicyPage() {
   const { currentUser } = useUser();
-  const canUpload = currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN";
+  // Site restructure, Stage 2 (December 2, 2026): the Super Administrator changes the Academic Policy.
+  const canUpload = currentUser?.role === "SUPER_ADMIN";
   const [policy, setPolicy] = useState<PolicyView | null>(null);
   const [failed, setFailed] = useState(false);
   const [versionId, setVersionId] = useState<string | null>(null);

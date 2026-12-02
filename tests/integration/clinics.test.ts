@@ -23,8 +23,8 @@ import prisma from "@/lib/prisma";
 import { DELETE as removeEntry, POST as changeCalendar } from "@/app/api/cycles/[id]/calendar/route";
 import { GET as homeClinics } from "@/app/api/calendar/clinics/route";
 
-const ids = { school: "zcl-school", department: "zcl-dept", hod: "zcl-hod", admin: "zcl-admin", cycle: "zcl-cycle" };
-const users = [ids.hod, ids.admin];
+const ids = { school: "zcl-school", department: "zcl-dept", hod: "zcl-hod", admin: "zcl-admin", super: "zcl-super", cycle: "zcl-cycle" };
+const users = [ids.hod, ids.admin, ids.super];
 const link = "https://meet.example.org/zcl-clinic?pwd=secret";
 
 const as = (userId: string) => {
@@ -47,6 +47,7 @@ describe("Clinics (H8)", () => {
       data: [
         { id: ids.hod, email: "zcl-hod@babcock.edu.ng", firstName: "Clinic", lastName: "Head", role: "HOD", schoolId: ids.school, departmentId: ids.department },
         { id: ids.admin, email: "zcl-admin@babcock.edu.ng", firstName: "Planning", lastName: "Admin", role: "ADMIN" },
+        { id: ids.super, email: "zcl-super@babcock.edu.ng", firstName: "Deputy", lastName: "Director", role: "SUPER_ADMIN" },
       ],
     });
     await prisma.mfaVerification.createMany({
@@ -77,10 +78,13 @@ describe("Clinics (H8)", () => {
     await prisma.school.deleteMany({ where: { id: ids.school } });
   });
 
-  it("lets only DAP add a clinic, and keeps it off the Sabbath", async () => {
+  it("lets only the Super Administrator add a clinic, and keeps it off the Sabbath", async () => {
     as(ids.hod);
     expect((await post({ action: "clinic", weekday: "TUE", startTime: "14:00", joinUrl: link })).status).toBe(403);
+    // Site restructure, December 2, 2026: calendar settings left the DAP officers.
     as(ids.admin);
+    expect((await post({ action: "clinic", weekday: "TUE", startTime: "14:00", joinUrl: link })).status).toBe(403);
+    as(ids.super);
     const sabbath = await post({ action: "clinic", weekday: "SAT", startTime: "10:00", joinUrl: link });
     expect(sabbath.status).toBe(400);
     expect((await sabbath.json()).error).toBe("Saturday is the Sabbath; choose another day.");
@@ -88,7 +92,7 @@ describe("Clinics (H8)", () => {
   });
 
   it("shows DAP each clinic with its next session, and logs it without the link", async () => {
-    as(ids.admin);
+    as(ids.super);
     const response = await post({ action: "clinic", weekday: "TUE", startTime: "14:00", joinUrl: link, untilDate: "2099-12-31" });
     expect(response.status).toBe(200);
     await post({ action: "clinic", weekday: "THU", startTime: "11:00", joinUrl: link, untilDate: "2099-12-31" });
@@ -97,7 +101,7 @@ describe("Clinics (H8)", () => {
     expect(calendar.clinics[0]).toMatchObject({ title: "Clinic for Heads of Department", schedule: "Every Tuesday, 2:00 pm to 2:30 pm", joinUrl: link });
     expect(calendar.clinics[0].next.time).toBe("2:00 pm to 2:30 pm");
 
-    const logged = await prisma.activityLog.findMany({ where: { actorId: ids.admin, action: "CALENDAR_CLINIC_ADDED" }, select: { description: true } });
+    const logged = await prisma.activityLog.findMany({ where: { actorId: ids.super, action: "CALENDAR_CLINIC_ADDED" }, select: { description: true } });
     expect(logged).toHaveLength(2);
     // Two rows written within the same moment: their order isn't fixed.
     expect(logged.some((row) => row.description.includes("every Tuesday, 2:00 pm to 2:30 pm"))).toBe(true);
@@ -116,7 +120,7 @@ describe("Clinics (H8)", () => {
   });
 
   it("removes a clinic only after DELETE is typed", async () => {
-    as(ids.admin);
+    as(ids.super);
     const clinic = await prisma.cycleClinic.findFirstOrThrow({ where: { cycleId: ids.cycle, weekday: "THU" } });
     expect((await remove({ kind: "clinic", itemId: clinic.id })).status).toBe(400);
     const response = await remove({ kind: "clinic", itemId: clinic.id, confirm: "DELETE" });

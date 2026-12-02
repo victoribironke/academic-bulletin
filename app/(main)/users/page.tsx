@@ -97,16 +97,6 @@ interface User {
   programmes?: Programme[];
 }
 
-const ROLE_TIERS: Record<string, number> = {
-  LECTURER: 0,
-  COMMITTEE_MEMBER: 0,
-  PROGRAMME_COORDINATOR: 1,
-  HOD: 2,
-  DEAN: 3,
-  ADMIN: 4,
-  SUPER_ADMIN: 5,
-};
-
 const ROLE_STYLES: Record<string, string> = {
   LECTURER: "border-border bg-background text-muted-foreground",
   COMMITTEE_MEMBER: "border-border bg-background text-muted-foreground",
@@ -280,7 +270,7 @@ export default function UsersPage() {
   const [coordinatorTarget, setCoordinatorTarget] = useState<User | null>(null);
 
   const handleRoleChange = async (user: User, role: string) => {
-    if (!canManage) return;
+    if (!isSuperAdmin) return;
     if (role === "PROGRAMME_COORDINATOR") {
       setCoordinatorTarget(user);
       return;
@@ -342,6 +332,7 @@ export default function UsersPage() {
         actions={
           canManage && (
             <div className="flex flex-wrap items-center gap-2">
+            {isSuperAdmin && (
             <SendInvitationsButton
               waiting={
                 users?.filter(
@@ -350,6 +341,9 @@ export default function UsersPage() {
               }
               onSent={reload}
             />
+            )}
+            {/* Site restructure, Stage 2 (December 2, 2026; decision 3): only the Super Administrator adds people. */}
+            {isSuperAdmin && (
             <CreateUserDialog
               schools={schools}
               departments={departments}
@@ -357,6 +351,7 @@ export default function UsersPage() {
               isSuperAdmin={isSuperAdmin}
               onSuccess={reload}
             />
+            )}
             </div>
           )
         }
@@ -445,11 +440,8 @@ export default function UsersPage() {
             </TableHeader>
             <TableBody>
               {pagination.pageItems.map((user) => {
-                const canChangeRole =
-                  canManage &&
-                  !!currentUser &&
-                  (isSuperAdmin ||
-                    (ROLE_TIERS[currentUser.role] ?? 0) > (ROLE_TIERS[user.role] ?? 0));
+                // Decision 3 (December 2, 2026): roles and units are the Super Administrator's.
+                const canChangeRole = isSuperAdmin;
                 const unit = user.department?.name ?? user.school?.name;
                 return (
                   <TableRow key={user.id} className={cn(!user.isActive && "text-muted-foreground")}>
@@ -557,6 +549,7 @@ export default function UsersPage() {
                             departments={departments}
                             programmes={programmes}
                             canChangeRole={canChangeRole}
+                            namesOnly={!isSuperAdmin}
                             allowSuperAdmin={isSuperAdmin}
                             onSuccess={reload}
                           />
@@ -570,7 +563,7 @@ export default function UsersPage() {
                           <InviteButton userId={user.id} invited={Boolean(user.invitedAt)} onSent={reload} />
                         )}
                         {/* D11: a DAP officer resets a Head, coordinator or Dean; a Super Administrator anyone. */}
-                        {(isSuperAdmin || (canManage && !isPrivilegedRole(user.role))) &&
+                        {isSuperAdmin &&
                           user.mfaEnabledAt &&
                           user.id !== currentUser?.id && (
                           <ResetTwoStepDialog user={user} onSuccess={reload} />

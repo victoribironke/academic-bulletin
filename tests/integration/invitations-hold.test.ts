@@ -23,8 +23,8 @@ import prisma from "@/lib/prisma";
 import { GET, POST, PUT } from "@/app/api/invitations/route";
 import { INVITATIONS_HOLD_KEY, sendDueInvitations } from "@/lib/people/invitations";
 
-const ids = { admin: "zih-admin", head: "zih-head" };
-const users = [ids.admin, ids.head];
+const ids = { admin: "zih-admin", super: "zih-super", head: "zih-head" };
+const users = [ids.admin, ids.super, ids.head];
 // The day after launch (re-planned to Tuesday, December 8, 2026).
 const afterLaunch = new Date("2026-12-09T07:00:00+01:00");
 
@@ -40,6 +40,7 @@ describe("Holding the invitations (D3)", () => {
     await prisma.user.createMany({
       data: [
         { id: ids.admin, email: "zih-admin@babcock.edu.ng", firstName: "Planning", lastName: "Admin", role: "ADMIN" },
+        { id: ids.super, email: "zih-super@babcock.edu.ng", firstName: "Deputy", lastName: "Director", role: "SUPER_ADMIN" },
         { id: ids.head, email: "zih-head@babcock.edu.ng", firstName: "Waiting", lastName: "Head", role: "HOD" },
       ],
     });
@@ -59,15 +60,19 @@ describe("Holding the invitations (D3)", () => {
     await prisma.user.deleteMany({ where: { id: { in: users } } });
   });
 
-  it("is DAP's switch only", async () => {
+  it("is the Super Administrator's switch only (site restructure, December 2, 2026)", async () => {
     as(ids.head);
     expect((await put({ hold: true })).status).toBe(403);
+    // A DAP officer can neither hold nor release them, nor send them early.
     as(ids.admin);
+    expect((await put({ hold: false })).status).toBe(403);
+    expect((await POST()).status).toBe(403);
+    as(ids.super);
     expect((await put({ hold: "yes" })).status).toBe(400);
   });
 
   it("stops the daily job and the Send button while held, and logs it", async () => {
-    as(ids.admin);
+    as(ids.super);
     const response = await put({ hold: true, reason: "Until all the phase updates are in" });
     expect(response.status).toBe(200);
     expect((await response.json()).hold).toMatchObject({ held: true, reason: "Until all the phase updates are in" });
@@ -78,16 +83,16 @@ describe("Holding the invitations (D3)", () => {
     expect(refused.status).toBe(409);
     expect((await refused.json()).code).toBe("INVITATIONS_HELD");
     expect((await prisma.user.findUniqueOrThrow({ where: { id: ids.head } })).invitedAt).toBeNull();
-    const logged = await prisma.activityLog.findFirstOrThrow({ where: { actorId: ids.admin, action: "INVITATIONS_HELD" } });
+    const logged = await prisma.activityLog.findFirstOrThrow({ where: { actorId: ids.super, action: "INVITATIONS_HELD" } });
     expect(logged.description).toBe("Held the invitations: none goes out until the hold is released. Reason: Until all the phase updates are in");
   });
 
   it("sends again once DAP releases the hold", async () => {
-    as(ids.admin);
+    as(ids.super);
     expect((await (await put({ hold: false })).json()).hold.held).toBe(false);
     const run = await sendDueInvitations(afterLaunch);
     expect(run).toMatchObject({ due: true, held: false });
     expect(run.results.some((result) => result.email === "zih-head@babcock.edu.ng")).toBe(true);
-    expect(await prisma.activityLog.count({ where: { actorId: ids.admin, action: "INVITATIONS_RELEASED" } })).toBe(1);
+    expect(await prisma.activityLog.count({ where: { actorId: ids.super, action: "INVITATIONS_RELEASED" } })).toBe(1);
   });
 });

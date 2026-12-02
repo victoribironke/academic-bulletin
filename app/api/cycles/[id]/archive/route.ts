@@ -13,7 +13,8 @@ type RouteParams = { params: Promise<{ id: string }> };
 
 /** GET: what would move to the Archive with this cycle (task A2). */
 export async function GET(_request: Request, { params }: RouteParams) {
-  const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+  // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+  const auth = await requireApiUser(["SUPER_ADMIN"]);
   if (!auth.ok) return auth.response;
   const { id } = await params;
   const cycle = await prisma.reviewCycle.findUnique({ where: { id }, select: { id: true } });
@@ -27,7 +28,8 @@ export async function GET(_request: Request, { params }: RouteParams) {
  */
 export async function POST(request: Request, { params }: RouteParams) {
   try {
-    const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+    // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+    const auth = await requireApiUser(["SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
     const { id } = await params;
     const body = (await request.json().catch(() => ({}))) as { confirm?: unknown; isTest?: unknown };

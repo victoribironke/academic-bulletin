@@ -9,7 +9,6 @@ import {
   FlaskConical,
   Inbox,
   BellRing,
-  MessageCircleQuestion,
   BookOpen,
   CalendarClock,
   ChevronsUpDown,
@@ -24,13 +23,10 @@ import {
   Users,
   BookOpenText,
   BookMarked,
-  ClipboardList,
   UsersRound,
   RadioTower,
   School,
   SearchX,
-  GitPullRequestArrow,
-  ListChecks,
 } from "lucide-react";
 import {
   Sidebar,
@@ -55,8 +51,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { usePermission, useUser } from "@/contexts/user-context";
-import { getRoleDisplayName, type Permission } from "@/lib/auth";
+import { useUser } from "@/contexts/user-context";
+import { getRoleDisplayName } from "@/lib/auth";
 import { logOut } from "@/app/actions/auth";
 import { TwoStepSettingsDialog } from "@/components/auth/two-step-settings-dialog";
 import type { UserRole } from "@prisma/client";
@@ -67,254 +63,133 @@ type NavItem = {
   title: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  permission?: Permission;
-  roles?: UserRole[];
-  /** G2, D8, D10: the lecturer, committee, Press and Registry roles see only items that name them here. */
-  limitedRoles?: UserRole[];
   /** Extra path prefixes that should mark this item as active. */
   matches?: string[];
 };
 
-type NavGroup = { label: string; items: NavItem[] };
-
-/** G2, D8, D10: these roles see only the items that name them. */
-const LIMITED_ROLES: UserRole[] = ["LECTURER", "COMMITTEE_MEMBER", "PRESS", "REGISTRY"];
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    label: "Workspace",
-    items: [
-      {
-        title: "Dashboard",
-        href: "/dashboard",
-        icon: LayoutDashboard,
-        permission: "view:dashboard",
-      },
-      // G2: a lecturer's only page: the courses their Head gave them.
-      {
-        title: "My Courses",
-        href: "/my-courses",
-        icon: BookOpenText,
-        roles: ["LECTURER"],
-        limitedRoles: ["LECTURER"],
-      },
-      {
-        title: "Submissions",
-        href: "/submissions",
-        icon: FileText,
-        permission: "view:submissions",
-        matches: ["/submissions"],
-        limitedRoles: ["COMMITTEE_MEMBER"],
-      },
-      // L2: Academic Planning's view of the whole cycle.
-      {
-        title: "Control Tower",
-        href: "/control-tower",
-        icon: RadioTower,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-      // N1: programmes waiting for vetting, and those in revision.
-      {
-        title: "Vetting Queue",
-        href: "/vetting",
-        icon: ListChecks,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-      {
-        title: "Schools",
-        href: "/school",
-        icon: School,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-      // N4: Senate Approval and the Babcock Press phases, once for the whole bulletin.
-      {
-        title: "Bulletin Edition",
-        href: "/edition",
-        icon: Newspaper,
-        roles: ["ADMIN", "SUPER_ADMIN", "PRESS", "REGISTRY"],
-        limitedRoles: ["PRESS", "REGISTRY"],
-      },
-      {
-        title: "Bulletins",
-        href: "/bulletins",
-        icon: LibraryBig,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-      // H9: everyone can read the Academic Policy.
-      {
-        title: "Academic Policy",
-        href: "/policy",
-        icon: BookOpenText,
-        limitedRoles: ["LECTURER", "COMMITTEE_MEMBER"],
-      },
-      // U6: a programme to try every action on; nothing is recorded.
-      {
-        title: "Practice Programme",
-        href: "/practice",
-        icon: FlaskConical,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-    ],
-  },
-  {
-    label: "Records",
-    items: [
-      {
-        title: "Academic Units",
-        href: "/academic-units",
-        icon: Network,
-        permission: "view:schools",
-      },
-      {
-        title: "Course Catalogue",
-        href: "/master-courses",
-        icon: BookOpen,
-        permission: "view:schools",
-      },
-      // B6: the courses a department teaches for the university (W16).
-      // B12: after sign-off, Catalogue changes go through a request DAP approves.
-      {
-        title: "Catalogue Changes",
-        href: "/registry-changes",
-        icon: GitPullRequestArrow,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-      {
-        title: "Course Owners",
-        href: "/courses-we-own",
-        icon: BookMarked,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-      // B8: DAP's Catalogue completeness report.
-      {
-        title: "Catalogue Report",
-        href: "/reports/registry",
-        icon: ClipboardList,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-      {
-        title: "Staff",
-        href: "/staff",
-        icon: UserCog,
-        permission: "view:staff",
-      },
-    ],
-  },
-  {
-    label: "Administration",
-    items: [
-      {
-        title: "Review Cycles",
-        href: "/review-cycles",
-        icon: CalendarClock,
-        permission: "manage:cycles",
-      },
-      {
-        title: "Users",
-        href: "/users",
-        icon: Users,
-        permission: "view:users",
-      },
-      {
-        title: "Activity Log",
-        href: "/activity-log",
-        icon: ScrollText,
-        permission: "view:audit",
-      },
-      {
-        title: "Reminder Agent",
-        href: "/agent",
-        icon: BellRing,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-      {
-        title: "DAP Questions",
-        href: "/dap-questions",
-        icon: MessageCircleQuestion,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-      // K7: searches that found nothing, so DAP can add synonyms.
-      {
-        title: "Failed Searches",
-        href: "/search-misses",
-        icon: SearchX,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-      {
-        title: "Course Requests",
-        href: "/course-requests",
-        icon: Inbox,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-      {
-        title: "Archive",
-        href: "/archive",
-        icon: Archive,
-        roles: ["ADMIN", "SUPER_ADMIN"],
-      },
-    ],
-  },
-];
+type NavGroup = { label: string; items: NavItem[]; directorate?: boolean };
 
 /**
- * Site restructure, Stage 1 (December 2, 2026): Heads, programme
- * coordinators, Deans and committee members each get a short menu of their
- * own. A Head's team and courses, and a Dean's school, are single entries
- * whose pages carry tabs (components/navigation/section-tabs.tsx).
+ * Each role's own menu (site restructure, December 2, 2026). Stage 1 gave
+ * Heads, programme coordinators, Deans and committee members theirs. Stage 2
+ * gives Academic Planning's officers a desk, one inbox and the records they
+ * work on, and the Super Administrator a Directorate group for every setting
+ * that changes the cycle for everyone. Pages that belong together show as tabs
+ * (components/navigation/section-tabs.tsx). Every page still checks who may
+ * open it; the menu only decides what each person is shown.
  */
-const WORKSPACE_ROLES: UserRole[] = ["HOD", "PROGRAMME_COORDINATOR", "DEAN", "COMMITTEE_MEMBER"];
-
-function workspaceNav(role: UserRole): NavGroup[] {
+function navFor(role: UserRole): NavGroup[] {
   const home: NavItem = { title: "Home", href: "/dashboard", icon: LayoutDashboard };
   const policy: NavItem = { title: "Academic Policy", href: "/policy", icon: BookOpenText };
   const practice: NavItem = { title: "Practice Programme", href: "/practice", icon: FlaskConical };
-  const programmes: NavItem = { title: "My Programmes", href: "/submissions", icon: FileText, matches: ["/submissions"] };
-  if (role === "HOD") {
-    return [
-      {
-        label: "Work",
-        items: [
-          home,
-          programmes,
-          { title: "Courses", href: "/courses-we-own", icon: BookMarked, matches: ["/courses-we-own", "/registry-changes"] },
-          { title: "My Team", href: "/staff", icon: UsersRound, matches: ["/staff", "/coordinators", "/lecturers"] },
-        ],
-      },
-      { label: "Guidance", items: [policy, practice] },
-    ];
+  const myProgrammes: NavItem = { title: "My Programmes", href: "/submissions", icon: FileText, matches: ["/submissions"] };
+  switch (role) {
+    case "HOD":
+      return [
+        {
+          label: "Work",
+          items: [
+            home,
+            myProgrammes,
+            { title: "Courses", href: "/courses-we-own", icon: BookMarked, matches: ["/courses-we-own", "/registry-changes"] },
+            { title: "My Team", href: "/staff", icon: UsersRound, matches: ["/staff", "/coordinators", "/lecturers"] },
+          ],
+        },
+        { label: "Guidance", items: [policy, practice] },
+      ];
+    case "PROGRAMME_COORDINATOR":
+      return [
+        {
+          label: "Work",
+          items: [
+            home,
+            myProgrammes,
+            { title: "Courses", href: "/courses-we-own", icon: BookMarked },
+            { title: "Staff", href: "/staff", icon: UserCog },
+          ],
+        },
+        { label: "Guidance", items: [policy, practice] },
+      ];
+    case "DEAN":
+      return [
+        {
+          label: "Work",
+          items: [
+            home,
+            { title: "My School", href: "/school", icon: School, matches: ["/school", "/courses-we-own", "/submissions"] },
+            { title: "Staff", href: "/staff", icon: UserCog },
+          ],
+        },
+        { label: "Guidance", items: [policy, { title: "Past Bulletins", href: "/bulletins", icon: LibraryBig }, practice] },
+      ];
+    case "COMMITTEE_MEMBER":
+      // A committee member's Home is the list of programmes to read.
+      return [
+        { label: "Work", items: [{ title: "Programmes to Review", href: "/submissions", icon: FileText, matches: ["/submissions"] }] },
+        { label: "Guidance", items: [policy] },
+      ];
+    case "LECTURER":
+      return [{ label: "Work", items: [{ title: "My Courses", href: "/my-courses", icon: BookOpenText }, policy] }];
+    case "PRESS":
+      return [{ label: "Bulletin", items: [{ title: "Bulletin Edition", href: "/edition", icon: Newspaper }] }];
+    case "REGISTRY":
+      // The Registry's desk on the Bulletin Edition was retired on December 2, 2026.
+      return [{ label: "Guidance", items: [policy] }];
+    case "ADMIN":
+    case "SUPER_ADMIN": {
+      const groups: NavGroup[] = [
+        {
+          label: "My desk",
+          items: [
+            { ...home, matches: ["/dashboard", "/vetting"] },
+            { title: "Inbox", href: "/dap-questions", icon: Inbox, matches: ["/dap-questions", "/course-requests", "/registry-changes"] },
+          ],
+        },
+        {
+          label: "Programmes",
+          items: [
+            { title: "All Programmes", href: "/submissions", icon: FileText, matches: ["/submissions", "/school"] },
+            { title: "Control Tower", href: "/control-tower", icon: RadioTower },
+          ],
+        },
+        {
+          label: "Records",
+          items: [
+            { title: "Course Catalogue", href: "/master-courses", icon: BookOpen, matches: ["/master-courses", "/courses-we-own", "/reports"] },
+            { title: "Staff Lists", href: "/staff", icon: UserCog },
+            // Officers resend invitations and correct names; the Super Administrator has People & Access.
+            ...(role === "ADMIN" ? [{ title: "People", href: "/users", icon: Users }] : []),
+          ],
+        },
+        {
+          label: "Bulletin",
+          items: [
+            { title: "Bulletin Edition", href: "/edition", icon: Newspaper },
+            { title: "Past Bulletins", href: "/bulletins", icon: LibraryBig },
+          ],
+        },
+        { label: "Guidance", items: [policy, practice] },
+      ];
+      if (role === "SUPER_ADMIN") {
+        groups.push({
+          label: "Directorate",
+          directorate: true,
+          items: [
+            { title: "Calendar & Cycles", href: "/review-cycles", icon: CalendarClock },
+            { title: "People & Access", href: "/users", icon: Users },
+            { title: "Academic Units", href: "/academic-units", icon: Network },
+            { title: "Reminder Agent", href: "/agent", icon: BellRing },
+            { title: "Activity Log", href: "/activity-log", icon: ScrollText },
+            { title: "Archive", href: "/archive", icon: Archive },
+            { title: "Site Settings", href: "/search-misses", icon: SearchX },
+          ],
+        });
+      }
+      return groups;
+    }
+    default:
+      return [];
   }
-  if (role === "PROGRAMME_COORDINATOR") {
-    return [
-      {
-        label: "Work",
-        items: [
-          home,
-          programmes,
-          { title: "Courses", href: "/courses-we-own", icon: BookMarked },
-          { title: "Staff", href: "/staff", icon: UserCog },
-        ],
-      },
-      { label: "Guidance", items: [policy, practice] },
-    ];
-  }
-  if (role === "DEAN") {
-    return [
-      {
-        label: "Work",
-        items: [
-          home,
-          { title: "My School", href: "/school", icon: School, matches: ["/school", "/courses-we-own", "/submissions"] },
-          { title: "Staff", href: "/staff", icon: UserCog },
-        ],
-      },
-      { label: "Guidance", items: [policy, { title: "Past Bulletins", href: "/bulletins", icon: LibraryBig }, practice] },
-    ];
-  }
-  return [
-    // A committee member's Home is the list of programmes to read.
-    { label: "Work", items: [{ title: "Programmes to Review", href: "/submissions", icon: FileText, matches: ["/submissions"] }] },
-    { label: "Guidance", items: [policy] },
-  ];
 }
 
 function isItemActive(item: NavItem, pathname: string): boolean {
@@ -416,20 +291,11 @@ function NavUser() {
 
 export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
-  const { hasPermission } = usePermission();
   const { currentUser } = useUser();
   const { setOpenMobile } = useSidebar();
   const cycleName = useActiveCycle()?.name ?? null;
-  const workspace = currentUser ? WORKSPACE_ROLES.includes(currentUser.role) : false;
-  const groups = workspace && currentUser ? workspaceNav(currentUser.role) : NAV_GROUPS;
+  const groups = currentUser ? navFor(currentUser.role) : [];
 
-  const canSee = (item: NavItem) => {
-    if (!currentUser) return false;
-    if (workspace) return true;
-    if (item.roles && !item.roles.includes(currentUser.role)) return false;
-    if (LIMITED_ROLES.includes(currentUser.role) && !item.limitedRoles?.includes(currentUser.role)) return false;
-    return !item.permission || hasPermission(item.permission);
-  };
 
   // Departmental users may cover several programmes, so the submissions
   // list is their starting point rather than an arbitrary single record.
@@ -461,11 +327,14 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
 
       <SidebarContent>
         {groups.map((group) => {
-          const items = group.items.filter(canSee);
+          const items = group.items;
           if (items.length === 0) return null;
           return (
             <SidebarGroup key={group.label}>
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+              <SidebarGroupLabel>
+                {group.directorate && <span className="mr-1.5 size-1.5 rounded-full bg-brand-gold" aria-hidden="true" />}
+                {group.label}
+              </SidebarGroupLabel>
               <SidebarMenu>
                 {items.map((item) => (
                   <SidebarMenuItem key={`${item.href}:${item.title}`}>

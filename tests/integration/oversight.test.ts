@@ -296,7 +296,10 @@ describe("D7 and L1: the Dean returns programmes with revision items", () => {
 
     as(ids.hod);
     expect((await lateReturn(req(`/api/submissions/${ids.s3}/late-return`, "POST", { allow: true, reason: "The Senate asked for this change." }), params({ id: ids.s3 }))).status).toBe(403);
+    // Site restructure, December 2, 2026: calendar exceptions are the Super Administrator's.
     as(ids.admin);
+    expect((await lateReturn(req(`/api/submissions/${ids.s3}/late-return`, "POST", { allow: true, reason: "The Senate asked for this change." }), params({ id: ids.s3 }))).status).toBe(403);
+    as(ids.super);
     expect((await lateReturn(req(`/api/submissions/${ids.s3}/late-return`, "POST", { allow: true, reason: "short" }), params({ id: ids.s3 }))).status).toBe(400);
     expect((await lateReturn(req(`/api/submissions/${ids.s3}/late-return`, "POST", { allow: true, reason: "The Senate asked for this change." }), params({ id: ids.s3 }))).status).toBe(200);
 
@@ -324,7 +327,10 @@ describe("B12: Registry changes after sign-off", () => {
   it("locks the Registry's facts after sign-off and changes them through an approved request, versioned for the cycle", async () => {
     as(ids.hod);
     expect((await signOffRegistry(req("/api/registry/sign-off", "POST", { signOff: true }))).status).toBe(403);
+    // Site restructure, December 2, 2026: signing the Course Catalogue off is the Super Administrator's.
     as(ids.admin);
+    expect((await signOffRegistry(req("/api/registry/sign-off", "POST", { signOff: true }))).status).toBe(403);
+    as(ids.super);
     expect((await signOffRegistry(req("/api/registry/sign-off", "POST", { signOff: true }))).status).toBe(200);
 
     // Direct edits of facts are refused; teaching text isn't locked.
@@ -379,7 +385,10 @@ describe("K7: failed searches", () => {
     await recordSearchMiss("zov someone@babcock.edu.ng");
     as(ids.hod);
     expect((await readMisses(req("/api/search/misses"))).status).toBe(403);
+    // Site restructure, December 2, 2026: site settings are the Super Administrator's.
     as(ids.admin);
+    expect((await readMisses(req("/api/search/misses"))).status).toBe(403);
+    as(ids.super);
     const misses = (await (await readMisses(req("/api/search/misses"))).json()).misses.filter((miss: { query: string }) => miss.query.startsWith("zov "));
     expect(misses).toEqual([expect.objectContaining({ query: "zov quantum ethics", count: 2 })]);
     expect(Object.keys(misses[0])).not.toContain("userId");
@@ -412,6 +421,9 @@ describe("L2: the control tower", () => {
     expect(summary.recipients).toEqual([]);
     expect(summary.preview[0][0]).toBe("Where the cycle is");
 
+    // Site restructure, December 2, 2026: the Monday summary is the Super Administrator's.
+    expect((await setSummary(req("/api/control-tower/summary", "PUT", { recipients: ["zov-avp@babcock.edu.ng"] }))).status).toBe(403);
+    as(ids.super);
     expect((await setSummary(req("/api/control-tower/summary", "PUT", { recipients: ["avp@gmail.com"] }))).status).toBe(400);
     const set = await setSummary(req("/api/control-tower/summary", "PUT", { recipients: ["zov-avp@babcock.edu.ng"] }));
     expect(set.status).toBe(200);

@@ -3,8 +3,8 @@
 /**
  * Release R5: the Bulletin Edition. Senate Approval and the Babcock Press
  * phases, once for the whole bulletin (work order N4). Academic Planning
- * locks the Senate pack and records the vote (N6); the Registry confirms
- * receipt (D10); Babcock Press uploads proofs, applies the amendments and
+ * locks the Senate pack and records the vote (N6); DAP records the pack's receipt (the Registry desk, retired December 2, 2026,
+ * used to confirm it, D10); Babcock Press uploads proofs, applies the amendments and
  * approved corrections, and records the publication (D8, N7, N8); DAP signs
  * off the final proof, approves corrections and errata, and locks the cycle
  * (N9). Each desk sees only its own steps; the server is the authority.
@@ -42,7 +42,7 @@ type Comparison = {
   applied: string[];
 } | null;
 
-const ROLES = ["ADMIN", "SUPER_ADMIN", "PRESS", "REGISTRY"];
+const ROLES = ["ADMIN", "SUPER_ADMIN", "PRESS"];
 const DESK_NAMES = { DAP: "Academic Planning", PRESS: "Babcock Press", REGISTRY: "the Registry" } as const;
 const blankChange = { programme: "", location: "", description: "", before: "", after: "" };
 
@@ -424,7 +424,7 @@ function SenateCard({ view, busy, step, upload }: { view: View; busy: string | n
       <CardHeader>
         <CardTitle className="text-base">Senate Approval</CardTitle>
         <CardDescription>
-          The Senate pack is lodged with the Registry by May 21, 2027 and copied to Babcock Press. To close Senate Approval, Academic Planning records the meeting date, resolution number, minutes and any amendments, by number. Recording the vote re-plans Babcock Press&apos;s dates up to June 30, 2027.
+          The Senate pack goes to Senate by May 21, 2027 and is copied to Babcock Press. To close Senate Approval, Academic Planning records the meeting date, resolution number, minutes and any amendments, by number. Recording the vote re-plans Babcock Press&apos;s dates up to June 30, 2027.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5 text-sm">
@@ -436,11 +436,11 @@ function SenateCard({ view, busy, step, upload }: { view: View; busy: string | n
               {pack.lockedBy ? ` by ${pack.lockedBy}` : ""}.{" "}
               {pack.receivedAt ? (
                 <span className="text-emerald-700 dark:text-emerald-300">
-                  The Registry confirmed receipt {formatDateTime(pack.receivedAt)}
+                  Receipt recorded {formatDateTime(pack.receivedAt)}
                   {pack.receivedBy ? ` (${pack.receivedBy})` : ""}.
                 </span>
               ) : (
-                <span className="text-muted-foreground">The Registry hasn&apos;t confirmed receipt yet.</span>
+                <span className="text-muted-foreground">Its receipt isn&apos;t recorded yet.</span>
               )}
             </p>
           ) : (
@@ -461,7 +461,7 @@ function SenateCard({ view, busy, step, upload }: { view: View; busy: string | n
           {view.can.CONFIRM_RECEIPT && pack && !pack.receivedAt && (
             <Button disabled={busy !== null} onClick={() => void step("CONFIRM_RECEIPT", {}, "receipt")}>
               {busy === "receipt" && <Loader2 className="size-4 animate-spin" />}
-              Confirm the Registry received the pack
+              Record that the pack was received
             </Button>
           )}
         </div>

@@ -28,7 +28,8 @@ type Data = { misses: Miss[]; synonyms: { id: string; words: string[]; createdAt
 export default function SearchMissesPage() {
   const router = useRouter();
   const { currentUser, isLoading: userLoading } = useUser();
-  const allowed = currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN";
+  // Site restructure, Stage 2 (December 2, 2026): site settings are the Super Administrator's.
+  const allowed = currentUser?.role === "SUPER_ADMIN";
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [showHandled, setShowHandled] = useState(false);

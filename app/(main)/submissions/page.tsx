@@ -58,7 +58,7 @@ export default function SubmissionsPage() {
     <div>
       <WorkspaceTabs area="programmes" />
       <PageHeader
-        title={isDepartmentalUser ? "My Programmes" : currentUser?.role === "COMMITTEE_MEMBER" ? "Programmes to Review" : "Submissions"}
+        title={isDepartmentalUser ? "My Programmes" : currentUser?.role === "COMMITTEE_MEMBER" ? "Programmes to Review" : isAdmin ? "All Programmes" : "Submissions"}
         description={
           isDepartmentalUser
             ? "The programmes you are drafting. Open one to continue the work."

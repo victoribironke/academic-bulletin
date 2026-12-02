@@ -20,6 +20,8 @@ export async function POST(request: Request) {
     if (!cycle) return NextResponse.json({ error: "There is no active cycle to sign the Course Catalogue off for." }, { status: 409 });
 
     if (body.signOff === true) {
+      // Site restructure, Stage 2 (December 2, 2026): signing the Course Catalogue off is the Super Administrator's.
+      if (auth.user.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Only the Super Administrator signs the Course Catalogue off." }, { status: 403 });
       if (cycle.registrySignedOffAt) return NextResponse.json({ error: "The Course Catalogue is already signed off." }, { status: 409 });
       const at = new Date();
       await prisma.reviewCycle.update({ where: { id: cycle.id }, data: { registrySignedOffAt: at, registrySignedOffById: auth.user.id } });

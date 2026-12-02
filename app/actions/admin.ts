@@ -36,13 +36,14 @@ export async function adminCreateUser(prevState: any, formData: FormData) {
   if (
     !requestingUser ||
     !requestingUser.isActive ||
-    (requestingUser.role !== "ADMIN" && requestingUser.role !== "SUPER_ADMIN")
+    // Site restructure, Stage 2 (December 2, 2026; decision 3): only the Super Administrator adds people.
+    requestingUser.role !== "SUPER_ADMIN"
   ) {
     console.error("adminCreateUser: Unauthorized user attempted creation:", {
       id: currentUserId,
       role: requestingUser?.role,
     });
-    return { error: "Unauthorized: Only Admins can create new users." };
+    return { error: "Only the Super Administrator adds people." };
   }
 
   // 2. Validate Form Data
@@ -105,7 +106,7 @@ export async function adminCreateUser(prevState: any, formData: FormData) {
     return { error: "A Dean must be assigned to a school." };
   }
   if ((role === "PRESS" || role === "REGISTRY") && !isUniversityEmail(email)) {
-    return { error: `Babcock Press and Registry accounts use a ${UNIVERSITY_DOMAIN} address.` };
+    return { error: `Babcock Press accounts use a ${UNIVERSITY_DOMAIN} address.` };
   }
   if (role === "ADMIN" || role === "SUPER_ADMIN" || role === "PRESS" || role === "REGISTRY") {
     schoolId = null;

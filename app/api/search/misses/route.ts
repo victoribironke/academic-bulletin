@@ -11,7 +11,8 @@ import { couldNot } from "@/lib/messages";
  */
 export async function GET(request: Request) {
   try {
-    const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+    // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+    const auth = await requireApiUser(["SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
     const showHandled = new URL(request.url).searchParams.get("handled") === "1";
     const [misses, synonyms] = await Promise.all([

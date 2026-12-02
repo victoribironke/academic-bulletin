@@ -31,7 +31,8 @@ export async function GET() {
 
 export async function POST() {
   try {
-    const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+    // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+    const auth = await requireApiUser(["SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
     // B12: after sign-off, the Catalogue changes by approved request only.
     const locked = await registryLockedResponse();

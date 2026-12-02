@@ -15,7 +15,8 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+    // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+    const auth = await requireApiUser(["SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
 
     const { id } = await params;

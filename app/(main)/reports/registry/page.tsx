@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { ClipboardList, Download } from "lucide-react";
 import { useUser } from "@/contexts/user-context";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { TableCard } from "@/components/shared/table-toolbar";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
 import { Badge } from "@/components/ui/badge";
@@ -80,6 +81,7 @@ export default function RegistryReportPage() {
 
   return (
     <div className="space-y-4">
+      <WorkspaceTabs area="catalogue" />
       <PageHeader
         title="Catalogue completeness"
         description={

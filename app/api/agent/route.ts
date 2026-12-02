@@ -123,6 +123,10 @@ export async function POST(request: Request) {
       case "resume": {
         const deskKey = typeof body.deskKey === "string" && /^(HOD|DAP):/.test(body.deskKey) ? body.deskKey : null;
         const key = deskKey ? `pause:${deskKey}` : "pause:ALL";
+        // Site restructure, Stage 2 (December 2, 2026): officers pause one desk; only the Super Administrator pauses everyone.
+        if (!deskKey && auth.user.role !== "SUPER_ADMIN") {
+          return NextResponse.json({ error: "Only the Super Administrator pauses or resumes the reminder agent for everyone." }, { status: 403 });
+        }
         const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) || null : null;
         await prisma.agentControl.upsert({
           where: { key },

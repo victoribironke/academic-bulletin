@@ -11,7 +11,8 @@ interface RouteParams {
 export async function PATCH(request: Request, { params }: RouteParams) {
   try {
     const { id } = await params;
-    const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+    // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+    const auth = await requireApiUser(["SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
     const body = (await request.json().catch(() => ({}))) as { handled?: unknown };
     if (typeof body.handled !== "boolean") return NextResponse.json({ error: "Say whether it is dealt with." }, { status: 400 });

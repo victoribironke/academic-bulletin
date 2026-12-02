@@ -54,8 +54,8 @@ const TYPE_LABELS: Record<string, string> = {
 export default function ArchivePage() {
   const router = useRouter();
   const { currentUser, isLoading: userLoading } = useUser();
-  const canRestore =
-    currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN";
+  // Site restructure, Stage 2 (December 2, 2026): the archive is the Super Administrator's.
+  const canRestore = currentUser?.role === "SUPER_ADMIN";
   const [records, setRecords] = useState<ArchivedRecord[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);

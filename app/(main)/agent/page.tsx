@@ -177,7 +177,8 @@ export default function AgentPage() {
           <Button
             variant={view.controls.pausedAll ? "default" : "outline"}
             size="sm"
-            disabled={busy !== null}
+            disabled={!isSuper || busy !== null}
+            title={isSuper ? undefined : "Only the Super Administrator pauses everyone. You can pause one desk below."}
             onClick={() => void act({ action: view.controls.pausedAll ? "resume" : "pause" }, view.controls.pausedAll ? "Resumed for everyone." : "Paused for everyone.")}
           >
             {view.controls.pausedAll ? <Play /> : <Pause />}

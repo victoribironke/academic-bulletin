@@ -46,12 +46,58 @@ export function SectionTabs({ label, tabs, className }: { label: string; tabs: S
 }
 
 /** Which tab strip a page shows; each role sees only its own (or none). */
-export type WorkspaceArea = "team" | "courses" | "school" | "programmes";
+export type WorkspaceArea = "team" | "courses" | "school" | "programmes" | "desk" | "inbox" | "catalogue";
+
+/** Academic Planning's tab strips (site restructure, Stage 2, December 2, 2026). */
+const DAP_TABS: Record<"desk" | "inbox" | "programmes" | "catalogue", { label: string; tabs: SectionTab[] }> = {
+  desk: {
+    label: "My desk",
+    tabs: [
+      { label: "Overview", href: "/dashboard" },
+      { label: "Vetting and drafting watch", href: "/vetting" },
+    ],
+  },
+  inbox: {
+    label: "Inbox",
+    tabs: [
+      { label: "Questions", href: "/dap-questions" },
+      { label: "Course list requests", href: "/course-requests" },
+      { label: "Catalogue changes", href: "/registry-changes" },
+    ],
+  },
+  programmes: {
+    label: "All Programmes",
+    tabs: [
+      { label: "By programme", href: "/submissions" },
+      { label: "By school", href: "/school" },
+    ],
+  },
+  catalogue: {
+    label: "Course Catalogue",
+    tabs: [
+      { label: "Courses", href: "/master-courses" },
+      { label: "Owners", href: "/courses-we-own" },
+      { label: "Completeness report", href: "/reports/registry" },
+    ],
+  },
+};
 
 export function WorkspaceTabs({ area }: { area: WorkspaceArea }) {
   const { currentUser } = useUser();
   const cycle = useActiveCycle();
+  const pathname = usePathname();
   const role = currentUser?.role;
+  if (role === "ADMIN" || role === "SUPER_ADMIN") {
+    // Catalogue changes are requests DAP answers, so they sit in the Inbox; Owners sit in the Course Catalogue.
+    const dapArea =
+      area === "courses" ? (pathname.startsWith("/registry-changes") ? "inbox" : "catalogue")
+      : area === "school" ? "programmes"
+      : area === "team" ? null
+      : area;
+    if (!dapArea) return null;
+    const set = DAP_TABS[dapArea];
+    return <SectionTabs label={set.label} tabs={set.tabs} />;
+  }
   if (role === "HOD" && area === "team") {
     return (
       <SectionTabs

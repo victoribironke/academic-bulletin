@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { BabcockLogo } from "@/components/brand/babcock-logo";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
@@ -199,8 +200,10 @@ export default function DashboardPage() {
       ? "/my-courses"
       : currentUser?.role === "COMMITTEE_MEMBER"
         ? "/submissions"
-        : currentUser?.role === "PRESS" || currentUser?.role === "REGISTRY"
+        : currentUser?.role === "PRESS"
           ? "/edition"
+          : currentUser?.role === "REGISTRY"
+            ? "/policy"
           : null;
   useEffect(() => {
     if (limitedHome) router.replace(limitedHome);
@@ -279,6 +282,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <WorkspaceTabs area="desk" />
       <PageHeader
         title={
           <span className="flex items-center gap-3">

@@ -61,6 +61,8 @@ export default function ControlTowerPage() {
   const router = useRouter();
   const { currentUser, isLoading: userLoading } = useUser();
   const allowed = currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN";
+  // Site restructure, Stage 2 (December 2, 2026): the Monday summary is the Super Administrator's.
+  const isSuperAdmin = currentUser?.role === "SUPER_ADMIN";
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [recipients, setRecipients] = useState("");
@@ -428,11 +430,11 @@ export default function ControlTowerPage() {
           <div className="space-y-1">
             <Label htmlFor="summary-recipients">Who gets it (babcock.edu.ng addresses, separated by commas)</Label>
             <div className="flex flex-wrap gap-2">
-              <Input id="summary-recipients" className="min-w-72 flex-1" value={recipients} onChange={(event) => setRecipients(event.target.value)} />
+              <Input id="summary-recipients" className="min-w-72 flex-1" value={recipients} disabled={!isSuperAdmin} onChange={(event) => setRecipients(event.target.value)} />
               <Button
                 type="button"
                 variant="outline"
-                disabled={busy !== null}
+                disabled={!isSuperAdmin || busy !== null}
                 onClick={async () => {
                   const result = await call("save", "PUT", { recipients: recipients.split(",").map((item) => item.trim()).filter(Boolean) }, "Couldn't save the recipients");
                   if (result) {
@@ -445,7 +447,7 @@ export default function ControlTowerPage() {
               </Button>
               <Button
                 type="button"
-                disabled={busy !== null || summary.recipients.length === 0}
+                disabled={!isSuperAdmin || busy !== null || summary.recipients.length === 0}
                 onClick={async () => {
                   const result = await call("send", "POST", null, "Couldn't send the summary");
                   if (result) {

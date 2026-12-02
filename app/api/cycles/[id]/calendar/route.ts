@@ -44,7 +44,8 @@ export async function GET(_request: Request, { params }: RouteParams) {
  */
 export async function POST(request: Request, { params }: RouteParams) {
   try {
-    const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+    // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+    const auth = await requireApiUser(["SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
     const { id } = await params;
     const cycle = await calendarForEditing(id);
@@ -87,7 +88,8 @@ export async function POST(request: Request, { params }: RouteParams) {
 /** DELETE: removes a holiday, quiet period, clinic or extension, after DELETE is typed (Q7). */
 export async function DELETE(request: Request, { params }: RouteParams) {
   try {
-    const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+    // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+    const auth = await requireApiUser(["SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
     const { id } = await params;
     const body = await readDeleteBody(request.clone());

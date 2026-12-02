@@ -56,7 +56,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 // PUT /api/schools/[id] - Update a school
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
-    const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+    // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+    const auth = await requireApiUser(["SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
 
     const { id } = await params;
@@ -108,7 +109,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 // DELETE /api/schools/[id] - Delete a school
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
-    const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+    // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+    const auth = await requireApiUser(["SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
 
     const { id } = await params;

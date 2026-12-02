@@ -763,18 +763,23 @@ export function MasterCourseManager({
         actions={
         canManageRegistry && (
           <>
-            <Button
-              variant="outline"
-              onClick={handleSyncCcmas}
-              disabled={isSyncingCcmas}
-            >
-              <RefreshCw className={isSyncingCcmas ? "animate-spin" : ""} />
-              {isSyncingCcmas ? "Loading CCMAS..." : "Load CCMAS"}
-            </Button>
-            <Button variant="outline" onClick={() => setBulkImportOpen(true)}>
-              <Upload />
-              Bulk upload
-            </Button>
+            {/* Site restructure, Stage 2 (December 2, 2026): bulk imports are the Super Administrator's. */}
+            {currentUser?.role === "SUPER_ADMIN" && (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={handleSyncCcmas}
+                  disabled={isSyncingCcmas}
+                >
+                  <RefreshCw className={isSyncingCcmas ? "animate-spin" : ""} />
+                  {isSyncingCcmas ? "Loading CCMAS..." : "Load CCMAS"}
+                </Button>
+                <Button variant="outline" onClick={() => setBulkImportOpen(true)}>
+                  <Upload />
+                  Bulk upload
+                </Button>
+              </>
+            )}
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button>

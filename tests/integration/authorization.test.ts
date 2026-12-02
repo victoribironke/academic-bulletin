@@ -797,7 +797,7 @@ describe("route authorization", () => {
   });
 
   it("allows an administrator to create a school", async () => {
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     const response = await createSchool(
       new NextRequest("http://localhost/api/schools", {
         method: "POST",
@@ -809,7 +809,7 @@ describe("route authorization", () => {
     expect(await prisma.school.count({ where: { code: "CRT" } })).toBe(1);
 
     const activity = await prisma.activityLog.findFirst({
-      where: { action: "SCHOOL_CREATED", actorId: ids.admin },
+      where: { action: "SCHOOL_CREATED", actorId: ids.super },
     });
     expect(activity).toMatchObject({
       entityType: "SCHOOL",
@@ -861,7 +861,7 @@ describe("route authorization", () => {
   });
 
   it("turns an existing user into a programme coordinator only with programmes", async () => {
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     const user = await prisma.user.create({
       data: {
         id: "test-existing-user",
@@ -2000,7 +2000,7 @@ describe("route authorization", () => {
       ).status,
     ).toBe(403);
 
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     const response = await bulkImportMasterCourses(
       new Request("http://localhost/api/master-courses/bulk", {
         method: "POST",
@@ -2015,7 +2015,7 @@ describe("route authorization", () => {
   });
 
   it("matches an official source programme name and preloads its Registry course", async () => {
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     const response = await bulkImportMasterCourses(
       new Request("http://localhost/api/master-courses/bulk", {
         method: "POST",
@@ -3964,7 +3964,7 @@ describe("Deleting into the Archive", () => {
     await prisma.department.create({
       data: { id: "arc-used-dept", name: "Used Department", code: "USDD", schoolId: "arc-used" },
     });
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     const refused = await remove(deleteSchool, "/api/schools", "arc-used", "DELETE");
     expect(refused.status).toBe(409);
     expect(await refused.json()).toMatchObject({
@@ -3984,7 +3984,7 @@ describe("Deleting into the Archive", () => {
       (await remove(deleteSchool, "/api/schools", "arc-school", "DELETE")).status,
     ).toBe(403);
 
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     const check = await remove(deleteSchool, "/api/schools", "arc-school");
     expect(check.status).toBe(400);
     expect(await check.json()).toMatchObject({
@@ -4003,7 +4003,7 @@ describe("Deleting into the Archive", () => {
     expect(record).toMatchObject({
       entityType: "SCHOOL",
       label: "Archive Test School",
-      archivedById: ids.admin,
+      archivedById: ids.super,
     });
     expect(
       await prisma.activityLog.count({ where: { entityId: "arc-school", action: "SCHOOL_DELETED" } }),
@@ -4014,7 +4014,7 @@ describe("Deleting into the Archive", () => {
     expect((await listArchive()).status).toBe(403);
     expect((await restore(record.id)).status).toBe(403);
 
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     expect(await (await listArchive()).json()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: record.id, label: "Archive Test School" }),
@@ -4032,7 +4032,7 @@ describe("Deleting into the Archive", () => {
   });
 
   it("won't restore before the parent, or over a record that took its code", async () => {
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     await prisma.department.create({
       data: { id: "arc-dept", name: "Archive Test Department", code: "ARCD", schoolId: "arc-school" },
     });
@@ -4068,7 +4068,7 @@ describe("Deleting into the Archive", () => {
   });
 
   it("keeps the active cycle and any cycle with bulletins", async () => {
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     await prisma.reviewCycle.create({
       data: { id: "arc-cycle", name: "Archive Test Cycle", createdById: ids.super, isActive: false },
     });
@@ -4112,7 +4112,7 @@ describe("Deleting into the Archive", () => {
   });
 
   it("archives a Registry course with its prerequisites, but not one another course needs", async () => {
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     await prisma.masterCourse.create({
       data: { id: "arc-pre", code: "ARC 100", title: "Archive basics", units: 2, level: 100, semester: 1 },
     });
@@ -4178,7 +4178,7 @@ describe("Deleting into the Archive", () => {
 
     const record = await archived("arc-staff");
     expect((await restore(record.id)).status).toBe(403);
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     expect((await restore(record.id)).status).toBe(200);
     expect(await prisma.staff.findUniqueOrThrow({ where: { id: "arc-staff" } })).toMatchObject({
       surname: "okafor",
@@ -5892,7 +5892,7 @@ describe("remembered devices and resets (D11)", () => {
     await prisma.user.update({ where: { id: head.id }, data: { mfaEnabledAt: new Date(), mfaSecret: "test-secret" } });
   });
 
-  it("lets a DAP officer reset a Head's authenticator, but not another admin's", async () => {
+  it("lets only the Super Administrator reset someone's authenticator", async () => {
     const reset = (id: string, email: string) =>
       resetTwoStep(
         new NextRequest(`http://localhost/api/users/${id}/mfa`, {
@@ -5902,10 +5902,11 @@ describe("remembered devices and resets (D11)", () => {
         }),
         { params: Promise.resolve({ id }) },
       );
+    // Site restructure, December 2, 2026 (decision 3): resets are the Super Administrator's alone.
     authState.userId = ids.admin;
-    const refused = await reset(admin.id, admin.email);
-    expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({ code: "SUPER_ADMIN_ONLY" });
+    expect((await reset(head.id, head.email)).status).toBe(403);
+    expect((await reset(admin.id, admin.email)).status).toBe(403);
+    authState.userId = ids.super;
     expect((await reset(head.id, head.email)).status).toBe(200);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: head.id } })).mfaEnabledAt).toBeNull();
   });
@@ -5956,7 +5957,7 @@ describe("archiving the test cycle (A2)", () => {
   });
 
   it("needs ARCHIVE typed, then closes the cycle, tags it TEST and hides its drafts everywhere", async () => {
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     expect(await visibleIds()).toContain(draftId);
     const before = await dashboardTotal();
 
@@ -5973,7 +5974,7 @@ describe("archiving the test cycle (A2)", () => {
     );
     expect(archived.status).toBe(200);
     const cycle = await prisma.reviewCycle.findUniqueOrThrow({ where: { id: cycleId } });
-    expect(cycle).toMatchObject({ isActive: false, isTest: true, archivedById: ids.admin });
+    expect(cycle).toMatchObject({ isActive: false, isTest: true, archivedById: ids.super });
     expect(cycle.archivedAt).not.toBeNull();
     expect(cycle.closedAt).not.toBeNull();
     // Nothing was deleted.
@@ -6079,7 +6080,7 @@ describe("archiving the test cycle (A2)", () => {
     const refused = await restoreCycleRoute(post(`/api/cycles/${cycleId}/restore`), params(cycleId));
     expect(refused.status).toBe(403);
 
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     const restored = await restoreCycleRoute(post(`/api/cycles/${cycleId}/restore`), params(cycleId));
     expect(restored.status).toBe(200);
     expect(await restored.json()).toMatchObject({ summary: { drafts: 1, comments: 1 } });
@@ -6090,7 +6091,7 @@ describe("archiving the test cycle (A2)", () => {
     authState.userId = ids.hod;
     expect(await visibleIds()).toContain(draftId);
 
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     const again = await restoreCycleRoute(post(`/api/cycles/${cycleId}/restore`), params(cycleId));
     expect(again.status).toBe(409);
     expect(await again.json()).toMatchObject({ code: "NOT_ARCHIVED" });
@@ -6170,7 +6171,7 @@ describe("the Academic Policy library (H9)", () => {
     );
     expect((await upload({ label: "Updated January 15, 2027", content })).status).toBe(403);
 
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     const bad = await upload({ label: "Updated January 15, 2027", content: "# Only a title" });
     expect(bad.status).toBe(400);
     const added = await upload({ label: "Updated January 15, 2027", content, sourceName: "policy-2027.md" });
@@ -6429,7 +6430,7 @@ describe("the Activity Log per cycle, in plain names (A4)", () => {
   });
 
   it("opens on the current cycle, never shows the test cycle's events there, and names records instead of IDs", async () => {
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     const read = async (query = "") =>
       (await (await listActivities(new NextRequest(`http://localhost/api/activity-log?pageSize=100${query}`))).json()) as {
         cycle: { mode: string; id: string | null; name: string };
@@ -6545,7 +6546,7 @@ describe("deleting several rows, reasons and the Archive (Q7)", () => {
   });
 
   it("brings a row back from the Archive with its description", async () => {
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     const record = await prisma.archivedRecord.findFirstOrThrow({ where: { entityId: "q7-row-0" } });
     expect(record.label).toMatch(/^QSV 101 Several rows 1 \(/);
     const restored = await restoreArchived(
@@ -6893,7 +6894,7 @@ describe("calendar settings screen (C4, C6)", () => {
   });
 
   it("moves a phase or checkpoint only with a reason, logs it, and moves Submit's opening with it", async () => {
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     expect((await change({ action: "phase", phase: 1, opensAt: "2026-12-08", dueAt: "2027-02-23", reason: "short" })).status).toBe(400);
     expect((await change({ action: "phase", phase: 1, opensAt: "2027-03-01", dueAt: "2027-02-23", reason: "Senate asked for a week more." })).status).toBe(400);
     const moved = await change({ action: "phase", phase: 1, opensAt: "2026-12-08", dueAt: "2027-02-23", reason: "Senate asked for a week more.", notify: false });
@@ -6919,7 +6920,7 @@ describe("calendar settings screen (C4, C6)", () => {
   });
 
   it("adds and removes holidays and quiet periods, sets quiet hours, and removes only after DELETE", async () => {
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     expect((await change({ action: "holiday", date: "2026-12-31", name: "New Year's Eve" })).status).toBe(200);
     expect((await change({ action: "holiday", date: "2026-12-31", name: "Again" })).status).toBe(409);
     expect((await change({ action: "quiet-period", from: "2027-04-02", to: "2027-04-01", label: "Easter" })).status).toBe(400);
@@ -6940,13 +6941,13 @@ describe("calendar settings screen (C4, C6)", () => {
   });
 
   it("grants an extension later than the phase's date, with a reason (C6: nothing locks, the date moves)", async () => {
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     expect((await change({ action: "extension", scope: "DEPARTMENT", targetId: ids.departmentA, phase: 1, newDueAt: "2027-02-19", reason: "Head of Department was ill for a week." })).status).toBe(400);
     expect((await change({ action: "extension", scope: "DEPARTMENT", targetId: ids.departmentA, phase: 1, newDueAt: "2027-03-02", reason: "x" })).status).toBe(400);
     const granted = await change({ action: "extension", scope: "DEPARTMENT", targetId: ids.departmentA, phase: 1, newDueAt: "2027-03-02", reason: "Head of Department was ill for a week." });
     expect(granted.status).toBe(200);
     const extension = (await granted.json()).calendar.extensions[0];
-    expect(extension).toMatchObject({ scope: "DEPARTMENT", targetId: ids.departmentA, newDueAt: "2027-03-02", approvedBy: "Academic Admin" });
+    expect(extension).toMatchObject({ scope: "DEPARTMENT", targetId: ids.departmentA, newDueAt: "2027-03-02", approvedBy: "Super Admin" });
     expect((await log("CALENDAR_EXTENSION_GRANTED"))?.description).toContain("to Tuesday, March 2, 2027. Reason: Head of Department was ill for a week.");
   });
 });
@@ -7722,12 +7723,14 @@ describe("DAP's GRACE exemption (F4) and titles fixed for you (V15)", () => {
     };
     const reason = "Senate approved this course's wording in 2023; GRACE review deferred.";
     expect((await exempt(ids.hod, reason)).status).toBe(403);
-    expect((await exempt(ids.admin, "too short")).status).toBe(400);
-    expect((await exempt(ids.admin, reason)).status).toBe(200);
+    // Site restructure, December 2, 2026: calendar exceptions, GRACE exemptions included, are the Super Administrator's.
+    expect((await exempt(ids.admin, reason)).status).toBe(403);
+    expect((await exempt(ids.super, "too short")).status).toBe(400);
+    expect((await exempt(ids.super, reason)).status).toBe(200);
     expect(await prisma.activityLog.count({ where: { entityId: submissionId, action: "GRACE_EXEMPTION_GRANTED" } })).toBe(1);
     expect((await submit()).status).toBe(200);
 
-    authState.userId = ids.admin;
+    authState.userId = ids.super;
     expect((await takeBackExemption(new Request("http://localhost", { method: "DELETE" }), { params: Promise.resolve({ id: course.id }) })).status).toBe(200);
     expect(await prisma.graceExemption.count({ where: { courseId: course.id } })).toBe(0);
   });

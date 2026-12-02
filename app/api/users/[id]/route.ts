@@ -179,6 +179,13 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       return refuse("Unauthorized: Only Admins can modify users.");
     }
 
+    // Site restructure, Stage 2 (December 2, 2026; decision 3): Academic
+    // Planning's officers correct names; a person's role, access and units
+    // are the Super Administrator's.
+    if (!isOwnNameChange && !onlyNames && requestingUser.role !== "SUPER_ADMIN") {
+      return refuse("Only the Super Administrator changes a person's role, access, school, department or programmes.");
+    }
+
     // 2. Get the target user to check their current tier
     const targetUser = await prisma.user.findUnique({
       where: { id },

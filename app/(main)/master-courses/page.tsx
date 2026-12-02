@@ -6,6 +6,7 @@ import { ShieldAlert } from "lucide-react";
 import { useUser } from "@/contexts/user-context";
 import { MasterCourseManager } from "@/components/forms/MasterCourseManager";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { EmptyState, TableSkeleton } from "@/components/shared/states";
 
 export default function MasterCoursesPage() {
@@ -35,6 +36,7 @@ export default function MasterCoursesPage() {
 
   return (
     <div>
+      <WorkspaceTabs area="catalogue" />
       <PageHeader
         title="Course Catalogue"
         description="The central course catalogue. University-wide GST courses are automatically preloaded into programme submissions, and their hosting departments can maintain the shared learning details."

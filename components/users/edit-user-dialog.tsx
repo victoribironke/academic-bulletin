@@ -30,6 +30,7 @@ export function EditUserDialog({
   departments,
   programmes,
   canChangeRole = false,
+  namesOnly = false,
   allowSuperAdmin = false,
   onSuccess,
   initialRole,
@@ -41,6 +42,8 @@ export function EditUserDialog({
   departments: any[];
   programmes: any[];
   canChangeRole?: boolean;
+  /** A DAP officer corrects names only; role, school, department and programmes are the Super Administrator's (December 2, 2026). */
+  namesOnly?: boolean;
   allowSuperAdmin?: boolean;
   onSuccess: () => void;
   /** Opens with this role already chosen (e.g. picked from the table). */
@@ -119,7 +122,10 @@ export function EditUserDialog({
       const response = await fetch(`/api/users/${user.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: JSON.stringify(namesOnly ? {
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+        } : {
           ...(firstName.trim() !== user.firstName && { firstName: firstName.trim() }),
           ...(lastName.trim() !== user.lastName && { lastName: lastName.trim() }),
           ...(selectedRole !== user.role && { role: selectedRole }),
@@ -161,7 +167,9 @@ export function EditUserDialog({
         <DialogHeader>
           <DialogTitle>Edit user</DialogTitle>
           <DialogDescription>
-            Update {user.firstName} {user.lastName}&apos;s role and assigned unit.
+            {namesOnly
+              ? `Correct ${user.firstName} ${user.lastName}'s name. The Super Administrator changes roles and units.`
+              : `Update ${user.firstName} ${user.lastName}'s role and assigned unit.`}
             Their sign-in email ({user.email}) can&apos;t be changed.
           </DialogDescription>
         </DialogHeader>
@@ -190,6 +198,7 @@ export function EditUserDialog({
             </div>
           </div>
 
+          {!namesOnly && (<>
           {canChangeRole && (
             <div className="space-y-2">
               <Label htmlFor={`role-${user.id}`}>Role</Label>
@@ -321,6 +330,8 @@ export function EditUserDialog({
                 </div>
               </div>
             )}
+
+          </>)}
 
           {error && (
             <div className="text-sm font-medium text-destructive">{error}</div>

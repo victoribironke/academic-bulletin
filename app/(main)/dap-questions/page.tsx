@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { Inbox, Loader2 } from "lucide-react";
 import { useUser } from "@/contexts/user-context";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { TableCard } from "@/components/shared/table-toolbar";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
 import { Badge } from "@/components/ui/badge";
@@ -123,6 +124,7 @@ export default function DapQuestionsPage() {
 
   return (
     <div className="space-y-4">
+      <WorkspaceTabs area="inbox" />
       <PageHeader
         title="Questions for DAP"
         description="Questions from Heads of Department and Deans about a section or field of their drafts. Each goes to the DAP officer for the school, who aims to answer within one working day; the answer appears on the draft and by email."

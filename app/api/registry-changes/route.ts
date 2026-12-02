@@ -66,7 +66,7 @@ export async function GET() {
         : null,
       requests,
       canDecide: isAdministrator(auth.user),
-      canSignOff: isAdministrator(auth.user),
+      canSignOff: auth.user.role === "SUPER_ADMIN",
     });
   } catch (error) {
     console.error("Failed to load Catalogue changes:", error);

@@ -1226,7 +1226,8 @@ export default function SubmissionDetailPage({
         </ul>
       )}
       {/* D7: Academic Planning allows a Dean's return after DCP2. */}
-      {isAcademicPlanning && returnRules && (
+      {/* Calendar exceptions are the Super Administrator's (site restructure, Stage 2). */}
+      {currentUser?.role === "SUPER_ADMIN" && returnRules && (
         <LateReturnControl
           submissionId={submission.id}
           allowedAt={returnRules.lateReturnAllowed ? (submission.lateReturnAllowedAt ?? null) : null}

@@ -14,7 +14,8 @@ export const maxDuration = 60;
  */
 export async function PUT(request: Request) {
   try {
-    const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+    // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+    const auth = await requireApiUser(["SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
     const body = (await request.json().catch(() => ({}))) as { recipients?: unknown };
     const read = readRecipients(body.recipients);
@@ -40,7 +41,8 @@ export async function PUT(request: Request) {
 
 export async function POST() {
   try {
-    const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
+    // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
+    const auth = await requireApiUser(["SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
     const result = await sendWeeklySummary(new Date(), { force: true });
     if (result.skipped) return NextResponse.json({ error: `Not sent: ${result.skipped}.`, ...result }, { status: 409 });

@@ -4,7 +4,7 @@
  *
  * - Phase 6, Senate Approval (N6, D10): DAP locks the Senate pack (the
  *   Consolidated programmes and a summary of changes by school); the
- *   Registry confirms receipt; DAP records the vote: meeting date,
+ *   DAP records its receipt (the Registry desk was retired on December 2, 2026) and the vote: meeting date,
  *   resolution number, minutes and the numbered amendments. Recording the
  *   vote makes the approved master and re-plans Babcock Press's phases (C7).
  *   If Senate refers programmes back, DAP returns them to Consolidation.
@@ -64,7 +64,8 @@ export class EditionError extends Error {
 /** The desks of the whole bulletin's phases. */
 type Desk = "DAP" | "PRESS" | "REGISTRY";
 const DESK_ROLE: Record<Desk, UserRole> = { DAP: "ADMIN", PRESS: "PRESS", REGISTRY: "REGISTRY" };
-export const EDITION_ROLES: UserRole[] = ["ADMIN", "SUPER_ADMIN", "PRESS", "REGISTRY"];
+/** The Registry's desk was retired on December 2, 2026 (site restructure, Stage 2): it has no operational role here, and Academic Planning records the pack's receipt. */
+export const EDITION_ROLES: UserRole[] = ["ADMIN", "SUPER_ADMIN", "PRESS"];
 
 export type EditionAction =
   | "LOCK_SENATE_PACK"
@@ -88,7 +89,7 @@ const ALL_PHASES = [6, 7, 8, 9, 10];
 /** Who takes each step, and in which phases (Appendix B). */
 const ACTIONS: Record<EditionAction, { desks: Desk[]; phases: number[] }> = {
   LOCK_SENATE_PACK: { desks: ["DAP"], phases: [6] },
-  CONFIRM_RECEIPT: { desks: ["REGISTRY"], phases: [6] },
+  CONFIRM_RECEIPT: { desks: ["DAP"], phases: [6] },
   RECORD_SENATE_DECISION: { desks: ["DAP"], phases: [6] },
   REFER_BACK: { desks: ["DAP"], phases: [6] },
   COMMENT: { desks: ["DAP", "PRESS"], phases: ALL_PHASES },
@@ -116,10 +117,10 @@ const UPLOADS: Record<EditionFileKind, { desks: Desk[]; phases: number[] }> = {
 
 /** Who may read each kind of file. */
 const FILE_READERS: Record<EditionFileKind, Desk[]> = {
-  SENATE_MINUTES: ["DAP", "REGISTRY"],
+  SENATE_MINUTES: ["DAP"],
   PROOF: ["DAP", "PRESS"],
   FINAL_PROOF: ["DAP", "PRESS"],
-  PUBLISHED: ["DAP", "PRESS", "REGISTRY"],
+  PUBLISHED: ["DAP", "PRESS"],
 };
 
 function deskOf(role: UserRole): Desk | null {
@@ -132,8 +133,26 @@ function deskOf(role: UserRole): Desk | null {
 /** Steps that aren't a phase's work: a Super Administrator takes them as Academic Planning. */
 const NO_OVERRIDE: EditionAction[] = ["COMMENT", "RESOLVE_COMMENT"];
 
+/**
+ * Site restructure, Stage 2 (December 2, 2026; decision 4): the bulletin's
+ * milestones are the Super Administrator's to confirm. Officers prepare them;
+ * Babcock Press keeps its own steps.
+ */
+export const DIRECTOR_MILESTONES: EditionAction[] = [
+  "LOCK_SENATE_PACK",
+  "RECORD_SENATE_DECISION",
+  "REFER_BACK",
+  "SIGN_OFF_FINAL_PROOF",
+  "RECORD_PUBLICATION",
+  "LOCK_CYCLE",
+];
+
 /** OWNER when it's the user's desk; OVERRIDE for a Super Administrator otherwise. */
 function standing(role: UserRole, desks: Desk[], action?: EditionAction): "OWNER" | "OVERRIDE" | null {
+  if (action && DIRECTOR_MILESTONES.includes(action) && desks.includes("DAP")) {
+    if (role === "SUPER_ADMIN") return "OWNER";
+    if (role === "ADMIN") return null;
+  }
   if (desks.some((desk) => DESK_ROLE[desk] === role)) return "OWNER";
   if (role === "SUPER_ADMIN") return action && NO_OVERRIDE.includes(action) && desks.includes("DAP") ? "OWNER" : "OVERRIDE";
   return null;
@@ -312,7 +331,7 @@ async function namesOf(ids: (string | null | undefined)[]): Promise<Names> {
 
 export async function editionView(user: ApiUser, now = new Date()) {
   const desk = deskOf(user.role);
-  if (!desk) throw new EditionError("Only Academic Planning, Babcock Press and the Registry use the Bulletin Edition.", 403);
+  if (!desk) throw new EditionError("Only Academic Planning and Babcock Press use the Bulletin Edition.", 403);
   const cycle = await currentCycle();
   if (!cycle) return { cycle: null, desk };
   const edition = await prisma.bulletinEdition.findUnique({
@@ -653,8 +672,8 @@ async function lockSenatePack(context: Context, body: Body) {
       { versionId: version.id, programmes: bulletin.programmes.length, notConsolidated, relock },
     );
   });
-  // Appendix C: Babcock Press hears when the Senate pack is ready; the Registry receives it.
-  await emailPeople(["PRESS", "REGISTRY"], "The Senate pack is ready", "Academic Planning has locked the Senate pack of the bulletin.", [
+  // Appendix C: Babcock Press hears when the Senate pack is ready.
+  await emailPeople(["PRESS"], "The Senate pack is ready", "Academic Planning has locked the Senate pack of the bulletin.", [
     ["Programmes", String(bulletin.programmes.length)],
     ["Locked", formatLongDate(dateKeyAt(context.now))],
   ]);
@@ -664,10 +683,10 @@ async function lockSenatePack(context: Context, body: Body) {
 async function confirmReceipt(context: Context) {
   const { edition } = context;
   if (!edition.senatePackVersionId) throw new EditionError("There's no Senate pack to receive yet.", 409);
-  if (edition.registryReceivedAt) throw new EditionError("The Registry has already confirmed receiving this pack.", 409);
+  if (edition.registryReceivedAt) throw new EditionError("The pack's receipt is already recorded.", 409);
   await prisma.$transaction(async (tx) => {
     await tx.bulletinEdition.update({ where: { id: edition.id }, data: { registryReceivedAt: context.now, registryReceivedById: context.user.id } });
-    await event(tx, context, "SENATE_PACK_RECEIVED", "The Registry confirmed receiving the Senate pack.", { versionId: edition.senatePackVersionId });
+    await event(tx, context, "SENATE_PACK_RECEIVED", "Recorded that the Senate pack was received.", { versionId: edition.senatePackVersionId });
   });
   return { message: "Receipt confirmed." };
 }

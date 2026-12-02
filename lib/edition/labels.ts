@@ -2,7 +2,7 @@
  * Words for the whole bulletin's phases (N4) and their records. Browser-safe.
  */
 export const EDITION_PHASES = [
-  { phase: 6, name: "Senate Approval", owner: "Senate, through the Registry; DAP records the decision" },
+  { phase: 6, name: "Senate Approval", owner: "Senate; DAP records the decision" },
   { phase: 7, name: "Copy-Editing", owner: "Babcock Press" },
   { phase: 8, name: "Typesetting and Proofs", owner: "Babcock Press" },
   { phase: 9, name: "Digital Publication", owner: "Babcock Press" },

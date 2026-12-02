@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { Inbox, Loader2 } from "lucide-react";
 import { useUser } from "@/contexts/user-context";
 import { PageHeader } from "@/components/shared/page-header";
+import { WorkspaceTabs } from "@/components/navigation/section-tabs";
 import { TableCard } from "@/components/shared/table-toolbar";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
 import { Badge } from "@/components/ui/badge";
@@ -122,6 +123,7 @@ export default function CourseRequestsPage() {
 
   return (
     <div className="space-y-4">
+      <WorkspaceTabs area="inbox" />
       <PageHeader
         title="Course change requests"
         description="Heads of Department ask here for changes to their course lists: a course added or removed, or its units or semester changed. Make the change in the Course Catalogue or the draft, then mark the request done; the Head sees your answer on the draft."

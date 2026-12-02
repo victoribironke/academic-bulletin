@@ -1027,7 +1027,7 @@ export function CourseDescriptionForm({
                               <GraceExemption
                                 courseId={course.id}
                                 reason={course.graceExemption?.reason ?? null}
-                                canGrant={currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN"}
+                                canGrant={currentUser?.role === "SUPER_ADMIN"}
                                 onChanged={(reason) =>
                                   setCourses((prev) =>
                                     prev.map((item) => (item.id === course.id ? { ...item, graceExemption: reason ? { reason } : null } : item)),

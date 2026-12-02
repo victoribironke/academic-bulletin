@@ -184,7 +184,6 @@ export function CreateUserDialog({
                     <SelectItem value="DEAN">Dean</SelectItem>
                     <SelectItem value="ADMIN">Academic Planning Admin</SelectItem>
                     <SelectItem value="PRESS">Babcock Press</SelectItem>
-                    <SelectItem value="REGISTRY">Registry</SelectItem>
                     {isSuperAdmin && (
                       <SelectItem value="SUPER_ADMIN">
                         Super Administrator

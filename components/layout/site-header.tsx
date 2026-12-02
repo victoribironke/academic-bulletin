@@ -20,7 +20,7 @@ import { LowDataToggle } from "@/components/layout/low-data-toggle";
 import { WelcomeTour } from "@/components/help/welcome-tour";
 
 const SEGMENT_LABELS: Record<string, string> = {
-  dashboard: "Dashboard",
+  dashboard: "Home",
   submissions: "Submissions",
   me: "My Submission",
   browse: "Browse",
@@ -51,7 +51,13 @@ const SEGMENT_LABELS: Record<string, string> = {
 };
 
 /** DAP sees every owner's list there, under another name (B6). */
-const ADMINISTRATOR_LABELS: Record<string, string> = { "courses-we-own": "Course Owners", school: "Schools" };
+const ADMINISTRATOR_LABELS: Record<string, string> = {
+  "courses-we-own": "Course Owners",
+  school: "Schools",
+  submissions: "All Programmes",
+  "review-cycles": "Calendar & Cycles",
+  "search-misses": "Site Settings",
+};
 
 /** The menus' own names for each role's pages (site restructure, December 2, 2026). */
 const DEPARTMENT_LABELS: Record<string, string> = { dashboard: "Home", submissions: "My Programmes", browse: "Other Programmes in My School" };
