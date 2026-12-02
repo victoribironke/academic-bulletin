@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
 import {
   Archive,
   Newspaper,
@@ -11,13 +10,10 @@ import {
   BellRing,
   BookOpen,
   CalendarClock,
-  ChevronsUpDown,
   FileText,
   LayoutDashboard,
   LibraryBig,
   ScrollText,
-  LogOut,
-  ShieldCheck,
   Network,
   UserCog,
   Users,
@@ -41,20 +37,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useUser } from "@/contexts/user-context";
-import { getRoleDisplayName } from "@/lib/auth";
-import { logOut } from "@/app/actions/auth";
-import { TwoStepSettingsDialog } from "@/components/auth/two-step-settings-dialog";
 import type { UserRole } from "@prisma/client";
 import { BabcockLogo } from "@/components/brand/babcock-logo";
 import { useActiveCycle } from "@/hooks/use-active-cycle";
@@ -199,96 +182,6 @@ function isItemActive(item: NavItem, pathname: string): boolean {
   );
 }
 
-function initials(firstName?: string, lastName?: string): string {
-  return `${firstName?.[0] ?? ""}${lastName?.[0] ?? ""}`.toUpperCase() || "?";
-}
-
-function NavUser() {
-  const { currentUser, isLoading } = useUser();
-  const { isMobile } = useSidebar();
-  const [twoStepOpen, setTwoStepOpen] = useState(false);
-
-  const handleLogout = async () => {
-    await logOut();
-  };
-
-  if (isLoading || !currentUser) {
-    return (
-      <div className="flex items-center gap-2 p-2">
-        <Skeleton className="size-8 rounded-lg" />
-        <div className="flex-1 space-y-1.5 group-data-[collapsible=icon]:hidden">
-          <Skeleton className="h-3.5 w-24" />
-          <Skeleton className="h-3 w-16" />
-        </div>
-      </div>
-    );
-  }
-
-  const fullName = `${currentUser.firstName} ${currentUser.lastName}`;
-
-  return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
-              size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-            >
-              <Avatar className="size-8 rounded-lg">
-                <AvatarFallback className="rounded-lg bg-primary/10 text-xs font-semibold text-primary">
-                  {initials(currentUser.firstName, currentUser.lastName)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{fullName}</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {getRoleDisplayName(currentUser.role)}
-                </span>
-              </div>
-              <ChevronsUpDown className="ml-auto size-4" />
-            </SidebarMenuButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
-            side={isMobile ? "bottom" : "right"}
-            align="end"
-            sideOffset={4}
-          >
-            <DropdownMenuLabel className="font-normal">
-              <div className="grid text-sm leading-tight">
-                <span className="truncate font-medium">{fullName}</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {currentUser.email}
-                </span>
-              </div>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {(currentUser.role === "ADMIN" || currentUser.role === "SUPER_ADMIN") && (
-              <DropdownMenuItem onSelect={() => setTwoStepOpen(true)}>
-                <ShieldCheck className="size-4" />
-                Two-step verification
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem
-              onSelect={handleLogout}
-              className="text-destructive focus:text-destructive"
-            >
-              <LogOut className="size-4" />
-              Log out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <TwoStepSettingsDialog
-          open={twoStepOpen}
-          onOpenChange={setTwoStepOpen}
-          email={currentUser.email}
-        />
-      </SidebarMenuItem>
-    </SidebarMenu>
-  );
-}
-
 export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
   const { currentUser } = useUser();
@@ -369,7 +262,6 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
             <p className="truncate text-muted-foreground">{cycleName}</p>
           </div>
         )}
-        <NavUser />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

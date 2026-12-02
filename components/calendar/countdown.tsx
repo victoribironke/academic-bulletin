@@ -18,6 +18,8 @@ import { AgentMessages } from "@/components/desk/agent-messages";
 import { ClinicsCard } from "@/components/desk/clinics-card";
 import { ContinueWhereStopped } from "@/components/desk/continue-where-stopped";
 import { Progress } from "@/components/ui/progress";
+import { Button } from "@/components/ui/button";
+import dynamic from "next/dynamic";
 import { useUser } from "@/contexts/user-context";
 
 type ProgrammeDeadline = {
@@ -88,30 +90,58 @@ export function DeadlineStatusPill({ countdown, className }: { countdown: Countd
   );
 }
 
-/** The slim bar at the top of every page (task C3). */
-export function CountdownBar() {
-  const deadlines = useDeadlines();
-  const desk = deadlines?.desk;
-  if (!desk) return null;
+const STATUS_DOTS: Record<DeadlineStatus, string> = {
+  ON_TRACK: "bg-sky-500",
+  KEEP_AN_EYE: "bg-amber-500",
+  AT_RISK: "bg-red-500",
+  OVERDUE: "bg-red-800 dark:bg-red-400",
+};
+
+/** The chip itself: the headline and the status, in words and colour. */
+export function DeadlineChipButton({ desk, ...props }: { desk: Countdown } & React.ComponentProps<typeof Button>) {
   return (
-    <div
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b bg-muted/40 px-4 py-1.5 text-xs md:px-6"
-      role="status"
-      aria-label="Your deadline"
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="h-8 gap-1.5 rounded-full px-3 text-xs font-normal"
+      aria-label={`Your deadline, ${desk.label}: ${desk.headline}, ${desk.statusLabel}. Show details`}
+      {...props}
     >
-      <CalendarClock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span className="font-medium">{desk.label}:</span>
+      <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden="true" />
+      <span className="hidden text-muted-foreground xl:inline">{desk.label}:</span>
       <span className="font-semibold">{desk.headline}</span>
-      <span className="text-muted-foreground">· {desk.extendedLine ?? desk.dueLine}</span>
-      <DeadlineStatusPill countdown={desk} />
-    </div>
+      <span className={cn("size-2 shrink-0 rounded-full", STATUS_DOTS[desk.status])} aria-hidden="true" />
+      <span className="hidden text-muted-foreground lg:inline">{desk.statusLabel}</span>
+    </Button>
   );
 }
 
+// The details open in a popover loaded on first use, so the header stays light on every page.
+const loadDetails = () => import("@/components/calendar/deadline-chip-details");
+const DeadlineChipDetails = dynamic(() => loadDetails().then((module) => module.DeadlineChipDetails), {
+  ssr: false,
+});
+
+/**
+ * Task C3, as the premium pass has it (site restructure, Stage 3): everyone's
+ * own deadline, once, as a chip at the top of every page. It opens the full
+ * countdown: the due date, the next checkpoint, working days and the reason
+ * for the status.
+ */
+export function DeadlineChip() {
+  const deadlines = useDeadlines();
+  const [armed, setArmed] = useState(false);
+  const desk = deadlines?.desk;
+  if (!desk) return null;
+  if (armed) return <DeadlineChipDetails desk={desk} />;
+  return <DeadlineChipButton desk={desk} onPointerEnter={() => void loadDetails()} onFocus={() => void loadDetails()} onClick={() => setArmed(true)} />;
+}
+
 /** The large countdown (home page, task C2). */
-export function CountdownCard({ countdown, title }: { countdown: Countdown; title?: string }) {
+export function CountdownCard({ countdown, title, className }: { countdown: Countdown; title?: string; className?: string }) {
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className={cn("rounded-lg border bg-card p-4", className)}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

@@ -128,7 +128,7 @@ export default function EditionPage() {
   if (!view.cycle || !("edition" in view)) {
     return (
       <div className="space-y-4">
-        <PageHeader title="Bulletin Edition" />
+        <PageHeader title="Bulletin Edition" description="Senate Approval and the Babcock Press phases, once for the whole bulletin." />
         <EmptyState title="No review cycle is running" description="The whole bulletin's phases start when a cycle's programmes are Consolidated." />
       </div>
     );

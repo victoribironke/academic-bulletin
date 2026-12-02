@@ -18,8 +18,16 @@ import { useUser } from "@/contexts/user-context";
 import { HelpButton } from "@/components/layout/help-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { ViewAsBanner, ViewAsButton } from "@/components/layout/view-as";
-import { LowDataToggle } from "@/components/layout/low-data-toggle";
+import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
+import { DeadlineChip } from "@/components/calendar/countdown";
 import { WelcomeTour } from "@/components/help/welcome-tour";
+
+// The account menu (and its two-step settings) loads just after the page, so every page starts lighter.
+const AccountMenu = dynamic(() => import("@/components/layout/account-menu").then((module) => module.AccountMenu), {
+  ssr: false,
+  loading: () => <Skeleton className="size-8 rounded-full" />,
+});
 
 const SEGMENT_LABELS: Record<string, string> = {
   dashboard: "Home",
@@ -126,14 +134,16 @@ export function SiteHeader() {
             })}
           </BreadcrumbList>
         </Breadcrumb>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          {/* C3: everyone's own deadline, once, on every page. */}
+          <DeadlineChip />
           {/* K4: search everything, or press Ctrl or Cmd + K. */}
           <SearchCommand />
-          {/* U4: hide photos on a slow or costly connection. */}
-          <LowDataToggle />
           <ThemeToggle />
           <ViewAsButton />
           <HelpButton />
+          {/* Two-step, Low data (U4), Appearance, the tour and Sign out. */}
+          <AccountMenu />
           <WelcomeTour />
         </div>
       </div>

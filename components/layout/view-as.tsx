@@ -49,6 +49,11 @@ async function changeView(userId: string | null): Promise<boolean> {
   return true;
 }
 
+/** Ends the view and returns to the Super Administrator's own Home. */
+export function stopViewing(): Promise<boolean> {
+  return changeView(null);
+}
+
 function ViewAsPicker({ open, onOpenChange, currentId }: { open: boolean; onOpenChange: (open: boolean) => void; currentId: string | null }) {
   const [people, setPeople] = useState<Person[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
