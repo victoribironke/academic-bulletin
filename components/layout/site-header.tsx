@@ -16,6 +16,8 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useUser } from "@/contexts/user-context";
 import { HelpButton } from "@/components/layout/help-button";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { ViewAsBanner, ViewAsButton } from "@/components/layout/view-as";
 import { LowDataToggle } from "@/components/layout/low-data-toggle";
 import { WelcomeTour } from "@/components/help/welcome-tour";
 
@@ -97,8 +99,10 @@ export function SiteHeader() {
   const crumbs = buildCrumbs(pathname, currentUser?.role);
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:rounded-t-xl">
-      <div className="flex w-full items-center gap-2 px-4">
+    <header className="sticky top-0 z-20 flex shrink-0 flex-col border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:rounded-t-xl">
+      {/* "View as": whose view this is, while the Super Administrator looks. */}
+      <ViewAsBanner />
+      <div className="flex h-14 w-full items-center gap-2 px-4">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
         <Breadcrumb>
@@ -127,6 +131,8 @@ export function SiteHeader() {
           <SearchCommand />
           {/* U4: hide photos on a slow or costly connection. */}
           <LowDataToggle />
+          <ThemeToggle />
+          <ViewAsButton />
           <HelpButton />
           <WelcomeTour />
         </div>

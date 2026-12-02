@@ -4,6 +4,7 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { isTestSite } from "@/lib/environment";
 import { PretendClock } from "@/components/layout/pretend-clock";
+import { ThemeProvider } from "@/components/theme/theme-provider";
 
 const geistSans = Geist({
   subsets: ["latin"],
@@ -33,8 +34,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <body className="font-sans antialiased">
+        <ThemeProvider>
         {isTestSite() && (
           <div
             role="note"
@@ -48,6 +50,7 @@ export default function RootLayout({
         )}
         {children}
         <Toaster richColors position="top-right" />
+        </ThemeProvider>
       </body>
     </html>
   );

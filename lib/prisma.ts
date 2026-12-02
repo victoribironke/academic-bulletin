@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { Pool } from "pg";
+import { ViewAsReadOnlyError, isViewAsRequest } from "@/lib/view-as";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -47,11 +48,35 @@ function createPrismaClient() {
   // The encrypted authenticator secret is left out of every user query, so
   // no API response can carry it; lib/mfa selects it by name when needed.
   // (Typed as a plain client so transaction clients stay interchangeable.)
-  return new PrismaClient({
+  const client = new PrismaClient({
     adapter,
     omit: { user: { mfaSecret: true } },
+  });
+  // "View as" (December 2, 2026): a request made while the Super
+  // Administrator views the site as someone else can read but never write.
+  return client.$extends({
+    query: {
+      $allModels: {
+        async $allOperations({ operation, args, query }) {
+          if (WRITE_OPERATIONS.has(operation) && (await isViewAsRequest())) throw new ViewAsReadOnlyError();
+          return query(args);
+        },
+      },
+    },
   }) as unknown as PrismaClient;
 }
+
+const WRITE_OPERATIONS: ReadonlySet<string> = new Set([
+  "create",
+  "createMany",
+  "createManyAndReturn",
+  "update",
+  "updateMany",
+  "updateManyAndReturn",
+  "upsert",
+  "delete",
+  "deleteMany",
+]);
 
 // Lazy singleton — the client is only instantiated on first property access
 // (i.e. at request time), NOT at module-import time during `next build`.

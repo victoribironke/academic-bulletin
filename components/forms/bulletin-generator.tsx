@@ -248,7 +248,7 @@ export function BulletinGenerator() {
 
       {/* Generated Content */}
       {generatedData && (
-        <div className="bg-white p-8 min-h-screen shadow-sm print:shadow-none print:p-0">
+        <div className="light-scope bg-white p-8 min-h-screen shadow-sm print:shadow-none print:p-0">
           {/* Cover Page Idea? For now just title */}
           <div
             className="text-center mb-12 hidden print:block"

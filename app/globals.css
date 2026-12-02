@@ -48,7 +48,9 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
-:root {
+/* .light-scope: a printed page (the bulletin preview) stays light inside dark mode. */
+:root,
+.light-scope {
   --radius: 0.625rem;
   /* Canonical brand: the Babcock logo's navy and gold (DAP decision, December 2, 2026). Keep in sync with the inline hex in lib/email, lib/agent and lib/people emails. */
   --brand-blue: #004382;

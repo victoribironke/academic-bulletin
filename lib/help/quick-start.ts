@@ -88,6 +88,7 @@ export function quickStartFor(role: string, submitOpens: string | null = null): 
       title: "Quick start for the Super Administrator",
       steps: [
         "Your **Home** opens with Oversight: **Needs you today**, then a tile for each area, each linking to its detail in **Control Tower**.",
+        "**View as**, at the top right, shows the site exactly as another person sees it, read-only, to understand a question or a complaint. Switch person or stop from the banner; each view is in the **Activity Log**.",
         "The **Directorate** menu holds what only you do: **Calendar & Cycles**, **People & Access** (with **Send waiting invitations** and **Reset two-step**), **Academic Units**, **Reminder Agent**, **Activity Log**, **Archive** and **Site Settings**, where the installable app is switched on or off.",
         EARLY_VETTING_STEP,
         vetting,

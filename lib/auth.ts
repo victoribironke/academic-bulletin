@@ -14,6 +14,11 @@ export interface User {
   /** Included by /api/users/me. */
   school?: { id: string; name: string; code: string } | null;
   department?: { id: string; name: string; code: string } | null;
+  /**
+   * "View as" (lib/view-as.ts): set while the Super Administrator views the
+   * site as this person; who is looking, and when the view ends.
+   */
+  viewAs?: { by: { id: string; firstName: string; lastName: string }; expiresAt: string };
 }
 
 export type Permission =

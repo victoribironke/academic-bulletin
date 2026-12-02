@@ -7,6 +7,7 @@ import { isNamedPhaseOwner, loadPhaseOwners } from "@/lib/submissions/phase-owne
 import { ARCHIVED_DRAFT_MESSAGE, isSubmissionArchived } from "@/lib/cycles/archive";
 import type { UserRole } from "@prisma/client";
 import { NOT_SIGNED_IN, NO_ACCESS } from "@/lib/messages";
+import { clearViewAsCookie, currentViewAs } from "@/lib/view-as";
 
 export interface ApiUser {
   id: string;
@@ -16,6 +17,8 @@ export interface ApiUser {
   departmentId: string | null;
   schoolId: string | null;
   programmeIds: string[];
+  /** "View as": set while the Super Administrator views the site as this person; their own id. */
+  viewAsBy?: string;
 }
 
 type AuthGate =
@@ -41,8 +44,40 @@ type ApiUserLookup =
  * check on record, so promoting someone, or a Super Admin resetting their
  * authenticator, takes effect on the very next request.
  */
+/**
+ * "View as" (lib/view-as.ts): whom the signed-in Super Administrator is
+ * viewing the site as, or null. A cookie that is forged, over, started by
+ * someone else or names a person who can't be viewed is removed.
+ */
+export async function resolveViewAs(real: { id: string; role: UserRole }): Promise<{ targetId: string; expiresAt: Date } | null> {
+  const { raw, token } = await currentViewAs();
+  if (!raw) return null;
+  if (!token || token.by !== real.id || real.role !== "SUPER_ADMIN" || token.as === real.id) {
+    await clearViewAsCookie();
+    return null;
+  }
+  const target = await prisma.user.findUnique({ where: { id: token.as }, select: { isActive: true, role: true } });
+  if (!target || !target.isActive || target.role === "SUPER_ADMIN") {
+    await clearViewAsCookie();
+    return null;
+  }
+  return { targetId: token.as, expiresAt: new Date(token.exp) };
+}
+
+const API_USER_SELECT = {
+  id: true,
+  email: true,
+  role: true,
+  isActive: true,
+  departmentId: true,
+  schoolId: true,
+  programmeAssignments: { select: { programmeId: true } },
+} as const;
+
 export async function lookupApiUser(options?: {
   includeInactive?: boolean;
+  /** The person actually signed in, even while they view the site as someone else. */
+  ignoreViewAs?: boolean;
 }): Promise<ApiUserLookup> {
   try {
     const access = await getSessionAccess();
@@ -70,14 +105,24 @@ export async function lookupApiUser(options?: {
       return { user: null, reason: "signed_out" };
     }
     const { programmeAssignments, mfaVerifications, lastActiveAt, ...profile } = dbUser;
+    if (mfaRequiredFor(profile.role) && mfaVerifications.length === 0) {
+      return { user: null, reason: "mfa_required" };
+    }
+    const view = options?.ignoreViewAs ? null : await resolveViewAs(profile);
+    if (view) {
+      // Seen exactly as that person: their role, unit and programmes. Their
+      // "last active" is left alone, since they aren't here.
+      const target = await prisma.user.findUnique({ where: { id: view.targetId }, select: API_USER_SELECT });
+      if (target) {
+        const { programmeAssignments: assigned, ...targetProfile } = target;
+        return { user: { ...targetProfile, programmeIds: assigned.map((row) => row.programmeId), viewAsBy: profile.id } };
+      }
+    }
     // D3: last active, written at most every 15 minutes and never in the way.
-    if (!lastActiveAt || Date.now() - lastActiveAt.getTime() > LAST_ACTIVE_EVERY_MS) {
+    if (!view && (!lastActiveAt || Date.now() - lastActiveAt.getTime() > LAST_ACTIVE_EVERY_MS)) {
       void prisma.user
         .update({ where: { id: profile.id }, data: { lastActiveAt: new Date() } })
         .catch((error) => console.error("Couldn't record activity time:", error));
-    }
-    if (mfaRequiredFor(profile.role) && mfaVerifications.length === 0) {
-      return { user: null, reason: "mfa_required" };
     }
 
     return {

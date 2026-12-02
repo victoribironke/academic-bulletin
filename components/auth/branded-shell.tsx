@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BabcockLogo } from "@/components/brand/babcock-logo";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 type BrandedShellProps = {
   children: React.ReactNode;
@@ -32,7 +33,8 @@ export function BrandedShell({
   brandHref,
 }: BrandedShellProps) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted p-4 sm:p-6">
+    <div className="relative flex min-h-screen items-center justify-center bg-muted p-4 sm:p-6">
+      <ThemeToggle className="absolute right-4 top-4" />
       <div
         className={cn(
           "w-full max-w-md overflow-hidden rounded-xl border bg-card shadow-sm",

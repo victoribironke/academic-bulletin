@@ -42,6 +42,7 @@ import {
 import { CreateUserDialog } from "@/components/users/create-user-dialog";
 import { ResetTwoStepDialog } from "@/components/users/reset-two-step-dialog";
 import { EditUserDialog } from "@/components/users/edit-user-dialog";
+import { ViewAsPersonButton } from "@/components/layout/view-as";
 import {
   formatExceptionDate,
   hasActiveException,
@@ -553,6 +554,10 @@ export default function UsersPage() {
                             allowSuperAdmin={isSuperAdmin}
                             onSuccess={reload}
                           />
+                        )}
+                        {/* "View as": see the site exactly as this person does, read-only. */}
+                        {isSuperAdmin && user.isActive && user.role !== "SUPER_ADMIN" && (
+                          <ViewAsPersonButton userId={user.id} name={`${user.firstName} ${user.lastName}`} />
                         )}
                         {isSuperAdmin &&
                           !isUniversityEmail(user.email) &&

@@ -186,8 +186,10 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     }
 
     // D5: the Dean's first look at School Board Harmonisation ends the
-    // department's chance to recall the programme.
+    // department's chance to recall the programme. The Super Administrator
+    // viewing the site as the Dean (lib/view-as.ts) is not the Dean's look.
     if (
+      !auth.user.viewAsBy &&
       submission.currentPhase === RECALL_PHASE &&
       submission.status === "IN_REVIEW" &&
       !submission.openedByDeanAt &&
