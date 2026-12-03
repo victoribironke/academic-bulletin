@@ -46,9 +46,17 @@ export function contentSecurityPolicy({
   return policy.join("; ");
 }
 
+/**
+ * DAP's security test, December 3, 2026 (issue 3): browsers keep to HTTPS
+ * for a year, on this address and its subdomains (the test site, www), so a
+ * plain-HTTP link is never followed first. Local development runs over HTTP.
+ */
+export const STRICT_TRANSPORT_SECURITY = "max-age=31536000; includeSubDomains";
+
 export function securityHeaders(options: SecurityHeaderOptions = {}): SecurityHeader[] {
   return [
     { key: "Content-Security-Policy", value: contentSecurityPolicy(options) },
+    ...(options.development ? [] : [{ key: "Strict-Transport-Security", value: STRICT_TRANSPORT_SECURITY }]),
     // For browsers that predate frame-ancestors.
     { key: "X-Frame-Options", value: "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },

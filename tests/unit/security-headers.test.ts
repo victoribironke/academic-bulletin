@@ -24,9 +24,11 @@ describe("security headers", () => {
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "Permissions-Policy": expect.stringContaining("camera=()"),
         "Content-Security-Policy": expect.any(String),
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
       });
     expect(REQUIRED_SECURITY_HEADERS).toEqual([
       "Content-Security-Policy",
+      "Strict-Transport-Security",
       "X-Frame-Options",
       "X-Content-Type-Options",
       "Referrer-Policy",
@@ -54,6 +56,11 @@ describe("security headers", () => {
     const policy = directives(contentSecurityPolicy({ development: true }));
     expect(policy["script-src"]).toContain("'unsafe-eval'");
     expect(policy).not.toHaveProperty("upgrade-insecure-requests");
+    expect(securityHeaders({ development: true }).map((header) => header.key)).not.toContain("Strict-Transport-Security");
+  });
+
+  it("doesn't name the framework in its responses (DAP's security test, December 3)", () => {
+    expect(nextConfig.poweredByHeader).toBe(false);
   });
 
   it("applies the headers to every path", async () => {

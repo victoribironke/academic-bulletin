@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 import { securityHeaders } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
+  // DAP's security test, December 3, 2026 (issue 4): responses don't name
+  // the framework (no "x-powered-by: Next.js").
+  poweredByHeader: false,
+
   // pdfkit reads its built-in font files from disk at runtime, so load it
   // from node_modules instead of bundling it.
   serverExternalPackages: ["pdfkit"],
