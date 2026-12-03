@@ -84,6 +84,7 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
           lectureHours: true,
           practicalHours: true,
           electiveGroupId: true,
+          specialisationId: true,
           innovationTypes: true,
           innovationStatement: true,
           nationalCode: true,
@@ -94,6 +95,7 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
       },
       comments: { where: { status: "OPEN" }, select: { section: true, type: true } },
       electiveGroups: { select: { id: true, name: true, chooseUnits: true } },
+      specialisations: { select: { id: true, name: true }, orderBy: [{ position: "asc" }, { name: "asc" }] },
       courseAssignments: { select: { status: true, course: { select: { code: true } } } },
     },
   });
@@ -180,6 +182,7 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
         lectureHours: course.lectureHours,
         practicalHours: course.practicalHours,
         electiveGroupId: course.electiveGroupId,
+        specialisationId: course.specialisationId,
         innovationTypes: course.innovationTypes,
         innovationStatement: course.innovationStatement,
         nationalCode: course.nationalCode,
@@ -211,6 +214,7 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
       })),
     },
     leaders: resolveLeaders(draft.programme.department.school, draft.programme.department),
+    specialisations: draft.specialisations,
     copiedRequirements: copiedRequirements(
       draft.content as Record<string, unknown> | null,
       otherDepartments.map((other) => ({ programme: other.programme.name, department: other.programme.department.name, content: other.content })),

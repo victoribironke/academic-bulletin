@@ -276,6 +276,30 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       }
     }
 
+    // DAP, December 3, 2026: one active Head per department and one active
+    // Dean per school. Checked when a change would make this account one.
+    const nextActive = isActive ?? targetUser.isActive;
+    const officeChanged =
+      role !== undefined || departmentId !== undefined || schoolId !== undefined || (isActive === true && !targetUser.isActive);
+    if (nextActive && officeChanged && (nextRole === "HOD" || nextRole === "DEAN")) {
+      const holder = await prisma.user.findFirst({
+        where: {
+          id: { not: id },
+          isActive: true,
+          role: nextRole,
+          ...(nextRole === "HOD" ? { departmentId: nextDepartmentId } : { schoolId: nextSchoolId }),
+        },
+        select: { firstName: true, lastName: true, department: { select: { name: true } }, school: { select: { name: true } } },
+      });
+      if (holder) {
+        const office = nextRole === "HOD" ? `${holder.department?.name ?? "This department"} already has an active Head of Department` : `${holder.school?.name ?? "This school"} already has an active Dean`;
+        return NextResponse.json(
+          { error: `${office}, ${holder.firstName} ${holder.lastName}. Change that account's role or deactivate it first.`, code: "OFFICE_HELD" },
+          { status: 409 },
+        );
+      }
+    }
+
     const nextProgrammeIds =
       nextRole === "PROGRAMME_COORDINATOR"
         ? Array.from(

@@ -4344,7 +4344,12 @@ describe("Photos", () => {
       { type: "image/jpeg" },
     );
     expect((await staffUpload(broken)).status).toBe(400);
-    expect((await deanUpload(fakes[0])).status).toBe(400);
+    // DAP, December 3, 2026: the Head can't change the Dean's photo at all;
+    // their own Head of Department photo is refused for not being an image.
+    expect((await deanUpload(fakes[0])).status).toBe(403);
+    expect(
+      (await uploadSubmissionPhoto(upload(`/api/submissions/${submissionId}/image`, fakes[0], { role: "hod" }), routeParams(submissionId))).status,
+    ).toBe(400);
 
     expect(await reviewsStarted()).toBe(0);
     const staff = await prisma.staff.findUnique({ where: { id: staffId } });
@@ -7344,23 +7349,25 @@ describe("the Dean and Head of Department, entered once (E4, Q4)", () => {
   it("saves the Dean's and Head's title, name and photo once for every programme there", async () => {
     await prisma.school.update({ where: { id: ids.schoolA }, data: { deanTitle: null, deanName: null, deanImageUrl: null } });
     await prisma.department.update({ where: { id: ids.departmentA }, data: { hodTitle: null, hodName: null, hodImageUrl: null } });
-    // An older draft's own photo is shown while the record has none.
+    // DAP, December 3, 2026: the record is the only source; a draft's old
+    // copy of a photo is no longer shown.
     await prisma.submissionContent.create({ data: { submissionId: secondId, programmeInfo: { deanImageUrl: "/api/files/submissions/e4-second/dean.jpg" } } });
-    expect((await read(secondId)).dean).toEqual({ title: null, name: null, imageUrl: "/api/files/submissions/e4-second/dean.jpg" });
+    expect((await read(secondId)).dean).toEqual({ title: null, name: null, imageUrl: null, capacity: "SUBSTANTIVE" });
 
     expect((await save(firstId, { role: "chair", name: "x" })).status).toBe(400);
-    expect((await save(firstId, { role: "dean", imageUrl: "https://example.com/photo.jpg" })).status).toBe(400);
-    expect((await save(firstId, { role: "dean", title: "x".repeat(41) })).status).toBe(400);
-    // Only someone who may edit the draft changes them.
-    expect((await save(firstId, { role: "dean", name: "Ada Dean" }, ids.dean)).status).toBe(403);
+    expect((await save(firstId, { role: "dean", imageUrl: "https://example.com/photo.jpg" }, ids.dean)).status).toBe(400);
+    expect((await save(firstId, { role: "dean", title: "x".repeat(41) }, ids.dean)).status).toBe(400);
+    // DAP, December 3, 2026: each record by its holder (or DAP): the Head
+    // can't change the Dean's, and the Dean can, from any phase.
+    expect((await save(firstId, { role: "dean", name: "Ada Dean" })).status).toBe(403);
 
-    expect((await save(firstId, { role: "dean", title: "Prof.", name: "  Ada   Dean ", imageUrl: "/api/files/schools/a/dean.jpg?v=1" })).status).toBe(200);
+    expect((await save(firstId, { role: "dean", title: "Prof.", name: "  Ada   Dean ", imageUrl: "/api/files/schools/a/dean.jpg?v=1" }, ids.dean)).status).toBe(200);
     expect((await save(firstId, { role: "hod", title: "Dr.", name: "Bo Head" })).status).toBe(200);
 
     // The other programme of the school shows the same Dean, photo included.
     expect(await read(secondId)).toEqual({
-      dean: { title: "Prof.", name: "Ada Dean", imageUrl: "/api/files/schools/a/dean.jpg?v=1" },
-      hod: { title: "Dr.", name: "Bo Head", imageUrl: null },
+      dean: { title: "Prof.", name: "Ada Dean", imageUrl: "/api/files/schools/a/dean.jpg?v=1", capacity: "SUBSTANTIVE" },
+      hod: { title: "Dr.", name: "Bo Head", imageUrl: null, capacity: "SUBSTANTIVE" },
     });
     expect(await prisma.activityLog.count({ where: { action: "LEADER_UPDATED", entityId: { in: [ids.schoolA, ids.departmentA] } } })).toBe(2);
 

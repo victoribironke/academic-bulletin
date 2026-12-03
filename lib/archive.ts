@@ -356,6 +356,14 @@ async function recreateCourseRow(tx: Prisma.TransactionClient, data: Record<stri
   ) {
     delete values.masterCourseId;
   }
+  // Its elective group or specialisation (DAP, December 3, 2026) may have
+  // been removed since: the course comes back ungrouped, or common.
+  if (typeof values.electiveGroupId === "string" && !(await tx.electiveGroup.count({ where: { id: values.electiveGroupId, submissionId: values.submissionId as string } }))) {
+    values.electiveGroupId = null;
+  }
+  if (typeof values.specialisationId === "string" && !(await tx.specialisation.count({ where: { id: values.specialisationId, submissionId: values.submissionId as string } }))) {
+    values.specialisationId = null;
+  }
   await tx.course.create({ data: values as Prisma.CourseUncheckedCreateInput });
 
   if (description && typeof description === "object") {

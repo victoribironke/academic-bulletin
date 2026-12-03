@@ -48,6 +48,8 @@ export interface BulletinCourse {
   practicalHours?: number | null;
   /** W3: the elective group the course belongs to. */
   electiveGroupId?: string | null;
+  /** DAP, December 3, 2026: the specialisation the course belongs to; empty when common. */
+  specialisationId?: string | null;
 }
 
 export interface BulletinStaff {
@@ -79,6 +81,8 @@ export interface BulletinProgramme {
   leaders?: Leaders;
   /** W3: named elective groups; the totals count what a student chooses. */
   electiveGroups?: { id: string; name: string; chooseUnits: number }[];
+  /** DAP, December 3, 2026: the programme's specialisations, in the Head's order. */
+  specialisations?: { id: string; name: string }[];
   staff: BulletinStaff[];
   content?: {
     sectionF?: { content?: string };
@@ -150,6 +154,7 @@ type CourseRow = {
   lectureHours: number | null;
   practicalHours: number | null;
   electiveGroupId: string | null;
+  specialisationId?: string | null;
   masterCourse: {
     type: string;
     ownership: string;
@@ -183,6 +188,7 @@ function toBulletinCourse(c: CourseRow, place: ProgrammePlace): BulletinCourse {
     lectureHours: c.lectureHours,
     practicalHours: c.practicalHours,
     electiveGroupId: c.electiveGroupId,
+    specialisationId: c.specialisationId,
     description: c.description
       ? {
           learningOutcomes: Array.isArray(c.description.learningOutcomes)
@@ -240,6 +246,7 @@ export async function generateDepartmentBulletin(
       content: true,
       courseDescriptions: true,
       electiveGroups: { select: { id: true, name: true, chooseUnits: true } },
+      specialisations: { select: { id: true, name: true }, orderBy: [{ position: "asc" }, { name: "asc" }] },
     },
   });
 
@@ -282,6 +289,7 @@ export async function generateDepartmentBulletin(
     submissionStatus: submission?.status,
     courses: formattedCourses,
     electiveGroups: submission?.electiveGroups ?? [],
+    specialisations: submission?.specialisations ?? [],
     staff: formattedStaff,
     // E4 and Q4: the Dean and Head from the school and department records.
     leaders: resolveLeaders(programme.department.school, programme.department),
@@ -379,6 +387,7 @@ export async function generateSchoolBulletin(
           content: true,
           courseDescriptions: true,
           electiveGroups: { select: { id: true, name: true, chooseUnits: true } },
+      specialisations: { select: { id: true, name: true }, orderBy: [{ position: "asc" }, { name: "asc" }] },
         },
       });
 
@@ -417,6 +426,7 @@ export async function generateSchoolBulletin(
         submissionStatus: submission?.status,
         courses: formattedCourses,
         electiveGroups: submission?.electiveGroups ?? [],
+    specialisations: submission?.specialisations ?? [],
         staff: formattedStaff,
         // E4 and Q4: the Dean and Head from the school and department records.
         leaders: resolveLeaders(school, dept),
@@ -522,6 +532,7 @@ export async function generateInstitutionBulletin(
             content: true,
             courseDescriptions: true,
             electiveGroups: { select: { id: true, name: true, chooseUnits: true } },
+      specialisations: { select: { id: true, name: true }, orderBy: [{ position: "asc" }, { name: "asc" }] },
           },
         });
 
@@ -563,6 +574,7 @@ export async function generateInstitutionBulletin(
           submissionId: submission?.id,
           courses: formattedCourses,
           electiveGroups: submission?.electiveGroups ?? [],
+    specialisations: submission?.specialisations ?? [],
           staff: formattedStaff,
           // E4 and Q4: the Dean and Head from the school and department records.
           leaders: resolveLeaders(school, dept),

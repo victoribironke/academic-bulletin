@@ -638,6 +638,7 @@ model Submission {
   dapQuestions           DapQuestion[]
   checkAcceptances       CheckAcceptance[]
   electiveGroups         ElectiveGroup[]
+  specialisations        Specialisation[]
   courseAssignments      CourseAssignment[]
   vettingOfficer         User?                   @relation("VettingOfficer", fields: [vettingOfficerId], references: [id], onDelete: SetNull)
   vettingReview          VettingReview?
@@ -740,11 +741,16 @@ model Course {
   submissionId    String
   masterCourseId  String? // Link to centralized master course
   electiveGroupId String? // W3: the named group an elective belongs to
+  /// DAP, December 3, 2026: the specialisation the course belongs to, or
+  /// empty for a course common to the whole programme. The database holds
+  /// it to a specialisation of the same draft.
+  specialisationId String?
 
   // Relations
   submission     Submission         @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   masterCourse   MasterCourse?      @relation(fields: [masterCourseId], references: [id], onDelete: SetNull)
   electiveGroup  ElectiveGroup?     @relation(fields: [electiveGroupId], references: [id], onDelete: SetNull)
+  specialisation Specialisation?    @relation(fields: [specialisationId, submissionId], references: [id, submissionId], onDelete: NoAction)
   description    CourseDescription?
   assignment     CourseAssignment?
   graceExemption GraceExemption?
@@ -792,6 +798,25 @@ model CourseAssignment {
 
 /// W3: electives belong to a named group; a student chooses at least
 /// `chooseUnits` units from it, and the totals count that minimum.
+/// DAP, December 3, 2026: a specialisation inside one programme, named by
+/// the Head (lib/courses/specialisations.ts). A specialisation with courses
+/// can't be removed until they are moved.
+model Specialisation {
+  id           String   @id @default(cuid())
+  submissionId String
+  name         String
+  position     Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  courses    Course[]
+
+  @@unique([submissionId, name])
+  @@unique([id, submissionId])
+  @@map("specialisations")
+}
+
 model ElectiveGroup {
   id           String   @id @default(cuid())
   submissionId String

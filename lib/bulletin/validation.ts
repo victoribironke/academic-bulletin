@@ -1,6 +1,6 @@
 import type { BulletinData, BulletinProgramme } from "./generation";
 import { cleanText } from "./document-utils";
-import { programmeCreditSummary } from "@/lib/bulletin/course-layout";
+import { programmePathTotals } from "@/lib/bulletin/course-layout";
 
 export type BulletinValidationIssue = {
   code: string;
@@ -30,10 +30,10 @@ export function validateBulletinProgramme(
 ): BulletinValidationIssue[] {
   const issues: BulletinValidationIssue[] = [];
   const content = programme.content;
-  // DAP, December 3, 2026: the same total the checks (V1) and the Course
+  // DAP, December 3, 2026: the same totals the checks (V1) and the Course
   // Structure show, counting what a student chooses from an elective group,
-  // not every elective offered.
-  const actualUnits = programmeCreditSummary(programme).totals.total;
+  // not every elective offered; one per specialisation.
+  const pathTotals = programmePathTotals(programme);
 
   if (programme.staff.length === 0) {
     issues.push(
@@ -59,15 +59,13 @@ export function validateBulletinProgramme(
       issue(programme, "NO_COURSES", "No courses have been added."),
     );
   }
-  if (
-    content?.totalUnits &&
-    actualUnits !== content.totalUnits
-  ) {
+  for (const path of pathTotals) {
+    if (!content?.totalUnits || path.total === content.totalUnits) continue;
     issues.push(
       issue(
         programme,
         "UNIT_TOTAL_MISMATCH",
-        `The course structure contains ${actualUnits} units, but the programme states ${content.totalUnits} expected units.`,
+        `The course structure${path.name ? ` for the ${path.name} specialisation` : ""} contains ${path.total} units, but the programme states ${content.totalUnits} expected units.`,
       ),
     );
   }

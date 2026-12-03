@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SPECIALISATION_RULE_MESSAGE, readSpecialisation } from "@/lib/courses/specialisations-server";
 import { carryAdded, carryMessage } from "@/lib/programmes/option-families";
 import prisma from "@/lib/prisma";
 import { GROUP_RULE_MESSAGE, HOURS_RULE_MESSAGE, readElectiveGroup, readHours } from "@/lib/courses/hours-and-groups";
@@ -153,6 +154,7 @@ export async function POST(request: Request) {
       lectureHours,
       practicalHours,
       electiveGroupId,
+      specialisationId,
     } = body;
 
     if (
@@ -275,6 +277,9 @@ export async function POST(request: Request) {
     }
     const group = await readElectiveGroup(electiveGroupId, submissionId);
     if (!group.ok) return NextResponse.json({ error: GROUP_RULE_MESSAGE }, { status: 400 });
+    // DAP, December 3, 2026: a specialisation of this same draft, or none (common).
+    const specialisation = await readSpecialisation(specialisationId, submissionId);
+    if (!specialisation.ok) return NextResponse.json({ error: SPECIALISATION_RULE_MESSAGE }, { status: 400 });
 
     const course = await prisma.course.create({
       data: {
@@ -290,6 +295,7 @@ export async function POST(request: Request) {
         lectureHours: lecture.value ?? null,
         practicalHours: practical.value ?? null,
         electiveGroupId: group.value ?? null,
+        specialisationId: specialisation.value ?? null,
       },
       include: {
         description: true,

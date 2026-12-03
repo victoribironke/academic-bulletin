@@ -28,6 +28,7 @@ import {
   siwesProblems,
 } from "@/lib/checks/national-share";
 import { cn } from "@/lib/utils";
+import { type SpecialisationRef, specialisationPaths } from "@/lib/courses/specialisations";
 
 type Place = { level: number; semester: 2 };
 type Loaded = { national: NationalList; siwes: Place | null; duration: number | null; offersSiwes?: boolean | null };
@@ -50,13 +51,16 @@ export function NationalShareCard({
   levels,
   disabled,
   onMove,
+  specialisations = [],
 }: {
   submissionId: string;
-  rows: ShareCourse[];
+  rows: (ShareCourse & { specialisationId?: string | null })[];
   groups: ShareGroup[];
   levels: number[];
   disabled: boolean;
   onMove: (code: string, level: number, semester: 1 | 2) => void;
+  /** DAP, December 3, 2026: each specialisation's share is measured on its own path. */
+  specialisations?: SpecialisationRef[];
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const { currentUser } = useUser();
@@ -99,6 +103,13 @@ export function NationalShareCard({
     [rows, decided],
   );
   const share = useMemo(() => (loaded ? nationalShare(effectiveRows, groups, loaded.national) : null), [loaded, effectiveRows, groups]);
+  const pathShares = useMemo(
+    () =>
+      loaded && specialisations.length
+        ? specialisationPaths(effectiveRows, specialisations).map((path) => ({ name: path.name, share: nationalShare(path.courses, groups, loaded.national) }))
+        : [],
+    [loaded, effectiveRows, groups, specialisations],
+  );
   const babcock = useMemo(() => (loaded ? babcockCourses(effectiveRows, loaded.national) : []), [loaded, effectiveRows]);
   const pendingLinks = effectiveRows.filter((row) => row.id && row.nationalCode && !row.nationalLinkConfirmed);
   const problems = useMemo(() => (loaded ? siwesProblems(rows, loaded.duration, loaded.offersSiwes) : []), [loaded, rows]);
@@ -156,6 +167,18 @@ export function NationalShareCard({
                 {percent(share.share)} national · {percent(1 - share.share)} Babcock
                 {share.share < NATIONAL_SHARE_MIN && " · under 70%: you'll be asked why when you submit"}
               </p>
+              {pathShares.length > 0 && (
+                <ul className="space-y-0.5 pt-1 text-xs">
+                  {pathShares.map((path) => (
+                    <li key={path.name ?? "all"} className="flex flex-wrap justify-between gap-2">
+                      <span>{path.name} (common courses and its own)</span>
+                      <span className={cn("tabular-nums", path.share.share !== null && path.share.share < NATIONAL_SHARE_MIN && "text-amber-700 dark:text-amber-400")}>
+                        {path.share.share === null ? "-" : `${percent(path.share.share)} national, ${path.share.national} of ${path.share.total}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SPECIALISATION_RULE_MESSAGE, readSpecialisation } from "@/lib/courses/specialisations-server";
 import { carryChanged, carryMessage, carryRemoved } from "@/lib/programmes/option-families";
 import prisma from "@/lib/prisma";
 import { GROUP_RULE_MESSAGE, HOURS_RULE_MESSAGE, readElectiveGroup, readHours } from "@/lib/courses/hours-and-groups";
@@ -115,13 +116,14 @@ export async function PATCH(
       lectureHours,
       practicalHours,
       electiveGroupId,
+      specialisationId,
       innovationTypes,
       innovationStatement,
       nationalCode,
     } = body;
     // The Babcock 30% (December 2, 2026): a save of only the innovation fields is Course Details work.
     const innovationOnly =
-      [code, title, units, status, semester, level, prerequisites, masterCourseId, lectureHours, practicalHours, electiveGroupId].every((value) => value === undefined) &&
+      [code, title, units, status, semester, level, prerequisites, masterCourseId, lectureHours, practicalHours, electiveGroupId, specialisationId].every((value) => value === undefined) &&
       [innovationTypes, innovationStatement, nationalCode].some((value) => value !== undefined);
 
     // Check if course exists
@@ -263,6 +265,10 @@ export async function PATCH(
     const group = await readElectiveGroup(electiveGroupId, existing.submissionId);
     if (!group.ok) return NextResponse.json({ error: GROUP_RULE_MESSAGE }, { status: 400 });
     if (group.value !== undefined) updateData.electiveGroupId = group.value;
+    // DAP, December 3, 2026: a specialisation of this same draft, or none (common).
+    const specialisation = await readSpecialisation(specialisationId, existing.submissionId);
+    if (!specialisation.ok) return NextResponse.json({ error: SPECIALISATION_RULE_MESSAGE }, { status: 400 });
+    if (specialisation.value !== undefined) updateData.specialisationId = specialisation.value;
 
     // Decision 10 (December 2, 2026): a Babcock course's innovation, and the
     // national course it teaches (national once DAP confirms the link).

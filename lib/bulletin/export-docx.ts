@@ -25,7 +25,7 @@ import {
 } from "docx";
 import { courseSemesterLabel, courseSemesterOrder } from "@/lib/courses/course-rules";
 import { leaderName, leaderRoleLabel } from "@/lib/leaders";
-import { CREDIT_SUMMARY_HEADERS, OUTCOMES_LEAD, courseHeading, creditSummaryRows, graduationNumbersLine, programmeCreditSummary } from "@/lib/bulletin/course-layout";
+import { CREDIT_SUMMARY_HEADERS, OUTCOMES_LEAD, courseHeading, courseRowTitle, creditSummaryRows, semesterTotal, graduationNumbersLines, programmeCreditSummary } from "@/lib/bulletin/course-layout";
 import type {
   BulletinCourse,
   BulletinData,
@@ -439,8 +439,7 @@ function admissionSection(programme: BulletinProgramme): DocElement[] {
 
   // W4: the credit summary and W5: the graduation numbers, built by the app.
   const credits = programmeCreditSummary(programme);
-  const numbersLine = graduationNumbersLine(credits);
-  if (numbersLine) elements.push(paragraph(numbersLine));
+  for (const line of graduationNumbersLines(programme)) elements.push(paragraph(line));
   elements.push(heading("Credit Summary", 2));
   elements.push(docxTable(CREDIT_SUMMARY_HEADERS, creditSummaryRows(credits), [28, 18, 18, 18, 18], { firstColumnBold: true, centeredColumns: [1, 2, 3, 4] }));
   if (content?.minimumCGPA) elements.push(paragraph(`Minimum CGPA: ${content.minimumCGPA}`, { bold: true }));
@@ -469,12 +468,13 @@ function courseStructureSection(programme: BulletinProgramme): DocElement[] {
       elements.push(paragraph(courseSemesterLabel(semester), { bold: true }));
       const rows = courses.map((course) => [
         course.code,
-        course.title,
+        courseRowTitle(course, programme),
         course.status.replaceAll("_", " "),
         String(course.units),
         course.prerequisites || "-",
       ]);
-      rows.push(["", "Total", "", String(courses.reduce((sum, course) => sum + course.units, 0)), ""]);
+      const total = semesterTotal(courses, programme);
+      rows.push(["", total.label, "", String(total.units), ""]);
       elements.push(docxTable(["Code", "Title", "Status", "Units", "Prerequisites"], rows, [15, 42, 16, 10, 17], { firstColumnBold: true, centeredColumns: [2, 3] }));
       elements.push(new Paragraph({ spacing: { after: 100 } }));
     });

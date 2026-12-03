@@ -8,7 +8,7 @@ import { SafeRichText } from "@/components/shared/safe-rich-text";
 import { BulletinProgramme, BulletinCourse } from "@/lib/bulletin/generation";
 import { CreditSummaryTable } from "@/components/courses/credit-summary-table";
 import { leaderName, leaderRoleLabel, resolveLeaders } from "@/lib/leaders";
-import { OUTCOMES_LEAD, courseHeading, graduationNumbersLine, programmeCreditSummary } from "@/lib/bulletin/course-layout";
+import { OUTCOMES_LEAD, courseHeading, courseRowTitle, graduationNumbersLines, programmeCreditSummary, semesterTotal } from "@/lib/bulletin/course-layout";
 
 interface BulletinProgrammeViewProps {
   programme: BulletinProgramme;
@@ -32,7 +32,7 @@ export function BulletinProgrammeView({
   }));
   // W4 and W5: the same figures the checks and the exports use.
   const credits = programmeCreditSummary(programme);
-  const numbersLine = graduationNumbersLine(credits);
+  const numbersLines = graduationNumbersLines(programme);
 
   // Helper to group courses
   // Sessional courses have no semester (B13, rule W17) and get their own table.
@@ -287,7 +287,11 @@ export function BulletinProgrammeView({
         )}
 
         {/* W5: the graduation numbers and W4: the credit summary, built by the app. */}
-        {numbersLine && <p className="mb-4">{numbersLine}</p>}
+        {numbersLines.map((line) => (
+          <p key={line} className="mb-4">
+            {line}
+          </p>
+        ))}
         <div className="mt-4 mb-6">
           <h3 className="font-semibold mb-2">Credit Summary</h3>
           <CreditSummaryTable summary={credits} />
@@ -351,7 +355,7 @@ export function BulletinProgrammeView({
                           <tr key={course.code}>
                             <td className="border p-2">{i + 1}</td>
                             <td className="border p-2">{course.code}</td>
-                            <td className="border p-2">{course.title}</td>
+                            <td className="border p-2">{courseRowTitle(course, programme)}</td>
                             <td className="border p-2 text-center">
                               {course.units}
                             </td>
@@ -365,10 +369,10 @@ export function BulletinProgrammeView({
                         ))}
                         <tr className="font-semibold bg-muted">
                           <td colSpan={3} className="border p-2 text-right">
-                            Total Units:
+                            {semesterTotal(courses, programme).label} Units:
                           </td>
                           <td className="border p-2 text-center">
-                            {courses.reduce((sum, c) => sum + c.units, 0)}
+                            {semesterTotal(courses, programme).units}
                           </td>
                           <td className="border p-2" colSpan={2}></td>
                         </tr>

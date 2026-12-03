@@ -54,6 +54,8 @@ import { useUser } from "@/contexts/user-context";
 import { CourseListConfirmation } from "@/components/forms/course-list-confirmation";
 import { OptionFamilyNotice, announceOptionsChanged, type OptionFamilySummary } from "@/components/courses/option-family-notice";
 import { ElectiveGroupsPanel, type ElectiveGroupView } from "@/components/courses/elective-groups-panel";
+import { SpecialisationsPanel, type SpecialisationView } from "@/components/courses/specialisations-panel";
+import { specialisationPaths } from "@/lib/courses/specialisations";
 import { CreditSummaryTable } from "@/components/courses/credit-summary-table";
 import { NationalShareCard } from "@/components/courses/national-share-card";
 import { SaveStatus, type SaveState } from "@/components/shared/save-status";
@@ -167,6 +169,8 @@ interface Course {
   practicalHours?: number | null;
   /** W3: the elective group, or NO_GROUP in the table. */
   electiveGroupId?: string | null;
+  /** DAP, December 3, 2026: the specialisation, or COMMON in the table. */
+  specialisationId?: string | null;
   isGeneralEducation?: boolean;
   /** W4: taught by another department (a non-departmental credit). */
   ownedElsewhere?: boolean;
@@ -174,6 +178,10 @@ interface Course {
 
 /** The "Elective group" column's "no group" choice (a select item can't be empty). */
 const NO_GROUP = "none";
+/** The "Specialisation" column's "common to the programme" choice. */
+const COMMON = "common";
+const specialisationOf = (course: { specialisationId?: string | null }) =>
+  course.specialisationId && course.specialisationId !== COMMON ? course.specialisationId : null;
 
 // DAP, December 2, 2026: the columns a person may hide (code and title always show).
 const COURSE_TABLE_COLUMNS: ToggleColumn[] = [
@@ -185,6 +193,7 @@ const COURSE_TABLE_COLUMNS: ToggleColumn[] = [
   { key: "lectureHours", label: "Lecture hrs" },
   { key: "practicalHours", label: "Practical hrs" },
   { key: "electiveGroupId", label: "Elective group" },
+  { key: "specialisationId", label: "Specialisation" },
   { key: "prerequisites", label: "Prerequisites" },
 ];
 
@@ -222,6 +231,16 @@ export function CourseTable({
     const timeoutId = window.setTimeout(() => void loadElectiveGroups(), 0);
     return () => window.clearTimeout(timeoutId);
   }, [loadElectiveGroups]);
+  // DAP, December 3, 2026: the programme's specialisations.
+  const [specialisations, setSpecialisations] = useState<SpecialisationView[]>([]);
+  const loadSpecialisations = useCallback(async () => {
+    const res = await fetch(`/api/submissions/${submissionId}/specialisations`).catch(() => null);
+    if (res?.ok) setSpecialisations(((await res.json()) as { specialisations: SpecialisationView[] }).specialisations);
+  }, [submissionId]);
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => void loadSpecialisations(), 0);
+    return () => window.clearTimeout(timeoutId);
+  }, [loadSpecialisations]);
 
   // Import from registry state
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -325,6 +344,7 @@ export function CourseTable({
             ...course,
             semester: course.semester ?? SESSIONAL_VALUE,
             electiveGroupId: course.electiveGroupId ?? NO_GROUP,
+            specialisationId: course.specialisationId ?? COMMON,
           });
         }
         if (course.id) {
@@ -706,6 +726,19 @@ export function CourseTable({
       alwaysEditable: true,
       width: "150px",
     },
+    // DAP, December 3, 2026: shown once the programme has specialisations.
+    ...(specialisations.length > 0
+      ? [
+          {
+            key: "specialisationId" as const,
+            header: "Specialisation",
+            type: "select" as const,
+            options: [{ value: COMMON, label: "Common" }, ...specialisations.map((item) => ({ value: item.id, label: item.name }))],
+            alwaysEditable: true,
+            width: "170px",
+          },
+        ]
+      : []),
     {
       key: "prerequisites",
       header: "Prerequisites",
@@ -774,6 +807,7 @@ export function CourseTable({
             // 1, 2, or null for a sessional course (B13)
             semester: parseCourseSemester(course.semester) ?? null,
             electiveGroupId: course.electiveGroupId && course.electiveGroupId !== NO_GROUP ? course.electiveGroupId : null,
+            specialisationId: specialisationOf(course),
             lectureHours: course.lectureHours ?? null,
             practicalHours: course.practicalHours ?? null,
             submissionId,
@@ -1010,6 +1044,26 @@ export function CourseTable({
       ),
     [allRows, electiveGroups],
   );
+  // DAP, December 3, 2026: each specialisation's total (the common courses and its own).
+  const specialisationTotals = useMemo(() => {
+    const rows = allRows
+      .filter((course) => course.code?.trim())
+      .map((course) => ({
+        code: course.code,
+        level: course.level,
+        units: Number(course.units) || 0,
+        status: course.status,
+        generalEducation: !!(course.isGeneralEducation || course.isMandatory),
+        owned: !course.ownedElsewhere,
+        electiveGroupId: course.electiveGroupId && course.electiveGroupId !== NO_GROUP ? course.electiveGroupId : null,
+        specialisationId: specialisationOf(course),
+      }));
+    const totals: Record<string, number> = {};
+    for (const path of specialisationPaths(rows, specialisations)) {
+      if (path.id) totals[path.id] = creditSummary(path.courses, electiveGroups).totals.total;
+    }
+    return totals;
+  }, [allRows, electiveGroups, specialisations]);
   // The 70/30 card's rows: the same rows, as the checks count them.
   const shareRows = useMemo(
     () =>
@@ -1030,6 +1084,7 @@ export function CourseTable({
           nationalLinkConfirmed: Boolean(course.nationalLinkConfirmedAt),
           innovationTypes: (course.innovationTypes as string[] | undefined) ?? [],
           innovationStatement: (course.innovationStatement as string | null | undefined) ?? null,
+          specialisationId: specialisationOf(course),
         })),
     [allRows],
   );
@@ -1224,6 +1279,16 @@ export function CourseTable({
             window.dispatchEvent(new CustomEvent("bulletin:courses-changed", { detail: { submissionId } }));
           }}
         />
+        <SpecialisationsPanel
+          submissionId={submissionId}
+          specialisations={specialisations}
+          totals={specialisationTotals}
+          disabled={disabled}
+          onChanged={() => {
+            void loadSpecialisations();
+            window.dispatchEvent(new CustomEvent("bulletin:courses-changed", { detail: { submissionId } }));
+          }}
+        />
         <NationalShareCard
           submissionId={submissionId}
           rows={shareRows}
@@ -1231,6 +1296,7 @@ export function CourseTable({
           levels={LEVELS}
           disabled={disabled}
           onMove={moveCourse}
+          specialisations={specialisations}
         />
         <section aria-labelledby={`${submissionId}-credit-summary`} className="space-y-2">
           <h3 id={`${submissionId}-credit-summary`} className="text-sm font-semibold">

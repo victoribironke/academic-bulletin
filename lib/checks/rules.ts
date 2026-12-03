@@ -15,6 +15,7 @@ import { carriedIssues } from "@/lib/bulletin/carried-fields";
 import { type CreditGroup, creditSummary, unitsFromHours } from "@/lib/courses/credit-summary";
 import { type Leaders, leaderGaps } from "@/lib/leaders";
 import type { CopiedRequirement } from "@/lib/checks/copied-text";
+import { type SpecialisationRef, pathPrefix, specialisationPaths } from "@/lib/courses/specialisations";
 
 export type CheckLevel = "MUST" | "CHECK" | "FIXED";
 
@@ -68,6 +69,8 @@ export type DraftCourse = {
   innovationStatement?: string | null;
   nationalCode?: string | null;
   nationalLinkConfirmed?: boolean;
+  /** DAP, December 3, 2026: the specialisation the course belongs to; empty when common. */
+  specialisationId?: string | null;
 };
 
 export type DraftData = {
@@ -97,6 +100,8 @@ export type DraftData = {
   national?: NationalList;
   /** DAP, December 3, 2026: requirements word for word the same as another department's programme. */
   copiedRequirements?: CopiedRequirement[];
+  /** DAP, December 3, 2026: the programme's specialisations; each is a path of common + its own courses. */
+  specialisations?: SpecialisationRef[];
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim() : "");
@@ -139,16 +144,22 @@ export function runRules(data: DraftData): Finding[] {
   const numbers = creditNumbers(courses, groups);
   const sessional = courses.length > 0 && courses.filter((course) => !course.generalEducation).every((course) => course.semester === null);
 
-  // V1: the stated total agrees with the Course Structure.
+  // DAP, December 3, 2026: with specialisations, a student takes the common
+  // courses and one specialisation's, so totals and loads are per path.
+  const paths = specialisationPaths(courses, data.specialisations);
+  const pathTotals = paths.map((path) => ({ path, total: creditNumbers(path.courses, groups).total }));
+
+  // V1: the stated total agrees with the Course Structure (for every specialisation).
   const statedTotal = typeof content.totalUnits === "number" ? content.totalUnits : null;
-  if (statedTotal !== null && statedTotal !== numbers.total) {
+  for (const { path, total } of pathTotals) {
+    if (statedTotal === null || statedTotal === total) continue;
     add({
       rule: "V1",
       level: "MUST",
       section: "graduation",
       field: "totalUnits",
-      key: "V1",
-      message: `The Course Structure adds up to ${unitsWord(numbers.total)}, but the programme's total says ${statedTotal}.`,
+      key: path.id ? `V1:${path.id}` : "V1",
+      message: `${pathPrefix(path)}${path.name ? "the" : "The"} Course Structure adds up to ${unitsWord(total)}, but the programme's total says ${statedTotal}.`,
     });
   }
 
@@ -169,15 +180,16 @@ export function runRules(data: DraftData): Finding[] {
 
   // V3: 16 to 24 credits a regular semester (placement semesters and DAP's approved exceptions aside).
   if (!sessional) {
-    for (const level of levels) {
+    for (const path of paths) for (const level of levels) {
+      const pathCourses = path.courses;
       for (const semester of [1, 2]) {
-        const rows = courses.filter((course) => course.level === level && course.semester === semester);
+        const rows = pathCourses.filter((course) => course.level === level && course.semester === semester);
         if (rows.length === 0 || rows.some((course) => PLACEMENT.test(course.title))) continue;
         // W3: a group's courses count as the units a student chooses from it;
         // a group spread over other semesters can't be placed, so skip.
         const groupsHere = groups.filter((group) => rows.some((course) => course.electiveGroupId === group.id));
         const spread = groupsHere.some((group) =>
-          courses.some((course) => course.electiveGroupId === group.id && (course.level !== level || course.semester !== semester)),
+          pathCourses.some((course) => course.electiveGroupId === group.id && (course.level !== level || course.semester !== semester)),
         );
         if (spread) continue;
         const total =
@@ -190,8 +202,8 @@ export function runRules(data: DraftData): Finding[] {
           rule: "V3",
           level: "CHECK",
           section: "courses",
-          key: `V3:${level}:${semester}:${total}`,
-          message: `${levelName(level)}, ${semesterName(semester)} carries ${unitsWord(total)}; the Academic Policy expects ${min} to ${max} unless Senate has approved otherwise.`,
+          key: `V3:${path.id ? `${path.id}:` : ""}${level}:${semester}:${total}`,
+          message: `${pathPrefix(path)}${path.name ? levelName(level).toLowerCase() : levelName(level)}, ${semesterName(semester)} carries ${unitsWord(total)}; the Academic Policy expects ${min} to ${max} unless Senate has approved otherwise.`,
         });
       }
     }
@@ -201,14 +213,15 @@ export function runRules(data: DraftData): Finding[] {
   const graduation = text(content.graduationRequirements);
   if (graduation && numbers.total > 0) {
     const stated = [...graduation.matchAll(/(\d{2,3})\s*(?:credit|unit)/gi)].map((match) => Number(match[1])).filter((value) => value >= 60);
-    if (stated.length > 0 && !stated.includes(numbers.total)) {
+    for (const { path, total } of pathTotals) {
+      if (stated.length === 0 || total === 0 || stated.includes(total)) continue;
       add({
         rule: "V4",
         level: "MUST",
         section: "graduation",
         field: "graduationRequirements",
-        key: `V4:${numbers.total}`,
-        message: `The graduation requirements state ${list(stated.map((value) => `${value} units`))}, but the Course Structure adds up to ${unitsWord(numbers.total)}.`,
+        key: path.id ? `V4:${path.id}:${total}` : `V4:${total}`,
+        message: `The graduation requirements state ${list(stated.map((value) => `${value} units`))}, but ${path.name ? `the ${path.name} specialisation` : "the Course Structure"} adds up to ${unitsWord(total)}.`,
       });
     }
   }
@@ -530,17 +543,29 @@ export function runRules(data: DraftData): Finding[] {
   // Until DAP names a programme's national list there is nothing the Head
   // can do about it, so the Course Structure card says so and the checks don't.
   if (data.national?.known) {
-    const share = nationalShare(courses, groups, data.national);
-    if (share.missing.length > 0) {
-      const codes = share.missing.map((course) => course.code);
-      add({
-        rule: "N70",
-        level: "MUST",
-        section: "courses",
-        key: `N70:missing:${codes.join(",")}`,
-        message: `These national (CCMAS) core courses aren't in the programme yet: ${list(share.missing.map((course) => `${course.code} ${course.title}`))}. Add them, or ask DAP if a Babcock course already teaches one.`,
-        items: codes,
-      });
+    // DAP, December 3, 2026: every specialisation path holds the national core and the 70%.
+    for (const path of paths) {
+      const share = nationalShare(path.courses, groups, data.national);
+      if (share.missing.length > 0) {
+        const codes = share.missing.map((course) => course.code);
+        add({
+          rule: "N70",
+          level: "MUST",
+          section: "courses",
+          key: `N70:missing:${path.id ? `${path.id}:` : ""}${codes.join(",")}`,
+          message: `${pathPrefix(path)}${path.name ? "these" : "These"} national (CCMAS) core courses aren't in the programme yet: ${list(share.missing.map((course) => `${course.code} ${course.title}`))}. Add them, or ask DAP if a Babcock course already teaches one.`,
+          items: codes,
+        });
+      }
+      if (share.share !== null && share.share < NATIONAL_SHARE_MIN) {
+        add({
+          rule: "N70",
+          level: "CHECK",
+          section: "courses",
+          key: `N70:share:${path.id ? `${path.id}:` : ""}${Math.round(share.share * 100)}`,
+          message: `${pathPrefix(path)}${path.name ? "the" : "The"} programme is ${percent(share.share)} national (CCMAS) and ${percent(1 - share.share)} Babcock, counted in credit units (${share.national} of ${share.total}). NUC's rule is at least 70% national; when you submit, you'll be asked why.`,
+        });
+      }
     }
     // Decision 10 (December 2, 2026): every Babcock course shows its innovation before the programme goes to the Dean.
     const withoutInnovation = babcockCourses(courses, data.national).filter((course) => !hasInnovation(course));
@@ -553,15 +578,6 @@ export function runRules(data: DraftData): Finding[] {
         key: `INNOV:${codes.join(",")}`,
         message: `These Babcock courses need their innovation stated (a type and two to four sentences, in Course Details): ${list(codes)}.`,
         items: codes,
-      });
-    }
-    if (share.share !== null && share.share < NATIONAL_SHARE_MIN) {
-      add({
-        rule: "N70",
-        level: "CHECK",
-        section: "courses",
-        key: `N70:share:${Math.round(share.share * 100)}`,
-        message: `The programme is ${percent(share.share)} national (CCMAS) and ${percent(1 - share.share)} Babcock, counted in credit units (${share.national} of ${share.total}). NUC's rule is at least 70% national; when you submit, you'll be asked why.`,
       });
     }
   }
