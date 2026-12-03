@@ -51,6 +51,8 @@ export async function leaderPlace(submissionId: string): Promise<(LeaderPlace & 
 
 /** Which of the two records this person may change from this draft. */
 export async function leaderEditRights(user: ApiUser, submissionId: string): Promise<Record<LeaderRole, boolean>> {
+  // "View as" is read-only: the page shows the records without the controls.
+  if (user.viewAsBy) return { dean: false, hod: false };
   const place = await leaderPlace(submissionId);
   if (!place || place.archived || place.completed || !(await canViewSubmission(user, submissionId))) return { dean: false, hod: false };
   return { dean: holdsLeaderOffice(user, "dean", place), hod: holdsLeaderOffice(user, "hod", place) };
