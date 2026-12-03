@@ -29,6 +29,7 @@ import { siwesRowRefusal } from "@/lib/courses/siwes-guard";
 import { applyCourseRowDelete, planCourseRowDelete } from "@/lib/courses/delete-course-rows";
 import { titleKey, uniqueTitle } from "@/lib/courses/unique-title";
 import { formatCourseCode } from "@/lib/validation/name-format";
+import { baselineFor, carryPlan } from "@/lib/bulletin/baseline";
 
 export class SystemChangeError extends Error {
   constructor(
@@ -377,7 +378,8 @@ export async function applyRemove(user: ApiUser, filter: DraftFilter, input: Rec
 // answer, Ask DAP threads, DAP's vetting marks and observations, sign-offs,
 // snapshots) are cleared, with the texts and the course list kept in the
 // Activity Log record; then it is pre-filled again exactly as a new draft is:
-// General Education and the Course Catalogue's courses for the programme.
+// General Education and the Course Catalogue's courses for the programme, with
+// the 2023-2027 texts carried in for the Head to review (task E2).
 // Only drafts still at Departmental Drafting are reset.
 
 export function readProgrammeIds(input: Record<string, unknown>): string[] {
@@ -395,7 +397,7 @@ async function resetTargets(programmeIds: string[]) {
       status: true,
       currentPhase: true,
       programmeId: true,
-      programme: { select: { name: true, department: { select: { school: { select: { name: true } } } } } },
+      programme: { select: { name: true, code: true, department: { select: { school: { select: { name: true } } } } } },
       content: true,
       _count: {
         select: {
@@ -444,7 +446,7 @@ function footprint(draft: ResetTarget): string {
     [draft._count.signOffs, "sign-off"],
   ];
   for (const [count, noun] of others) if (count > 0) parts.push(`${count} ${noun}${count === 1 ? "" : "s"}`);
-  return `Clears ${parts.join(", ")}; then pre-filled again from the Course Catalogue and General Education`;
+  return `Clears ${parts.join(", ")}; then pre-filled again from the Course Catalogue, General Education and the 2023-2027 texts`;
 }
 
 export async function previewReset(input: Record<string, unknown>): Promise<Preview> {
@@ -510,8 +512,23 @@ export async function applyReset(user: ApiUser, input: Record<string, unknown>):
       await tx.programmeSignOff.deleteMany({ where });
       await tx.submissionSnapshot.deleteMany({ where });
       await tx.submissionContent.deleteMany({ where });
+      // The 2023-2027 texts, carried in for the Head to review, as every draft started (task E2).
+      const baseline = baselineFor(draft.programme.code);
+      const carry = baseline ? carryPlan(baseline, null) : { patch: {}, carried: [] as string[] };
       await tx.submissionContent.create({
-        data: { submissionId: draft.id, sectionA: {}, sectionB: {}, sectionC: {}, sectionD: {}, sectionE: {}, sectionF: {}, sectionG: {}, sectionH: {} },
+        data: {
+          sectionA: {},
+          sectionB: {},
+          sectionC: {},
+          sectionD: {},
+          sectionE: {},
+          sectionF: {},
+          sectionG: {},
+          sectionH: {},
+          ...carry.patch,
+          ...(carry.carried.length > 0 && { carriedFields: carry.carried }),
+          submissionId: draft.id,
+        } as Prisma.SubmissionContentUncheckedCreateInput,
       });
       await tx.submission.update({
         where: { id: draft.id },

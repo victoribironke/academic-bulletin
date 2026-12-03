@@ -191,6 +191,7 @@ describe("System-wide changes", () => {
     expect(await prisma.course.count({ where: { submissionId: ids.plainDraft, code: "ZSC 399" } })).toBe(0);
     expect(await prisma.archivedRecord.count({ where: { entityType: "COURSE_ROW", label: { contains: "ZSC 399" } } })).toBe(1);
     expect(await prisma.comment.count({ where: { submissionId: ids.plainDraft } })).toBe(0);
+    // Zsc Plain Studies has no 2023-2027 text to carry, so its texts start empty.
     expect((await prisma.submissionContent.findUniqueOrThrow({ where: { submissionId: ids.plainDraft } })).philosophy).toBeNull();
     expect((await prisma.submission.findUniqueOrThrow({ where: { id: ids.plainDraft } })).offersSiwes).toBeNull();
     // Pre-filled again: General Education, the AI course included.
