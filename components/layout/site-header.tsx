@@ -37,6 +37,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   new: "New Submission",
   bulletins: "Bulletins",
   "academic-units": "Academic Units",
+  "system-changes": "System-wide Changes",
   "master-courses": "Course Catalogue",
   staff: "Staff",
   "review-cycles": "Review Cycles",

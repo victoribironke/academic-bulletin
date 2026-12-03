@@ -38,6 +38,7 @@ const ACTIONS: Action[] = [
   { title: "Course owners", href: "/courses-we-own", words: "owned shared general education desk unowned", roles: ADMIN },
   { title: "Open the staff directory", href: "/staff", words: "people lecturers team" },
   { title: "Open academic units", href: "/academic-units", words: "schools departments programmes", roles: ADMIN },
+  { title: "System-wide changes", href: "/system-changes", words: "add remove course every draft general education bulk infuse", roles: ["SUPER_ADMIN"] },
   { title: "Review cycles and calendars", href: "/review-cycles", words: "calendar dates deadlines extension holiday", roles: ADMIN },
   { title: "Answer questions for DAP", href: "/dap-questions", words: "ask dap inbox", roles: ADMIN },
   { title: "Course change requests", href: "/course-requests", words: "course list confirm", roles: ADMIN },

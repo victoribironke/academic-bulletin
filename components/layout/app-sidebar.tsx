@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
+import { Wand2,
   Archive,
   Newspaper,
   FlaskConical,
@@ -162,6 +162,8 @@ function navFor(role: UserRole): NavGroup[] {
             { title: "Calendar & Cycles", href: "/review-cycles", icon: CalendarClock },
             { title: "People & Access", href: "/users", icon: Users },
             { title: "Academic Units", href: "/academic-units", icon: Network },
+            // DAP, December 3, 2026: one change in every open draft, previewed first.
+            { title: "System-wide Changes", href: "/system-changes", icon: Wand2 },
             { title: "Reminder Agent", href: "/agent", icon: BellRing },
             { title: "Activity Log", href: "/activity-log", icon: ScrollText },
             { title: "Archive", href: "/archive", icon: Archive },
