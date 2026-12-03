@@ -1922,6 +1922,38 @@ describe("route authorization", () => {
       { params: Promise.resolve({ id: createdBody.id }) },
     );
     expect(invalidUpdate.status).toBe(400);
+
+    // The Staff Directory saves each row whole: a row saved without an email
+    // comes back with email: null and must save again (DAP simulation, December 3).
+    const withoutEmail = await updateStaff(
+      new Request(`http://localhost/api/staff/${createdBody.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "" }),
+      }),
+      { params: Promise.resolve({ id: createdBody.id }) },
+    );
+    expect(withoutEmail.status).toBe(200);
+    const savedRow = (await withoutEmail.json()) as Record<string, unknown>;
+    expect(savedRow.email).toBeNull();
+    const savedAgain = await updateStaff(
+      new Request(`http://localhost/api/staff/${createdBody.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(savedRow),
+      }),
+      { params: Promise.resolve({ id: createdBody.id }) },
+    );
+    expect(savedAgain.status).toBe(200);
+    const withEmail = await updateStaff(
+      new Request(`http://localhost/api/staff/${createdBody.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "  directory.tester@example.edu " }),
+      }),
+      { params: Promise.resolve({ id: createdBody.id }) },
+    );
+    expect(((await withEmail.json()) as { email: string }).email).toBe("directory.tester@example.edu");
   });
 
   it("bulk imports courses with their complete learning details", async () => {

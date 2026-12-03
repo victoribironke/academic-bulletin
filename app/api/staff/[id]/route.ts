@@ -136,7 +136,14 @@ export async function PATCH(
     if (type !== undefined && !VALID_TYPES.includes(type)) {
       return NextResponse.json({ error: "Invalid staff type" }, { status: 400 });
     }
-    if (email?.trim() && !EMAIL_PATTERN.test(email.trim())) {
+    // The Staff Directory sends each row back whole on every save, so a row
+    // saved without an email comes back with email: null (DAP simulation,
+    // December 3, 2026: "Couldn't update staff" on every later save).
+    if (email !== undefined && email !== null && typeof email !== "string") {
+      return NextResponse.json({ error: "Enter a valid staff email address." }, { status: 400 });
+    }
+    const emailText = typeof email === "string" ? email.trim() : "";
+    if (emailText && !EMAIL_PATTERN.test(emailText)) {
       return NextResponse.json(
         { error: "Enter a valid staff email address." },
         { status: 400 },
@@ -200,7 +207,7 @@ export async function PATCH(
           ? toTitleCase(effectiveJobTitle)
           : null;
     }
-    if (email !== undefined) updateData.email = email.trim() || null;
+    if (email !== undefined) updateData.email = emailText || null;
     if (type !== undefined) {
       updateData.type = type;
     }
