@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
-import { checkPassportStyle } from "@/lib/images/photo-rules";
+import { readFileSync } from "node:fs";
+import { WHITE_SHARE_MIN, backgroundWhiteShare, checkPassportStyle } from "@/lib/images/photo-rules";
 
 // DAP, December 3, 2026: passport-style photos on a white background.
 const portrait = async (background: string, width = 600, height = 800) => {
@@ -31,5 +32,19 @@ describe("passport-style photo rules", () => {
   it("refuses a sideways or small photo", async () => {
     expect(await checkPassportStyle(await portrait("#ffffff", 900, 600))).toMatchObject({ ok: false, rule: "upright" });
     expect(await checkPassportStyle(await portrait("#ffffff", 300, 400))).toMatchObject({ ok: false, rule: "size" });
+  });
+});
+
+describe("DAP's example photos (public/photo-examples)", () => {
+  const share = (name: string) => backgroundWhiteShare(readFileSync(`public/photo-examples/${name}.jpg`));
+
+  it("measures the two that pass as white behind the head", async () => {
+    expect(await share("passes-1")).toBeGreaterThanOrEqual(WHITE_SHARE_MIN);
+    expect(await share("passes-2")).toBeGreaterThanOrEqual(WHITE_SHARE_MIN);
+  });
+
+  it("measures the office and night ones as not white", async () => {
+    expect(await share("refused-blinds")).toBeLessThan(WHITE_SHARE_MIN);
+    expect(await share("refused-night")).toBeLessThan(WHITE_SHARE_MIN);
   });
 });

@@ -5,7 +5,8 @@
  * photo that misses one is refused with the reason; the AI review judges the
  * rest.
  */
-import { Camera, CheckCircle2, ShieldCheck, UserRound, XCircle } from "lucide-react";
+import Image from "next/image";
+import { Camera, CheckCircle2, ShieldCheck, XCircle } from "lucide-react";
 import { PHOTO_MIN_SIDE } from "@/lib/images/photo-limits";
 
 type PhotoUploadGuidanceProps = {
@@ -22,9 +23,9 @@ const CHECKED = [
 /** Judged by the review. */
 const LOOKED_AT = [
   { title: "Face the camera", text: "Head straight, both eyes open, a neutral expression or a natural smile." },
-  { title: "Head and shoulders", text: "Your head and the top of your shoulders fill most of the photo, centred." },
+  { title: "Head and upper body", text: "Your head and upper body fill most of the photo, centred, as in the examples." },
   { title: "Even light", text: "No shadows on your face or on the wall behind you, and no flash glare." },
-  { title: "Nothing covering the face", text: "No glasses or hats. A religious or medical head covering is fine if your whole face shows." },
+  { title: "Nothing covering the face", text: "Clear glasses are fine if your eyes show, with no tint or glare. No hats or caps; a religious or medical head covering is fine if your whole face shows." },
   { title: "Recent and unedited", text: "Taken in the last six months. No filters, beauty edits, stickers or text." },
   { title: "Professional clothing", text: "Everyday professional wear. Avoid an all-white top, which disappears into the background." },
 ];
@@ -79,34 +80,67 @@ export function PhotoUploadGuidance({ compact = false }: PhotoUploadGuidanceProp
             </ol>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2" aria-label="Photo examples">
-            <div className="flex items-center gap-3 rounded-md border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900 dark:bg-emerald-950/20">
-              <div className="flex h-20 w-16 shrink-0 items-end justify-center overflow-hidden rounded border border-emerald-300 bg-white">
-                <UserRound className="size-14 translate-y-1 text-slate-700" strokeWidth={1.5} aria-hidden="true" />
-              </div>
-              <p className="text-xs">
-                <span className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                  <CheckCircle2 className="size-4" aria-hidden="true" /> Passes
-                </span>
-                One person, upright, white background, head and shoulders centred, even light.
-              </p>
-            </div>
-            <div className="flex items-center gap-3 rounded-md border border-red-200 bg-red-50/70 p-3 dark:border-red-900 dark:bg-red-950/20">
-              <div className="flex h-20 w-16 shrink-0 items-end justify-center overflow-hidden rounded border border-red-300 bg-sky-300">
-                <UserRound className="size-14 translate-y-1 text-slate-700" strokeWidth={1.5} aria-hidden="true" />
-              </div>
-              <p className="text-xs">
-                <span className="flex items-center gap-1 font-semibold text-red-700 dark:text-red-400">
-                  <XCircle className="size-4" aria-hidden="true" /> Refused
-                </span>
-                A coloured or busy background, a sideways photo, a selfie at arm&apos;s length, sunglasses, a group or a screenshot.
-              </p>
-            </div>
-          </div>
+          <PhotoExamples />
         </>
       )}
 
       <p className="text-xs text-muted-foreground">JPG, PNG or WEBP, up to 4 MB. The photo is resized and stored as a JPG.</p>
     </section>
+  );
+}
+
+/**
+ * Real photos as examples (DAP, December 3, 2026): two that pass and four that
+ * are refused, each with the reason the automatic check gives.
+ */
+const EXAMPLES = [
+  { file: "passes-1", passes: true, width: 216, height: 240, note: "White background, facing the camera, even light." },
+  { file: "passes-2", passes: true, width: 240, height: 232, note: "White background, head and shoulders, centred." },
+  { file: "refused-blinds", passes: false, width: 216, height: 240, note: "Office blinds and a window behind: the background isn't white." },
+  { file: "refused-selfie", passes: false, width: 240, height: 180, note: "A sideways selfie with a sign behind." },
+  { file: "refused-doorway", passes: false, width: 240, height: 180, note: "Sideways, standing at a door, with a sign behind." },
+  { file: "refused-night", passes: false, width: 180, height: 240, note: "A night photo with a building behind: the background isn't white." },
+] as const;
+
+function PhotoExamples() {
+  return (
+    <div className="space-y-2" aria-label="Photo examples">
+      <p className="text-xs font-semibold">Examples</p>
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {EXAMPLES.map((example) => (
+          <li
+            key={example.file}
+            className={
+              example.passes
+                ? "space-y-1.5 rounded-md border border-emerald-200 bg-emerald-50/70 p-2 dark:border-emerald-900 dark:bg-emerald-950/20"
+                : "space-y-1.5 rounded-md border border-red-200 bg-red-50/70 p-2 dark:border-red-900 dark:bg-red-950/20"
+            }
+          >
+            <div className="flex h-28 items-center justify-center overflow-hidden rounded bg-muted">
+              <Image
+                src={`/photo-examples/${example.file}.jpg`}
+                alt={example.passes ? `A photo that passes: ${example.note}` : `A photo that is refused: ${example.note}`}
+                width={example.width}
+                height={example.height}
+                className="h-full w-auto object-contain"
+              />
+            </div>
+            <p className="text-xs">
+              <span
+                className={
+                  example.passes
+                    ? "flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400"
+                    : "flex items-center gap-1 font-semibold text-red-700 dark:text-red-400"
+                }
+              >
+                {example.passes ? <CheckCircle2 className="size-3.5" aria-hidden="true" /> : <XCircle className="size-3.5" aria-hidden="true" />}
+                {example.passes ? "Passes" : "Refused"}
+              </span>
+              {example.note}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

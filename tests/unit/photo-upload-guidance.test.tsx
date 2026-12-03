@@ -16,10 +16,12 @@ describe("photo upload guidance", () => {
     expect(screen.getByText(/Checked automatically/)).toBeTruthy();
     expect(screen.getByText("1. White background")).toBeTruthy();
     expect(screen.getByText(/At least 600 by 600 pixels/)).toBeTruthy();
-    expect(screen.getByText(/No glasses or hats/)).toBeTruthy();
+    expect(screen.getByText(/Clear glasses are fine if your eyes show/)).toBeTruthy();
     expect(screen.getByText(/up to 4 MB/)).toBeTruthy();
-    expect(screen.getByText("Passes")).toBeTruthy();
-    expect(screen.getByText("Refused")).toBeTruthy();
+    // DAP's examples: two that pass, four that are refused.
+    expect(screen.getAllByText("Passes")).toHaveLength(2);
+    expect(screen.getAllByText("Refused")).toHaveLength(4);
+    expect(screen.getAllByRole("img").length).toBeGreaterThanOrEqual(6);
   });
 
   it("keeps the checked rules but hides the rest in compact lists", () => {
@@ -27,6 +29,6 @@ describe("photo upload guidance", () => {
 
     expect(screen.getByText("1. White background")).toBeTruthy();
     expect(screen.queryByText("Passes")).toBeNull();
-    expect(screen.queryByText(/No glasses or hats/)).toBeNull();
+    expect(screen.queryByText(/Clear glasses/)).toBeNull();
   });
 });
