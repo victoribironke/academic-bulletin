@@ -24,7 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { useConfirmDelete } from "@/components/shared/typed-delete-dialog";
 import type { Preview } from "@/lib/system-changes";
 
-type Unit = { id: string; name: string; departments: { id: string; name: string }[] };
+type Unit = { id: string; name: string; departments: { id: string; name: string; programmes?: { id: string; name: string }[] }[] };
 type CatalogueCourse = { id: string; code: string; title: string; units: number; level: number; semester: number | null };
 type GePreview = Preview & { computing: string[]; unmarkedComputing: string[] };
 
@@ -128,6 +128,7 @@ export default function SystemChangesPage() {
           <TabsTrigger value="general-education">General Education</TabsTrigger>
           <TabsTrigger value="add">Add a course</TabsTrigger>
           <TabsTrigger value="remove">Remove a course</TabsTrigger>
+          <TabsTrigger value="reset">Reset drafts</TabsTrigger>
         </TabsList>
         <TabsContent value="general-education">
           <GeneralEducationTool filter={filter} />
@@ -137,6 +138,9 @@ export default function SystemChangesPage() {
         </TabsContent>
         <TabsContent value="remove">
           <RemoveTool filter={filter} />
+        </TabsContent>
+        <TabsContent value="reset">
+          <ResetTool units={units} filter={filter} />
         </TabsContent>
       </Tabs>
     </div>
@@ -513,6 +517,120 @@ function RemoveTool({ filter }: { filter: Filter }) {
           )}
         </div>
         {preview && <PreviewResult preview={preview} verb="lose it" />}
+        {dialog}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ResetTool({ units, filter }: { units: Unit[]; filter: Filter }) {
+  const programmes = useMemo(
+    () =>
+      units
+        .filter((school) => !filter.schoolId || school.id === filter.schoolId)
+        .flatMap((school) => school.departments)
+        .filter((department) => !filter.departmentId || department.id === filter.departmentId)
+        .flatMap((department) => department.programmes ?? [])
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [units, filter.schoolId, filter.departmentId],
+  );
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [reason, setReason] = useState("");
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  // Q7: a reset is confirmed by typing DELETE.
+  const { confirmDelete, dialog } = useConfirmDelete();
+  const ids = [...chosen];
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Reset drafts to the starting point</CardTitle>
+        <CardDescription>
+          The draft goes back to how a new draft starts: General Education and the Course Catalogue&apos;s courses for the programme, and
+          empty texts showing the 2023-2027 wording. Its course rows go to the Archive (each can be restored), and its texts are kept in
+          the Activity Log record. Only drafts still at Departmental Drafting are reset.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="max-h-64 overflow-y-auto rounded-md border p-2">
+          {programmes.length === 0 ? (
+            <p className="p-2 text-sm text-muted-foreground">No programmes here. Choose another school or department above.</p>
+          ) : (
+            <ul className="grid gap-1 sm:grid-cols-2">
+              {programmes.map((programme) => (
+                <li key={programme.id}>
+                  <label className="flex items-center gap-2 rounded p-1 text-sm hover:bg-muted">
+                    <Checkbox
+                      checked={chosen.has(programme.id)}
+                      onCheckedChange={(value) => {
+                        setPreview(null);
+                        setChosen((current) => {
+                          const next = new Set(current);
+                          if (value === true) next.add(programme.id);
+                          else next.delete(programme.id);
+                          return next;
+                        });
+                      }}
+                    />
+                    {programme.name}
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="reset-reason">Why (kept with each draft&apos;s record)</Label>
+          <Textarea id="reset-reason" value={reason} onChange={(event) => setReason(event.target.value)} rows={2} maxLength={500} />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy !== null || ids.length === 0}
+            onClick={async () => {
+              setBusy("preview");
+              try {
+                setPreview(await send<Preview>({ action: "RESET_PREVIEW", programmeIds: ids }));
+              } finally {
+                setBusy(null);
+              }
+            }}
+          >
+            {busy === "preview" ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Eye className="mr-2 size-4" />} Preview {ids.length || ""}
+          </Button>
+          {preview && preview.change.length > 0 && (
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={busy !== null || reason.trim().length < 10}
+              onClick={async () => {
+                const confirmed = await confirmDelete({
+                  title: `Reset ${preview.change.length} draft${preview.change.length === 1 ? "" : "s"} to the starting point?`,
+                  description: "Their course rows go to the Archive, their texts and other work are cleared (kept in the Activity Log record), and each is pre-filled again.",
+                  actionLabel: "Reset drafts",
+                  items: preview.change.map((item) => item.programme),
+                });
+                if (!confirmed) return;
+                setBusy("apply");
+                try {
+                  const result = await send<{ drafts: number; skipped: string[] }>({ action: "RESET_APPLY", programmeIds: ids, reason, confirm: "DELETE" });
+                  if (result) {
+                    toast.success(`Reset ${result.drafts} draft${result.drafts === 1 ? "" : "s"} to the starting point`, {
+                      description: result.skipped.length ? `Left as they are: ${result.skipped.join(", ")}` : undefined,
+                    });
+                    setPreview(await send<Preview>({ action: "RESET_PREVIEW", programmeIds: ids }));
+                  }
+                } finally {
+                  setBusy(null);
+                }
+              }}
+            >
+              <Trash2 className="mr-2 size-4" /> Reset {preview.change.length} draft{preview.change.length === 1 ? "" : "s"}
+            </Button>
+          )}
+        </div>
+        {preview && <PreviewResult preview={preview} verb="go back to the starting point" />}
         {dialog}
       </CardContent>
     </Card>

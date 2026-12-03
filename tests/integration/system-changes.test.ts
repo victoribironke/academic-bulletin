@@ -169,6 +169,36 @@ describe("System-wide changes", () => {
     expect(again.body.unchanged[0].detail).toBe("Has it already");
   });
 
+  it("resets a draft to the starting point, its rows to the Archive and its texts in the record", async () => {
+    as(ids.super);
+    await prisma.submissionContent.upsert({
+      where: { submissionId: ids.plainDraft },
+      create: { submissionId: ids.plainDraft, philosophy: "A planted defect: too short.", sectionA: {}, sectionB: {}, sectionC: {}, sectionD: {}, sectionE: {}, sectionF: {}, sectionG: {}, sectionH: {} },
+      update: { philosophy: "A planted defect: too short." },
+    });
+    await prisma.course.create({ data: { submissionId: ids.plainDraft, code: "ZSC 399", title: "Planted Defect", units: 9, level: 300, semester: 2, status: "CORE" } });
+    await prisma.comment.create({ data: { submissionId: ids.plainDraft, authorId: ids.super, content: "A planted comment.", phase: 1 } });
+    await prisma.submission.update({ where: { id: ids.plainDraft }, data: { offersSiwes: true } });
+    const rowsBefore = await prisma.course.count({ where: { submissionId: ids.plainDraft } });
+
+    const preview = await post({ action: "RESET_PREVIEW", programmeIds: [ids.plainProgramme] });
+    expect(preview.body.change).toHaveLength(1);
+    expect(preview.body.change[0].detail).toContain(`Clears ${rowsBefore} course rows to the Archive`);
+    expect((await post({ action: "RESET_APPLY", programmeIds: [ids.plainProgramme], reason: "Clean for the real Head." })).status).toBe(400);
+    const reset = await post({ action: "RESET_APPLY", programmeIds: [ids.plainProgramme], reason: "Clean for the real Head.", confirm: "DELETE" });
+    expect(reset.body).toMatchObject({ drafts: 1, skipped: [] });
+
+    expect(await prisma.course.count({ where: { submissionId: ids.plainDraft, code: "ZSC 399" } })).toBe(0);
+    expect(await prisma.archivedRecord.count({ where: { entityType: "COURSE_ROW", label: { contains: "ZSC 399" } } })).toBe(1);
+    expect(await prisma.comment.count({ where: { submissionId: ids.plainDraft } })).toBe(0);
+    expect((await prisma.submissionContent.findUniqueOrThrow({ where: { submissionId: ids.plainDraft } })).philosophy).toBeNull();
+    expect((await prisma.submission.findUniqueOrThrow({ where: { id: ids.plainDraft } })).offersSiwes).toBeNull();
+    // Pre-filled again: General Education, the AI course included.
+    expect(await prisma.course.count({ where: { submissionId: ids.plainDraft, code: AI_COURSE.code } })).toBe(1);
+    const record = await prisma.activityLog.findFirstOrThrow({ where: { entityId: ids.plainDraft, action: "DRAFT_RESET" } });
+    expect(JSON.stringify(record.metadata)).toContain("A planted defect: too short.");
+  });
+
   it("removes a course to the Archive only with DELETE typed and a reason", async () => {
     as(ids.super);
     const preview = await post({ action: "REMOVE_PREVIEW", schoolId: ids.otherSchool, code: "zsc 201" });

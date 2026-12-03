@@ -367,3 +367,176 @@ export async function applyRemove(user: ApiUser, filter: DraftFilter, input: Rec
   });
   return { drafts: changed, skipped };
 }
+
+// ---------------------------------------------------------------------------
+// Reset drafts to the starting point (DAP, December 3, 2026)
+//
+// The draft keeps its place (same id, cycle and programme). Its course rows go
+// to the Archive, where each can be restored into it; its texts and the rest
+// of the draft's work (comments, accepted checks, elective groups, SIWES
+// answer, Ask DAP threads, DAP's vetting marks and observations, sign-offs,
+// snapshots) are cleared, with the texts and the course list kept in the
+// Activity Log record; then it is pre-filled again exactly as a new draft is:
+// General Education and the Course Catalogue's courses for the programme.
+// Only drafts still at Departmental Drafting are reset.
+
+export function readProgrammeIds(input: Record<string, unknown>): string[] {
+  const ids = Array.isArray(input.programmeIds) ? input.programmeIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0) : [];
+  if (ids.length === 0) throw new SystemChangeError("Choose the programmes whose drafts go back to the starting point.");
+  if (ids.length > 20) throw new SystemChangeError("Reset at most 20 drafts at a time.");
+  return [...new Set(ids)];
+}
+
+async function resetTargets(programmeIds: string[]) {
+  return prisma.submission.findMany({
+    where: { programmeId: { in: programmeIds }, cycle: { archivedAt: null, completedAt: null } },
+    select: {
+      id: true,
+      status: true,
+      currentPhase: true,
+      programmeId: true,
+      programme: { select: { name: true, department: { select: { school: { select: { name: true } } } } } },
+      content: true,
+      _count: {
+        select: {
+          courses: true,
+          comments: true,
+          checkAcceptances: true,
+          electiveGroups: true,
+          dapQuestions: true,
+          dapObservations: true,
+          vettingMarks: true,
+          signOffs: true,
+        },
+      },
+    },
+    orderBy: { programme: { name: "asc" } },
+  });
+}
+
+type ResetTarget = Awaited<ReturnType<typeof resetTargets>>[number];
+
+const atDrafting = (draft: ResetTarget) => draft.currentPhase === 1 && (draft.status === "DRAFT" || draft.status === "CORRECTIONS_REQUIRED");
+
+/** Texts a Head writes, by their place in the draft's content. */
+function filledTexts(content: ResetTarget["content"]): number {
+  if (!content) return 0;
+  return Object.entries(content).filter(([key, value]) => {
+    if (["id", "submissionId", "createdAt", "updatedAt"].includes(key)) return false;
+    if (typeof value === "string") return value.trim().length > 0;
+    if (Array.isArray(value)) return value.length > 0;
+    if (value && typeof value === "object") return Object.keys(value).length > 0;
+    return typeof value === "number" || value === true;
+  }).length;
+}
+
+function footprint(draft: ResetTarget): string {
+  const parts = [
+    `${draft._count.courses} course row${draft._count.courses === 1 ? "" : "s"} to the Archive`,
+    `${filledTexts(draft.content)} filled part${filledTexts(draft.content) === 1 ? "" : "s"} of the texts`,
+  ];
+  const others: [number, string][] = [
+    [draft._count.comments, "comment"],
+    [draft._count.checkAcceptances, "accepted check"],
+    [draft._count.electiveGroups, "elective group"],
+    [draft._count.dapQuestions, "Ask DAP thread"],
+    [draft._count.dapObservations + draft._count.vettingMarks, "vetting note"],
+    [draft._count.signOffs, "sign-off"],
+  ];
+  for (const [count, noun] of others) if (count > 0) parts.push(`${count} ${noun}${count === 1 ? "" : "s"}`);
+  return `Clears ${parts.join(", ")}; then pre-filled again from the Course Catalogue and General Education`;
+}
+
+export async function previewReset(input: Record<string, unknown>): Promise<Preview> {
+  const programmeIds = readProgrammeIds(input);
+  const drafts = await resetTargets(programmeIds);
+  const change: PreviewRow[] = [];
+  const unchanged: PreviewRow[] = [];
+  const row = (draft: ResetTarget, detail: string): PreviewRow => ({
+    draftId: draft.id,
+    programme: draft.programme.name,
+    school: draft.programme.department.school.name,
+    detail,
+  });
+  for (const draft of drafts) {
+    if (!atDrafting(draft)) unchanged.push(row(draft, "Past Departmental Drafting: left as it is"));
+    else change.push(row(draft, footprint(draft)));
+  }
+  return {
+    change,
+    unchanged,
+    leftAlone: [],
+    notes: ["Each course row can be restored from the Archive into its draft; the texts and the course list are kept in the Activity Log record of the reset."],
+  };
+}
+
+export async function applyReset(user: ApiUser, input: Record<string, unknown>): Promise<{ drafts: number; skipped: string[] }> {
+  const programmeIds = readProgrammeIds(input);
+  const reason = typeof input.reason === "string" ? input.reason.trim() : "";
+  if (reason.length < 10 || reason.length > 500) throw new SystemChangeError("Say why the drafts go back to the starting point, in 10 to 500 characters.");
+  const { preloadRegistryCoursesForSubmission } = await import("@/lib/courses/gst-pool");
+  const drafts = await resetTargets(programmeIds);
+  const skipped: string[] = [];
+  let reset = 0;
+  for (const draft of drafts) {
+    if (!atDrafting(draft)) {
+      skipped.push(draft.programme.name);
+      continue;
+    }
+    const courses = await prisma.course.findMany({
+      where: { submissionId: draft.id },
+      select: { id: true, code: true, title: true, units: true, level: true, semester: true, status: true },
+      orderBy: [{ level: "asc" }, { semester: "asc" }, { code: "asc" }],
+    });
+    // 1. The course rows, to the Archive, in batches the delete allows.
+    for (let start = 0; start < courses.length; start += 300) {
+      const batch = courses.slice(start, start + 300).map((course) => course.id);
+      const planned = await planCourseRowDelete(user, batch, draft.id);
+      if (!planned.ok) throw new SystemChangeError(`${draft.programme.name}'s course rows couldn't be archived.`, 409);
+      await applyCourseRowDelete(planned.plan, user.id, `Reset to the starting point: ${reason}`);
+    }
+    // 2. Everything else in the draft, with the texts kept in the record.
+    await prisma.$transaction(async (tx) => {
+      const where = { submissionId: draft.id };
+      await tx.comment.deleteMany({ where });
+      await tx.checkAcceptance.deleteMany({ where });
+      await tx.electiveGroup.deleteMany({ where });
+      await tx.courseListConfirmation.deleteMany({ where });
+      await tx.courseChangeRequest.deleteMany({ where });
+      await tx.dapQuestion.deleteMany({ where });
+      await tx.dapObservation.deleteMany({ where });
+      await tx.vettingMark.deleteMany({ where });
+      await tx.vettingReview.deleteMany({ where });
+      await tx.programmeSignOff.deleteMany({ where });
+      await tx.submissionSnapshot.deleteMany({ where });
+      await tx.submissionContent.deleteMany({ where });
+      await tx.submissionContent.create({
+        data: { submissionId: draft.id, sectionA: {}, sectionB: {}, sectionC: {}, sectionD: {}, sectionE: {}, sectionF: {}, sectionG: {}, sectionH: {} },
+      });
+      await tx.submission.update({
+        where: { id: draft.id },
+        data: { offersSiwes: null, offersSiwesAt: null, offersSiwesById: null, dismissedRegistryCourseIds: [] },
+      });
+      await recordActivity(
+        {
+          actorId: user.id,
+          action: "DRAFT_RESET",
+          entityType: "SUBMISSION",
+          entityId: draft.id,
+          description: `Reset ${draft.programme.name}'s draft to the starting point: ${reason}`,
+          metadata: {
+            reason,
+            content: JSON.parse(JSON.stringify(draft.content ?? null)),
+            courses: courses.map(({ id: _id, ...course }) => course),
+            cleared: draft._count,
+          },
+        },
+        tx,
+      );
+    });
+    // 3. Pre-filled again, as a new draft is.
+    await preloadRegistryCoursesForSubmission(draft.id);
+    reset += 1;
+  }
+  return { drafts: reset, skipped };
+}

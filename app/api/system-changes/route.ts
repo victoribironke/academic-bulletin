@@ -5,6 +5,7 @@
  *   MARK_COMPUTING                   mark the School of Computing's programmes
  *   ADD_PREVIEW / ADD_APPLY          { masterCourseId, level?, semester?, status? }
  *   REMOVE_PREVIEW / REMOVE_APPLY    { code, reason, confirm: "DELETE" }
+ *   RESET_PREVIEW / RESET_APPLY      { programmeIds, reason, confirm: "DELETE" }
  * Every apply is preceded by its preview on the page, and every draft changed is logged.
  */
 import { NextResponse } from "next/server";
@@ -15,10 +16,12 @@ import {
   applyAdd,
   applyGeneralEducation,
   applyRemove,
+  applyReset,
   markComputingProgrammes,
   previewAdd,
   previewGeneralEducation,
   previewRemove,
+  previewReset,
   readFilter,
 } from "@/lib/system-changes";
 import { couldNot } from "@/lib/messages";
@@ -52,6 +55,14 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "Type DELETE to confirm removing the course from these drafts.", code: "CONFIRMATION_REQUIRED" }, { status: 400 });
           }
           return NextResponse.json(await applyRemove(auth.user, filter, body));
+        case "RESET_PREVIEW":
+          return NextResponse.json(await previewReset(body));
+        case "RESET_APPLY":
+          // Q7: a reset is confirmed by typing DELETE.
+          if (!deleteConfirmationMatches(typeof body.confirm === "string" ? body.confirm : null)) {
+            return NextResponse.json({ error: "Type DELETE to confirm resetting these drafts.", code: "CONFIRMATION_REQUIRED" }, { status: 400 });
+          }
+          return NextResponse.json(await applyReset(auth.user, body));
         default:
           return NextResponse.json({ error: "Unknown change." }, { status: 400 });
       }

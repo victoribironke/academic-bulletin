@@ -2,6 +2,7 @@
  * Minimal Resend client (https://resend.com/docs/api-reference/emails/send-email).
  * Uses fetch directly so no extra dependency is needed.
  */
+import { activeEmailGuard, guardedEmail } from "@/lib/email/guard";
 import { EMAIL_FROM } from "@/lib/site-config";
 import { isTestSite } from "@/lib/environment";
 
@@ -65,7 +66,10 @@ export async function sendEmail(original: EmailMessage): Promise<boolean> {
   if (original.to.length === 0) return true;
 
   let message = original;
-  if (isTestSite()) {
+  // DAP, December 3, 2026: the simulation email guard holds live email for DAP's inbox.
+  const guard = isTestSite() ? null : await activeEmailGuard().catch(() => null);
+  if (guard) message = guardedEmail(original, guard, escapeHtml);
+  else if (isTestSite()) {
     const redirected = testSiteEmail(original, process.env.TEST_EMAIL_INBOX);
     if (!redirected) {
       console.warn(`[email] Test site with no TEST_EMAIL_INBOX; not sending "${original.subject}".`);

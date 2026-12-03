@@ -6,25 +6,27 @@ import { PhotoUploadGuidance } from "@/components/shared/photo-upload-guidance";
 
 afterEach(cleanup);
 
+// DAP, December 3, 2026: passport-style rules, white background enforced.
 describe("photo upload guidance", () => {
-  it("shows upload limits, portrait requirements, and visual examples", () => {
+  it("shows the checked rules, the reviewed ones, the limits and the examples", () => {
     render(<PhotoUploadGuidance />);
 
-    expect(
-      screen.getByRole("region", { name: "Photo upload requirements" }),
-    ).toBeTruthy();
-    expect(screen.getByText(/at least 300 × 400 pixels/i)).toBeTruthy();
-    expect(screen.getByText(/maximum file size: 4 mb/i)).toBeTruthy();
-    expect(screen.getByText(/resized, and compressed before storage/i)).toBeTruthy();
-    expect(screen.getByText("Acceptable example")).toBeTruthy();
-    expect(screen.getByText("Unacceptable examples")).toBeTruthy();
-    expect(screen.getByText(/group photos, blurry or dark images/i)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "How to take a photo that passes" })).toBeTruthy();
+    expect(screen.getByText("A passport-style photo, on a white background")).toBeTruthy();
+    expect(screen.getByText(/Checked automatically/)).toBeTruthy();
+    expect(screen.getByText("1. White background")).toBeTruthy();
+    expect(screen.getByText(/At least 600 by 600 pixels/)).toBeTruthy();
+    expect(screen.getByText(/No glasses or hats/)).toBeTruthy();
+    expect(screen.getByText(/up to 4 MB/)).toBeTruthy();
+    expect(screen.getByText("Passes")).toBeTruthy();
+    expect(screen.getByText("Refused")).toBeTruthy();
   });
 
-  it("keeps the requirements but hides examples in compact lists", () => {
+  it("keeps the checked rules but hides the rest in compact lists", () => {
     render(<PhotoUploadGuidance compact />);
 
-    expect(screen.getByText("Photo requirements")).toBeTruthy();
-    expect(screen.queryByText("Acceptable example")).toBeNull();
+    expect(screen.getByText("1. White background")).toBeTruthy();
+    expect(screen.queryByText("Passes")).toBeNull();
+    expect(screen.queryByText(/No glasses or hats/)).toBeNull();
   });
 });

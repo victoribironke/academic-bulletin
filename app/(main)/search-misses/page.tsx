@@ -11,6 +11,7 @@ import { Check, Loader2, Plus, X } from "lucide-react";
 import { useUser } from "@/contexts/user-context";
 import { PageHeader } from "@/components/shared/page-header";
 import { PwaSwitchCard } from "@/components/pwa/pwa-switch-card";
+import { EmailGuardCard } from "@/components/email/email-guard-card";
 import { TableCard } from "@/components/shared/table-toolbar";
 import { ErrorState, TableSkeleton } from "@/components/shared/states";
 import { DELETE_WORD, useConfirmDelete } from "@/components/shared/typed-delete-dialog";
@@ -111,6 +112,8 @@ export default function SearchMissesPage() {
         description="The installable app, and the searches people made that found nothing. Add words that mean the same so the next search finds it; nobody's name is kept with a search."
       />
       <PwaSwitchCard />
+      {/* DAP, December 3, 2026: hold live email during the simulation. */}
+      <EmailGuardCard />
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
           <div>
