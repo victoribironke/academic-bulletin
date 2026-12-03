@@ -53,7 +53,7 @@ function departmentSteps(submitOpens: string | null, coordinator = false): strin
     "Your **Home** shows **Your deadline** for Departmental Drafting, the next checkpoint and your programmes. Open a programme there or from **My Programmes**.",
     `Work through the eight sections in order: ${list(DRAFT_SECTION_TITLES)}.`,
     "Your work saves as you type, and **Saved at** with the time shows when it has. If two people change the same box, the second is asked which version to keep. If the connection drops, your changes stay on this device and are sent when you're back online.",
-    "**Course Structure** starts filled in from the 2023-2027 bulletin: check it level by level. The grey rows with a lock are the General Education block. Every student takes them, and only the General Education desk can change them; outside computing, they include BU-GST 124 Introduction to Artificial Intelligence (100 level, second semester).",
+    "**Course Structure** starts filled in from the 2023-2027 bulletin: check it level by level. The grey rows with a lock are the General Education block. Every student takes them, and only the General Education desk can change them; outside computing, they include BU-GST 124 Innovating with AI (100 level, second semester).",
     SIWES_STEP,
     NATIONAL_STEP,
     INNOVATION_STEP,

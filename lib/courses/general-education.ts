@@ -31,7 +31,7 @@ export const AI_COURSE: GeneralEducationCourse = {
   level: 100,
   semester: 2,
   code: "BU-GST 124",
-  title: "Introduction to Artificial Intelligence",
+  title: "Innovating with AI",
   units: 2,
   notForComputing: true,
 };

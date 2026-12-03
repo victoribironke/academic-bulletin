@@ -819,7 +819,7 @@ export default function AcademicUnitsPage() {
                 <div className="space-y-1">
                   <Label htmlFor="programme-computing">Computing programme</Label>
                   <p className="text-xs text-muted-foreground">
-                    Its students don&apos;t take BU-GST 124 Introduction to Artificial Intelligence, which every other
+                    Its students don&apos;t take BU-GST 124 Innovating with AI, which every other
                     programme&apos;s students take in 100 level, second semester.
                   </p>
                 </div>

@@ -23,7 +23,7 @@ describe("the General Education block (section 6.1)", () => {
   it("gives every programme but a computing one the AI course, 100 level second semester (December 2, 2026)", () => {
     const ai = (computing: boolean) =>
       generalEducationBlockFor(programmeLevels(4), null, { computing }).find((course) => course.code === "BU-GST 124");
-    expect(ai(false)).toMatchObject({ level: 100, semester: 2, units: 2, title: "Introduction to Artificial Intelligence" });
+    expect(ai(false)).toMatchObject({ level: 100, semester: 2, units: 2, title: "Innovating with AI" });
     expect(ai(true)).toBeUndefined();
     expect(generalEducationBlockFor(programmeLevels(4), null, { computing: true })).toHaveLength(28);
   });
