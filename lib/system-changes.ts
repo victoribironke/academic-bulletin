@@ -9,6 +9,8 @@
  * - Add a Course Catalogue course to drafts.
  * - Remove a course from drafts: the rows go to the Archive with their
  *   descriptions, where they can be restored.
+ * - Reset chosen drafts to the starting point.
+ * - Remove an archived test cycle for good, with its drafts.
  *
  * The drafts are those of cycles not archived and not declared complete,
  * narrowed to a school or department if asked. DAP's test records (Nursing
@@ -556,4 +558,167 @@ export async function applyReset(user: ApiUser, input: Record<string, unknown>):
     reset += 1;
   }
   return { drafts: reset, skipped };
+}
+
+// ---------------------------------------------------------------------------
+// Remove a test cycle (DAP, December 3, 2026)
+//
+// A review cycle marked as a test and already archived is removed for good:
+// every draft in it with everything under each draft (course rows, texts,
+// comments, sign-offs and the workflow ledger), the course rows from those
+// drafts held in the Archive, and the Activity Log entries about the cycle,
+// its drafts and their rows. One Activity Log entry records the removal and
+// keeps a copy of those entries. Only a database backup brings it back. Once
+// it is gone, accounts whose only work was in it can be deleted on People and
+// access. Open cycles, and cycles not marked as tests, are refused.
+
+export type TestCycleSummary = {
+  id: string;
+  name: string;
+  archivedAt: string | null;
+  drafts: number;
+  byStatus: Record<string, number>;
+  programmes: string[];
+  courses: number;
+  comments: number;
+  ledger: number;
+  logEntries: number;
+  archivedRows: number;
+  /** Everyone whose work is in it: comments, workflow steps and log entries. */
+  people: string[];
+};
+
+const personName = (person: { firstName: string; lastName: string } | null) => (person ? `${person.firstName} ${person.lastName}`.trim() : null);
+
+async function testCycleFootprint(cycleId: string) {
+  const drafts = await prisma.submission.findMany({
+    where: { cycleId },
+    select: { id: true, status: true, programme: { select: { name: true } } },
+    orderBy: { programme: { name: "asc" } },
+  });
+  const draftIds = drafts.map((draft) => draft.id);
+  const courseIds = draftIds.length
+    ? (await prisma.course.findMany({ where: { submissionId: { in: draftIds } }, select: { id: true } })).map((course) => course.id)
+    : [];
+  const [comments, ledger, log, archivedRows] = await Promise.all([
+    prisma.comment.findMany({ where: { submissionId: { in: draftIds } }, select: { author: { select: { firstName: true, lastName: true } } } }),
+    prisma.phaseTransition.findMany({ where: { submissionId: { in: draftIds } }, select: { performedBy: { select: { firstName: true, lastName: true } } } }),
+    prisma.activityLog.findMany({
+      where: { entityId: { in: [cycleId, ...draftIds, ...courseIds] } },
+      select: {
+        id: true,
+        action: true,
+        entityType: true,
+        entityId: true,
+        description: true,
+        createdAt: true,
+        actor: { select: { firstName: true, lastName: true } },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+    draftIds.length
+      ? prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "archived_records" WHERE "entityType" = 'COURSE_ROW' AND "data"->>'submissionId' = ANY(${draftIds}::text[])`
+      : Promise.resolve([] as { id: string }[]),
+  ]);
+  const people = new Set<string>();
+  for (const name of [
+    ...comments.map((comment) => personName(comment.author)),
+    ...ledger.map((step) => personName(step.performedBy)),
+    ...log.map((entry) => personName(entry.actor)),
+  ]) {
+    if (name) people.add(name);
+  }
+  return { drafts, courseCount: courseIds.length, comments: comments.length, ledger: ledger.length, log, archivedRowIds: archivedRows.map((row) => row.id), people: [...people].sort() };
+}
+
+function summarise(cycle: { id: string; name: string; archivedAt: Date | null }, footprint: Awaited<ReturnType<typeof testCycleFootprint>>): TestCycleSummary {
+  return {
+    id: cycle.id,
+    name: cycle.name,
+    archivedAt: cycle.archivedAt ? cycle.archivedAt.toISOString() : null,
+    drafts: footprint.drafts.length,
+    byStatus: footprint.drafts.reduce<Record<string, number>>((counts, draft) => {
+      counts[draft.status] = (counts[draft.status] ?? 0) + 1;
+      return counts;
+    }, {}),
+    programmes: footprint.drafts.map((draft) => draft.programme.name),
+    courses: footprint.courseCount,
+    comments: footprint.comments,
+    ledger: footprint.ledger,
+    logEntries: footprint.log.length,
+    archivedRows: footprint.archivedRowIds.length,
+    people: footprint.people,
+  };
+}
+
+/** Archived test cycles, each with what removing it takes away. */
+export async function previewTestCycles(): Promise<{ cycles: TestCycleSummary[] }> {
+  const cycles = await prisma.reviewCycle.findMany({
+    where: { isTest: true, archivedAt: { not: null } },
+    select: { id: true, name: true, archivedAt: true },
+    orderBy: { startedAt: "asc" },
+  });
+  const summaries: TestCycleSummary[] = [];
+  for (const cycle of cycles) summaries.push(summarise(cycle, await testCycleFootprint(cycle.id)));
+  return { cycles: summaries };
+}
+
+export async function applyRemoveTestCycle(user: ApiUser, input: Record<string, unknown>): Promise<TestCycleSummary> {
+  const cycleId = typeof input.cycleId === "string" ? input.cycleId.trim() : "";
+  const reason = typeof input.reason === "string" ? input.reason.trim() : "";
+  if (reason.length < 10 || reason.length > 500) throw new SystemChangeError("Say why the test cycle goes, in 10 to 500 characters.");
+  const cycle = cycleId
+    ? await prisma.reviewCycle.findUnique({ where: { id: cycleId }, select: { id: true, name: true, isTest: true, isActive: true, archivedAt: true, startedAt: true, closedAt: true } })
+    : null;
+  if (!cycle) throw new SystemChangeError("That review cycle wasn't found.", 404);
+  if (!cycle.isTest || !cycle.archivedAt || cycle.isActive) {
+    throw new SystemChangeError("Only a review cycle marked as a test and already archived can be removed this way.", 409);
+  }
+  const footprint = await testCycleFootprint(cycle.id);
+  const summary = summarise(cycle, footprint);
+  await prisma.$transaction(
+    async (tx) => {
+      // The workflow ledger refuses deletes; removing a test cycle is a
+      // deliberate repair (prisma/migrations/20261105140100_ledger_guards).
+      await tx.$executeRaw`SET LOCAL app.ledger_maintenance = 'on'`;
+      if (footprint.archivedRowIds.length) await tx.archivedRecord.deleteMany({ where: { id: { in: footprint.archivedRowIds } } });
+      if (footprint.log.length) await tx.activityLog.deleteMany({ where: { id: { in: footprint.log.map((entry) => entry.id) } } });
+      await tx.submission.deleteMany({ where: { cycleId: cycle.id } });
+      await tx.reviewCycle.delete({ where: { id: cycle.id } });
+      await recordActivity(
+        {
+          actorId: user.id,
+          action: "TEST_CYCLE_REMOVED",
+          entityType: "REVIEW_CYCLE",
+          entityId: cycle.id,
+          description: `Removed the test cycle ${cycle.name} with its ${summary.drafts} draft${summary.drafts === 1 ? "" : "s"}: ${reason}`,
+          metadata: {
+            reason,
+            cycle: { name: cycle.name, startedAt: cycle.startedAt.toISOString(), closedAt: cycle.closedAt?.toISOString() ?? null, archivedAt: summary.archivedAt },
+            drafts: footprint.drafts.map((draft) => ({ programme: draft.programme.name, status: draft.status })),
+            removed: {
+              courses: summary.courses,
+              comments: summary.comments,
+              ledger: summary.ledger,
+              logEntries: summary.logEntries,
+              archivedRows: summary.archivedRows,
+            },
+            people: summary.people,
+            // The log entries removed with it, kept here as they were.
+            log: footprint.log.map((entry) => ({
+              action: entry.action,
+              entityType: entry.entityType,
+              entityId: entry.entityId,
+              description: entry.description,
+              by: personName(entry.actor),
+              at: entry.createdAt.toISOString(),
+            })),
+          },
+        },
+        tx,
+      );
+    },
+    { maxWait: 10_000, timeout: 55_000 },
+  );
+  return summary;
 }

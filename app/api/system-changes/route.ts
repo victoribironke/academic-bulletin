@@ -6,6 +6,7 @@
  *   ADD_PREVIEW / ADD_APPLY          { masterCourseId, level?, semester?, status? }
  *   REMOVE_PREVIEW / REMOVE_APPLY    { code, reason, confirm: "DELETE" }
  *   RESET_PREVIEW / RESET_APPLY      { programmeIds, reason, confirm: "DELETE" }
+ *   TEST_CYCLE_PREVIEW / TEST_CYCLE_APPLY  { cycleId, reason, confirm: "DELETE" }
  * Every apply is preceded by its preview on the page, and every draft changed is logged.
  */
 import { NextResponse } from "next/server";
@@ -16,12 +17,14 @@ import {
   applyAdd,
   applyGeneralEducation,
   applyRemove,
+  applyRemoveTestCycle,
   applyReset,
   markComputingProgrammes,
   previewAdd,
   previewGeneralEducation,
   previewRemove,
   previewReset,
+  previewTestCycles,
   readFilter,
 } from "@/lib/system-changes";
 import { couldNot } from "@/lib/messages";
@@ -63,6 +66,14 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "Type DELETE to confirm resetting these drafts.", code: "CONFIRMATION_REQUIRED" }, { status: 400 });
           }
           return NextResponse.json(await applyReset(auth.user, body));
+        case "TEST_CYCLE_PREVIEW":
+          return NextResponse.json(await previewTestCycles());
+        case "TEST_CYCLE_APPLY":
+          // Q7: removing a test cycle is confirmed by typing DELETE.
+          if (!deleteConfirmationMatches(typeof body.confirm === "string" ? body.confirm : null)) {
+            return NextResponse.json({ error: "Type DELETE to confirm removing this test cycle.", code: "CONFIRMATION_REQUIRED" }, { status: 400 });
+          }
+          return NextResponse.json(await applyRemoveTestCycle(auth.user, body));
         default:
           return NextResponse.json({ error: "Unknown change." }, { status: 400 });
       }

@@ -4,7 +4,8 @@
  * System-wide changes (DAP, December 3, 2026; lib/system-changes.ts): the
  * Super Administrator brings General Education up to date, adds a Course
  * Catalogue course, or removes a course, in every open draft at once. Each
- * change is previewed first: which drafts change, which don't and why.
+ * change is previewed first: which drafts change, which don't and why. Drafts
+ * can be reset to the starting point, and an archived test cycle removed.
  */
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -22,7 +23,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useConfirmDelete } from "@/components/shared/typed-delete-dialog";
-import type { Preview } from "@/lib/system-changes";
+import { formatDate } from "@/lib/dates/format";
+import type { Preview, TestCycleSummary } from "@/lib/system-changes";
 
 type Unit = { id: string; name: string; departments: { id: string; name: string; programmes?: { id: string; name: string }[] }[] };
 type CatalogueCourse = { id: string; code: string; title: string; units: number; level: number; semester: number | null };
@@ -129,6 +131,7 @@ export default function SystemChangesPage() {
           <TabsTrigger value="add">Add a course</TabsTrigger>
           <TabsTrigger value="remove">Remove a course</TabsTrigger>
           <TabsTrigger value="reset">Reset drafts</TabsTrigger>
+          <TabsTrigger value="test-cycles">Test cycles</TabsTrigger>
         </TabsList>
         <TabsContent value="general-education">
           <GeneralEducationTool filter={filter} />
@@ -141,6 +144,9 @@ export default function SystemChangesPage() {
         </TabsContent>
         <TabsContent value="reset">
           <ResetTool units={units} filter={filter} />
+        </TabsContent>
+        <TabsContent value="test-cycles">
+          <TestCycleTool />
         </TabsContent>
       </Tabs>
     </div>
@@ -631,6 +637,118 @@ function ResetTool({ units, filter }: { units: Unit[]; filter: Filter }) {
           )}
         </div>
         {preview && <PreviewResult preview={preview} verb="go back to the starting point" />}
+        {dialog}
+      </CardContent>
+    </Card>
+  );
+}
+
+const STATUS_WORDS: Record<string, string> = {
+  DRAFT: "in draft",
+  IN_REVIEW: "in review",
+  CORRECTIONS_REQUIRED: "with corrections required",
+  APPROVED: "approved",
+  REJECTED: "rejected",
+};
+
+function TestCycleTool() {
+  const [cycles, setCycles] = useState<TestCycleSummary[] | null>(null);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  // Q7: removing a test cycle is confirmed by typing DELETE.
+  const { confirmDelete, dialog } = useConfirmDelete();
+  const load = async () => {
+    const result = await send<{ cycles: TestCycleSummary[] }>({ action: "TEST_CYCLE_PREVIEW" });
+    setCycles(result?.cycles ?? []);
+  };
+  useEffect(() => {
+    send<{ cycles: TestCycleSummary[] }>({ action: "TEST_CYCLE_PREVIEW" }).then((result) => setCycles(result?.cycles ?? []));
+  }, []);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Remove an archived test cycle</CardTitle>
+        <CardDescription>
+          A review cycle marked as a test and already archived goes for good, with every draft in it: course rows, texts, comments,
+          sign-offs and workflow history, the course rows from it in the Archive, and the Activity Log entries about it. One Activity
+          Log entry records the removal and keeps a copy of those entries. Only a database backup brings it back, so take one first.
+          The school and department above don&apos;t apply here.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {cycles === null ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" /> Looking for archived test cycles
+          </p>
+        ) : cycles.length === 0 ? (
+          <p className="text-sm text-muted-foreground">There are no archived test cycles.</p>
+        ) : (
+          cycles.map((cycle) => {
+            const reason = reasons[cycle.id] ?? "";
+            const statuses = Object.entries(cycle.byStatus)
+              .map(([status, count]) => `${count} ${STATUS_WORDS[status] ?? status.toLowerCase()}`)
+              .join(", ");
+            return (
+              <div key={cycle.id} className="space-y-3 rounded-md border p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{cycle.name}</span>
+                  <Badge variant="secondary">Test</Badge>
+                  {cycle.archivedAt && <span className="text-sm text-muted-foreground">Archived {formatDate(cycle.archivedAt)}</span>}
+                </div>
+                <ul className="list-disc space-y-1 pl-5 text-sm">
+                  <li>
+                    {cycle.drafts} draft{cycle.drafts === 1 ? "" : "s"}
+                    {statuses ? ` (${statuses})` : ""}, with {cycle.courses} course row{cycle.courses === 1 ? "" : "s"}
+                  </li>
+                  <li>
+                    {cycle.comments} comment{cycle.comments === 1 ? "" : "s"}, {cycle.ledger} workflow step{cycle.ledger === 1 ? "" : "s"},{" "}
+                    {cycle.logEntries} Activity Log entr{cycle.logEntries === 1 ? "y" : "ies"}, {cycle.archivedRows} course row
+                    {cycle.archivedRows === 1 ? "" : "s"} in the Archive
+                  </li>
+                  {cycle.people.length > 0 && <li>Work in it by: {cycle.people.join(", ")}</li>}
+                </ul>
+                <div className="space-y-1.5">
+                  <Label htmlFor={`test-cycle-reason-${cycle.id}`}>Why it goes (kept in the Activity Log record)</Label>
+                  <Textarea
+                    id={`test-cycle-reason-${cycle.id}`}
+                    value={reason}
+                    onChange={(event) => setReasons((current) => ({ ...current, [cycle.id]: event.target.value }))}
+                    rows={2}
+                    maxLength={500}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={busy !== null || reason.trim().length < 10}
+                  onClick={async () => {
+                    const confirmed = await confirmDelete({
+                      title: `Remove the test cycle ${cycle.name} for good?`,
+                      description: `Its ${cycle.drafts} draft${cycle.drafts === 1 ? "" : "s"} and everything in them are deleted. This can't be undone except by restoring a database backup.`,
+                      actionLabel: "Remove the test cycle",
+                      items: cycle.programmes,
+                    });
+                    if (!confirmed) return;
+                    setBusy(cycle.id);
+                    try {
+                      const result = await send<TestCycleSummary>({ action: "TEST_CYCLE_APPLY", cycleId: cycle.id, reason, confirm: "DELETE" });
+                      if (result) {
+                        toast.success(`Removed ${result.name}`, {
+                          description: `${result.drafts} draft${result.drafts === 1 ? "" : "s"} deleted; the removal is in the Activity Log.`,
+                        });
+                        await load();
+                      }
+                    } finally {
+                      setBusy(null);
+                    }
+                  }}
+                >
+                  {busy === cycle.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Trash2 className="mr-2 size-4" />} Remove this test cycle
+                </Button>
+              </div>
+            );
+          })
+        )}
         {dialog}
       </CardContent>
     </Card>
