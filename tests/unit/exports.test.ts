@@ -137,7 +137,7 @@ describe("bulletin exports", () => {
         programmes: [
           {
             ...withRules.programmes[0],
-            leaders: { dean: { title: "Prof.", name: "Ada Dean", imageUrl: null }, hod: { title: "Dr.", name: "Bo Head", imageUrl: null } },
+            leaders: { dean: { title: "Prof.", name: "Ada Dean", imageUrl: null, capacity: "SUBSTANTIVE" }, hod: { title: "Dr.", name: "Bo Head", imageUrl: null, capacity: "ACTING" } },
           },
         ],
       }),
@@ -145,6 +145,8 @@ describe("bulletin exports", () => {
     expect(withLeaders).toContain("Prof. Ada Dean");
     expect(withLeaders).toContain("Dr. Bo Head");
     expect(withLeaders.indexOf("Prof. Ada Dean")).toBeLessThan(withLeaders.indexOf("Head of Department"));
+    // DAP, December 3, 2026: an acting appointment prints as such.
+    expect(withLeaders).toContain("Acting Head of Department");
     expect((await generateBulletinPdf(withRules)).subarray(0, 4).toString()).toBe("%PDF");
   });
 

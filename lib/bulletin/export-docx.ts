@@ -24,7 +24,7 @@ import {
   WidthType,
 } from "docx";
 import { courseSemesterLabel, courseSemesterOrder } from "@/lib/courses/course-rules";
-import { LEADER_ROLE_LABEL, leaderName } from "@/lib/leaders";
+import { leaderName, leaderRoleLabel } from "@/lib/leaders";
 import { CREDIT_SUMMARY_HEADERS, OUTCOMES_LEAD, courseHeading, creditSummaryRows, graduationNumbersLine, programmeCreditSummary } from "@/lib/bulletin/course-layout";
 import type {
   BulletinCourse,
@@ -337,14 +337,14 @@ function leaderElements(programme: BulletinProgramme, photos: Map<string, Embedd
               data: photo.data,
               type: photo.type,
               transformation: { width: 96, height: 120 },
-              altText: { title: printed ?? LEADER_ROLE_LABEL[role], description: `Portrait of the ${LEADER_ROLE_LABEL[role]}`, name: role },
+              altText: { title: printed ?? leaderRoleLabel(role, leader), description: `Portrait of the ${leaderRoleLabel(role, leader)}`, name: role },
             }),
           ],
         }),
       );
     }
     if (printed) elements.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 0 }, children: [new TextRun({ text: printed, bold: true, color: NAVY })] }));
-    elements.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new TextRun({ text: LEADER_ROLE_LABEL[role], color: TEXT })] }));
+    elements.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new TextRun({ text: leaderRoleLabel(role, leader), color: TEXT })] }));
   }
   return elements;
 }

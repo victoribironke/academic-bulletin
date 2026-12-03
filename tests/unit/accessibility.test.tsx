@@ -126,7 +126,7 @@ describe("accessibility of the R2 screens (U5)", () => {
         <LeaderDetails
           submissionId="d1"
           role="dean"
-          leader={{ title: "Prof.", name: "Ada Dean", imageUrl: null }}
+          leader={{ title: "Prof.", name: "Ada Dean", imageUrl: null, capacity: "SUBSTANTIVE" }}
           place="School of Practice"
           canEdit
           onSaved={() => undefined}

@@ -59,7 +59,7 @@ export interface Submission {
     minimumDuration?: string;
     graduationRequirements?: string;
     minimumCGPA?: number;
-    totalUnits?: number;
+    totalUnits?: number | null;
     sectionA?: { content?: string };
     sectionB?: { content?: string };
     sectionC?: { content?: string };

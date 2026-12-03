@@ -9,7 +9,7 @@ import {
 import prisma from "@/lib/prisma";
 import { canAccessDepartment, requireApiUser } from "@/lib/api-auth";
 import {
-  staffDuplicateKey,
+  staffDuplicateKeys,
   validateStaffImportRows,
 } from "@/lib/imports/staff";
 import { toTitleCase } from "@/lib/validation/name-format";
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       where: { departmentId },
       select: { email: true, surname: true, firstName: true, middleName: true },
     });
-    const validated = validateStaffImportRows(rows, existing.map(staffDuplicateKey));
+    const validated = validateStaffImportRows(rows, existing.flatMap(staffDuplicateKeys));
     const invalid = validated.filter((row) => row.errors.length > 0 || !row.data);
     if (invalid.length > 0) {
       return NextResponse.json(

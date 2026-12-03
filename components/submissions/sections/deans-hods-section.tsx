@@ -20,7 +20,8 @@ export type DeansHodsSectionProps = {
   imageVerificationFeedback: ImageVerificationFeedback | null;
   setImageVerificationFeedback: Dispatch<SetStateAction<ImageVerificationFeedback | null>>;
   deanImageUrl: string;
-  canEdit: boolean;
+  /** DAP, December 3, 2026: each record by its office's holder, Academic Planning or the Super Administrator. */
+  canEdit: { dean: boolean; hod: boolean };
   deanFileRef: RefObject<HTMLInputElement | null>;
   uploadRoleImage: (role: "dean" | "hod", file: File) => Promise<void>;
   uploadingDean: boolean;
@@ -88,7 +89,7 @@ export function DeansHodsSection({ imageVerificationFeedback, setImageVerificati
                             <Camera className="h-6 w-6 text-muted-foreground" />
                           </div>
                         )}
-                        {canEdit && (
+                        {canEdit.dean && (
                           <div className="flex flex-col gap-2">
                             <input
                               ref={deanFileRef}
@@ -132,12 +133,12 @@ export function DeansHodsSection({ imageVerificationFeedback, setImageVerificati
 
                     {leaders && (
                       <LeaderDetails
-                        key={`dean|${leaders.dean.title}|${leaders.dean.name}`}
+                        key={`dean|${leaders.dean.title}|${leaders.dean.name}|${leaders.dean.capacity}`}
                         submissionId={submission.id}
                         role="dean"
                         leader={leaders.dean}
                         place={leaderPlaces?.school ?? "the school"}
-                        canEdit={canEdit}
+                        canEdit={canEdit.dean}
                         onSaved={applyLeaders}
                       />
                     )}
@@ -159,7 +160,7 @@ export function DeansHodsSection({ imageVerificationFeedback, setImageVerificati
                             <Camera className="h-6 w-6 text-muted-foreground" />
                           </div>
                         )}
-                        {canEdit && (
+                        {canEdit.hod && (
                           <div className="flex flex-col gap-2">
                             <input
                               ref={hodFileRef}
@@ -204,12 +205,12 @@ export function DeansHodsSection({ imageVerificationFeedback, setImageVerificati
                     </div>
                     {leaders && (
                       <LeaderDetails
-                        key={`hod|${leaders.hod.title}|${leaders.hod.name}`}
+                        key={`hod|${leaders.hod.title}|${leaders.hod.name}|${leaders.hod.capacity}`}
                         submissionId={submission.id}
                         role="hod"
                         leader={leaders.hod}
                         place={leaderPlaces?.department ?? "the department"}
-                        canEdit={canEdit}
+                        canEdit={canEdit.hod}
                         onSaved={applyLeaders}
                       />
                     )}

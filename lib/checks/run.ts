@@ -14,6 +14,7 @@ import { getCourseGraceBlockers } from "@/lib/courses/grace-compliance";
 import { generalEducationBlockFor, isGeneralEducationCourse, programmeLevels } from "@/lib/courses/general-education";
 import { legacyReadinessIssues } from "@/lib/submissions/submit-readiness";
 import { resolveLeaders } from "@/lib/leaders";
+import { copiedRequirements } from "@/lib/checks/copied-text";
 import { type DraftData, type Finding, POLICY, type SectionKey, runRules } from "@/lib/checks/rules";
 
 export type CheckResult = Finding & {
@@ -48,6 +49,7 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
       id: true,
       currentPhase: true,
       programmeId: true,
+      cycleId: true,
       offersSiwes: true,
       programme: {
         select: {
@@ -63,7 +65,8 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
               hodTitle: true,
               hodName: true,
               hodImageUrl: true,
-              school: { select: { deanTitle: true, deanName: true, deanImageUrl: true } },
+              hodCapacity: true,
+              school: { select: { deanTitle: true, deanName: true, deanImageUrl: true, deanCapacity: true } },
             },
           },
         },
@@ -97,7 +100,7 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
   const departmentId = draft.programme.departmentId;
   const place = programmePlace(draft.programme);
   const unlinked = draft.courses.filter((course) => !course.masterCourseId).map((course) => course.code);
-  const [staff, confirmed, blockers, registryMatches, nationalLinks] = await Promise.all([
+  const [staff, confirmed, blockers, registryMatches, nationalLinks, otherDepartments] = await Promise.all([
     prisma.staff.findMany({
       where: { departmentId, isActive: true },
       select: { type: true, academicRank: true, highestQualification: true, customJobTitle: true, firstName: true, surname: true },
@@ -118,6 +121,16 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
         course: { select: { code: true, title: true, units: true, level: true } },
       },
     }),
+    // DAP, December 3, 2026: the requirements of programmes in other departments, this cycle.
+    draft.cycleId
+      ? prisma.submission.findMany({
+          where: { cycleId: draft.cycleId, id: { not: draft.id }, programme: { departmentId: { not: departmentId } } },
+          select: {
+            programme: { select: { name: true, department: { select: { name: true } } } },
+            content: { select: { utmeRequirements: true, directEntryRequirements: true, transferRequirements: true, graduationRequirements: true } },
+          },
+        })
+      : Promise.resolve([]),
   ]);
   const known = new Set(registryMatches.map((row) => courseCodeKey(row.code)));
   // The General Education block is set by the app itself (section 6.1), so its codes are always known.
@@ -197,10 +210,10 @@ export async function loadDraftData(submissionId: string): Promise<DraftData> {
         core: link.isCore,
       })),
     },
-    leaders: resolveLeaders(
-      draft.programme.department.school,
-      draft.programme.department,
-      (draft.content as { programmeInfo?: unknown } | null)?.programmeInfo,
+    leaders: resolveLeaders(draft.programme.department.school, draft.programme.department),
+    copiedRequirements: copiedRequirements(
+      draft.content as Record<string, unknown> | null,
+      otherDepartments.map((other) => ({ programme: other.programme.name, department: other.programme.department.name, content: other.content })),
     ),
   };
 }

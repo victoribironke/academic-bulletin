@@ -49,7 +49,7 @@ import { BulkImportDialog } from "@/components/imports/bulk-import-dialog";
 import {
   STAFF_TEMPLATE_COLUMNS,
   STAFF_TEMPLATE_EXAMPLES,
-  staffDuplicateKey,
+  staffDuplicateKeys,
   validateStaffImportRows,
   type StaffImportData,
 } from "@/lib/imports/staff";
@@ -750,7 +750,7 @@ export default function StaffPage() {
             rows,
             staff
               .filter((member) => member.departmentId === importDepartmentId)
-              .map(staffDuplicateKey),
+              .flatMap(staffDuplicateKeys),
           )
         }
         onImport={async (rows) => {

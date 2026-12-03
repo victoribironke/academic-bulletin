@@ -258,6 +258,8 @@ export default function SubmissionDetailPage({
   const [leaders, setLeaders] = useState<Leaders | null>(null);
   const leadersRef = useRef<Leaders | null>(null);
   const [leaderPlaces, setLeaderPlaces] = useState<{ school: string; department: string } | null>(null);
+  // DAP, December 3, 2026: who may change the Dean's and the Head's records.
+  const [leaderCanEdit, setLeaderCanEdit] = useState<{ dean: boolean; hod: boolean }>({ dean: false, hod: false });
   const applyLeaders = useCallback((next: Leaders) => {
     leadersRef.current = next;
     setLeaders(next);
@@ -273,6 +275,7 @@ export default function SubmissionDetailPage({
         if (cancelled || !data) return;
         applyLeaders(data.leaders);
         setLeaderPlaces({ school: data.school, department: data.department });
+        if (data.canEdit) setLeaderCanEdit(data.canEdit);
       })
       .catch(() => undefined);
     return () => {
@@ -286,8 +289,9 @@ export default function SubmissionDetailPage({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ role, imageUrl }),
       }).catch(() => null);
-      if (res?.ok) applyLeaders((await res.json()).leaders);
-      else toast.error("Couldn't keep the photo for the other programmes", { description: "It is still saved on this programme." });
+      const body = res ? await res.json().catch(() => ({})) : {};
+      if (res?.ok) applyLeaders(body.leaders);
+      else toast.error("Couldn't save the photo", { description: body.error ?? "Check your connection and try again." });
     },
     [id, applyLeaders],
   );
@@ -303,7 +307,8 @@ export default function SubmissionDetailPage({
   const [minimumDuration, setMinimumDuration] = useState("");
   const [graduationRequirements, setGraduationRequirements] = useState("");
   const [minimumCGPA, setMinimumCGPA] = useState<number>(UNIVERSITY_MINIMUM_CGPA);
-  const [totalUnits, setTotalUnits] = useState<number>(154);
+  // DAP, December 3, 2026: no assumed total; the Head states it (V1 compares it with the Course Structure).
+  const [totalUnits, setTotalUnits] = useState<number | null>(null);
   const [regulations, setRegulations] = useState("");
   const [summaryOfChanges, setSummaryOfChanges] = useState("");
   // E3: a drafted Summary of Changes reloads the editor with it.
@@ -510,7 +515,7 @@ export default function SubmissionDetailPage({
     setMinimumDuration(src.minimumDuration ?? data.content?.minimumDuration ?? "");
     setGraduationRequirements(src.graduationRequirements ?? data.content?.graduationRequirements ?? "");
     setMinimumCGPA(src.minimumCGPA ?? data.content?.minimumCGPA ?? UNIVERSITY_MINIMUM_CGPA);
-    setTotalUnits(src.totalUnits ?? data.content?.totalUnits ?? 154);
+    setTotalUnits(src.totalUnits ?? data.content?.totalUnits ?? null);
     setRegulations(src.sectionF?.content ?? data.content?.sectionF?.content ?? "");
     setSummaryOfChanges(src.sectionG?.content ?? data.content?.sectionG?.content ?? "");
 
@@ -575,8 +580,7 @@ export default function SubmissionDetailPage({
       if (res.ok) {
         const data = await res.json();
         setUrl(data.imageUrl);
-        setHasChanges(true);
-        // E4: one photo for every programme in the school or department.
+        // E4: one photo, on the school's or department's record, for every programme there.
         void saveLeaderPhoto(role, data.imageUrl);
         setImageVerificationFeedback({
           role,
@@ -615,11 +619,11 @@ export default function SubmissionDetailPage({
     philosophyWordCount >= 150 && philosophyWordCount <= 250;
 
   const buildContentPayload = useCallback(() => ({
-    programmeInfo: {
-      ...submission?.content?.programmeInfo,
-      deanImageUrl,
-      hodImageUrl,
-    },
+    // DAP, December 3, 2026: the Dean's and Head's photos live only on the
+    // school's and department's records, so the draft's old copies are dropped.
+    programmeInfo: Object.fromEntries(
+      Object.entries((submission?.content?.programmeInfo ?? {}) as Record<string, unknown>).filter(([key]) => key !== "deanImageUrl" && key !== "hodImageUrl"),
+    ),
     philosophy,
     philosophyGracePass: gracePhilosophyResult?.passed || false,
     philosophyGrace: gracePhilosophyResult || null,
@@ -639,7 +643,7 @@ export default function SubmissionDetailPage({
     sectionG: { content: summaryOfChanges },
   }), [
     submission?.content?.programmeInfo,
-    deanImageUrl, hodImageUrl, philosophy, gracePhilosophyResult,
+    philosophy, gracePhilosophyResult,
     mission, vision, objectives, uniqueFeatures, employability,
     utmeRequirements, directEntryRequirements, transferRequirements,
     minimumDuration, graduationRequirements, minimumCGPA, totalUnits,
@@ -1137,7 +1141,6 @@ export default function SubmissionDetailPage({
     });
     if (!confirmed) return;
     clear();
-    setHasChanges(true);
     void saveLeaderPhoto(who === "Dean" ? "dean" : "hod", null);
   };
 
@@ -1671,7 +1674,7 @@ export default function SubmissionDetailPage({
                   <Separator />
 
                   {/* Deans & HODs Section */}
-                  {activeSection === "deans_hods" && <DeansHodsSection imageVerificationFeedback={imageVerificationFeedback} setImageVerificationFeedback={setImageVerificationFeedback} deanImageUrl={deanImageUrl} canEdit={canEdit} deanFileRef={deanFileRef} uploadRoleImage={uploadRoleImage} uploadingDean={uploadingDean} removePhoto={removePhoto} setDeanImageUrl={setDeanImageUrl} leaders={leaders} submission={submission} leaderPlaces={leaderPlaces} applyLeaders={applyLeaders} hodImageUrl={hodImageUrl} hodFileRef={hodFileRef} uploadingHod={uploadingHod} setHodImageUrl={setHodImageUrl} />}
+                  {activeSection === "deans_hods" && <DeansHodsSection imageVerificationFeedback={imageVerificationFeedback} setImageVerificationFeedback={setImageVerificationFeedback} deanImageUrl={deanImageUrl} canEdit={leaderCanEdit} deanFileRef={deanFileRef} uploadRoleImage={uploadRoleImage} uploadingDean={uploadingDean} removePhoto={removePhoto} setDeanImageUrl={setDeanImageUrl} leaders={leaders} submission={submission} leaderPlaces={leaderPlaces} applyLeaders={applyLeaders} hodImageUrl={hodImageUrl} hodFileRef={hodFileRef} uploadingHod={uploadingHod} setHodImageUrl={setHodImageUrl} />}
 
                   {/* Staff, Course Structure and Course Details save on their own.
                       Once opened they stay mounted (just hidden) so switching

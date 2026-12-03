@@ -1,4 +1,5 @@
 import { isValidName, toTitleCase } from "@/lib/validation/name-format";
+import { staffDuplicateKeys } from "@/lib/validation/staff-entry";
 import {
   getImportValue,
   importText,
@@ -175,17 +176,17 @@ function normalizeRank(value: unknown): string {
   return aliases[normalized] || normalized;
 }
 
+/** The keys that make two entries the same person (lib/validation/staff-entry.ts). */
+export { staffDuplicateKeys };
+
+/** @deprecated One key only; use staffDuplicateKeys, which checks email and name. */
 export function staffDuplicateKey(staff: {
   email?: string | null;
   surname: string;
   firstName: string;
   middleName?: string | null;
 }): string {
-  const email = staff.email?.trim().toLowerCase();
-  if (email) return `email:${email}`;
-  return `name:${[staff.surname, staff.firstName, staff.middleName || ""]
-    .map((value) => value.trim().toLowerCase())
-    .join("|")}`;
+  return staffDuplicateKeys(staff)[0] ?? "";
 }
 
 export function validateStaffImportRows(
@@ -248,9 +249,10 @@ export function validateStaffImportRows(
       email,
       type: type || "ACADEMIC",
     };
-    const duplicateKey = staffDuplicateKey(data);
-    if (seen.has(duplicateKey)) errors.push("This staff member is duplicated or already exists.");
-    seen.add(duplicateKey);
+    // One entry per person: the same email, or the same full name (DAP, December 3, 2026).
+    const keys = staffDuplicateKeys(data);
+    if (keys.some((key) => seen.has(key))) errors.push("This staff member is duplicated or already exists.");
+    for (const key of keys) seen.add(key);
 
     return { rowNumber: index + 2, raw, data, errors };
   });

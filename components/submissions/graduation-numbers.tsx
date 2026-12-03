@@ -22,7 +22,8 @@ export function GraduationNumbers({
 }: {
   submissionId: string;
   refreshKey: string;
-  totalUnits: number;
+  /** The stated total, or null while the Head hasn't stated one. */
+  totalUnits: number | null;
   canEdit: boolean;
   onUseTotal: (total: number) => void;
 }) {
@@ -82,7 +83,9 @@ export function GraduationNumbers({
       {differs && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
           <span>
-            The Total Credit Units below says {totalUnits}, but the saved Course Structure adds up to {totals.total}.
+            {totalUnits === null
+              ? `The Total Credit Units below isn't stated yet; the saved Course Structure adds up to ${totals.total}.`
+              : `The Total Credit Units below says ${totalUnits}, but the saved Course Structure adds up to ${totals.total}.`}
           </span>
           {canEdit && (
             <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => onUseTotal(totals.total)}>

@@ -7,7 +7,7 @@ import { cleanText, departmentLabel } from "@/lib/bulletin/document-utils";
 import { SafeRichText } from "@/components/shared/safe-rich-text";
 import { BulletinProgramme, BulletinCourse } from "@/lib/bulletin/generation";
 import { CreditSummaryTable } from "@/components/courses/credit-summary-table";
-import { LEADER_ROLE_LABEL, leaderName } from "@/lib/leaders";
+import { leaderName, leaderRoleLabel, resolveLeaders } from "@/lib/leaders";
 import { OUTCOMES_LEAD, courseHeading, graduationNumbersLine, programmeCreditSummary } from "@/lib/bulletin/course-layout";
 
 interface BulletinProgrammeViewProps {
@@ -22,14 +22,11 @@ export function BulletinProgrammeView({
   const nonAcademicStaff = programme.staff.filter(
     (s) => s.type === "NON_ACADEMIC",
   );
-  // E4 and Q4: the Dean and Head, from the records (older drafts: their own photos).
-  const leaders = programme.leaders ?? {
-    dean: { title: null, name: null, imageUrl: programme.content?.deanImageUrl ?? null },
-    hod: { title: null, name: null, imageUrl: programme.content?.hodImageUrl ?? null },
-  };
+  // E4 and Q4: the Dean and Head, from the school and department records.
+  const leaders = programme.leaders ?? resolveLeaders(null, null);
   const leaderCards = (["dean", "hod"] as const).map((role) => ({
     role,
-    label: LEADER_ROLE_LABEL[role],
+    label: leaderRoleLabel(role, leaders[role]),
     imageUrl: leaders[role].imageUrl,
     printed: leaderName(leaders[role]),
   }));

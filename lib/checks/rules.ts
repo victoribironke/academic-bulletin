@@ -14,6 +14,7 @@ import { admissionWordingProblems } from "@/lib/bulletin/admission-wording";
 import { carriedIssues } from "@/lib/bulletin/carried-fields";
 import { type CreditGroup, creditSummary, unitsFromHours } from "@/lib/courses/credit-summary";
 import { type Leaders, leaderGaps } from "@/lib/leaders";
+import type { CopiedRequirement } from "@/lib/checks/copied-text";
 
 export type CheckLevel = "MUST" | "CHECK" | "FIXED";
 
@@ -94,6 +95,8 @@ export type DraftData = {
   assignments?: { code: string; status: string }[];
   /** The programme's national (CCMAS) course list, for the 70/30 check (DAP, December 2, 2026). */
   national?: NationalList;
+  /** DAP, December 3, 2026: requirements word for word the same as another department's programme. */
+  copiedRequirements?: CopiedRequirement[];
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim() : "");
@@ -218,14 +221,30 @@ export function runRules(data: DraftData): Finding[] {
     add({ rule: "V5", level: "MUST", section: "courses", key: "V5", message: `The General Education block is missing ${list(missingBlock)}. Ask DAP to add them.`, items: missingBlock });
   }
 
-  // V6: the Dean's and the Head's photos.
-  // E4: from the school's and department's records when the draft has them.
-  const info = (content.programmeInfo ?? {}) as { deanImageUrl?: string; hodImageUrl?: string };
+  // V6: the Dean's and the Head's title, name and photo, from the school's
+  // and department's records (E4). DAP, December 3, 2026: each office's
+  // holder fills in their own record, so the Dean's is needed from the Dean's
+  // phase (School Board harmonisation) on, not at the Head's Submit.
+  const leaderRoles: ("dean" | "hod")[] = data.phase >= 2 ? ["dean", "hod"] : ["hod"];
   const gaps = data.leaders
-    ? leaderGaps(data.leaders)
-    : ([!info.deanImageUrl && "the Dean's photo", !info.hodImageUrl && "the Head of Department's photo"].filter(Boolean) as string[]);
+    ? leaderGaps(data.leaders, leaderRoles)
+    : leaderRoles.map((role) => (role === "dean" ? "the Dean's title, name and photo" : "the Head of Department's title, name and photo"));
   if (gaps.length) {
     add({ rule: "V6", level: "MUST", section: "deans_hods", key: "V6", message: `Add ${gaps.join(" and ")}.` });
+  }
+
+  // COPY (DAP, December 3, 2026): admission and graduation requirements are
+  // the programme's own, not another department's word for word.
+  for (const copied of data.copiedRequirements ?? []) {
+    add({
+      rule: "COPY",
+      level: "CHECK",
+      section: copied.section,
+      field: copied.field,
+      key: `COPY:${copied.field}`,
+      message: `The ${copied.label} are word for word the same as ${list(copied.programmes, 3)}, in another department. Make them this programme's own, or accept them with a reason if they truly are the same.`,
+      items: copied.programmes,
+    });
   }
 
   // V7: Direct Entry and Transfer wording isn't the UTME wording (W13).

@@ -81,8 +81,6 @@ export interface BulletinProgramme {
   electiveGroups?: { id: string; name: string; chooseUnits: number }[];
   staff: BulletinStaff[];
   content?: {
-    deanImageUrl?: string;
-    hodImageUrl?: string;
     sectionF?: { content?: string };
     sectionG?: { content?: string };
     philosophy?: string;
@@ -286,11 +284,9 @@ export async function generateDepartmentBulletin(
     electiveGroups: submission?.electiveGroups ?? [],
     staff: formattedStaff,
     // E4 and Q4: the Dean and Head from the school and department records.
-    leaders: resolveLeaders(programme.department.school, programme.department, submission?.content?.programmeInfo),
+    leaders: resolveLeaders(programme.department.school, programme.department),
     content: submission?.content
       ? {
-          deanImageUrl: (submission.content.programmeInfo as any)?.deanImageUrl || undefined,
-          hodImageUrl: (submission.content.programmeInfo as any)?.hodImageUrl || undefined,
           sectionF: submission.content.sectionF ? { content: (submission.content.sectionF as any).content } : undefined,
           sectionG: submission.content.sectionG ? { content: (submission.content.sectionG as any).content } : undefined,
           philosophy: submission.content.philosophy || undefined,
@@ -423,11 +419,9 @@ export async function generateSchoolBulletin(
         electiveGroups: submission?.electiveGroups ?? [],
         staff: formattedStaff,
         // E4 and Q4: the Dean and Head from the school and department records.
-        leaders: resolveLeaders(school, dept, submission?.content?.programmeInfo),
+        leaders: resolveLeaders(school, dept),
         content: submission?.content
           ? {
-              deanImageUrl: (submission.content.programmeInfo as any)?.deanImageUrl || undefined,
-              hodImageUrl: (submission.content.programmeInfo as any)?.hodImageUrl || undefined,
               sectionF: submission.content.sectionF ? { content: (submission.content.sectionF as any).content } : undefined,
               sectionG: submission.content.sectionG ? { content: (submission.content.sectionG as any).content } : undefined,
               philosophy: submission.content.philosophy || undefined,
@@ -571,11 +565,9 @@ export async function generateInstitutionBulletin(
           electiveGroups: submission?.electiveGroups ?? [],
           staff: formattedStaff,
           // E4 and Q4: the Dean and Head from the school and department records.
-          leaders: resolveLeaders(school, dept, submission?.content?.programmeInfo),
+          leaders: resolveLeaders(school, dept),
           content: submission?.content
             ? {
-                deanImageUrl: (submission.content.programmeInfo as any)?.deanImageUrl || undefined,
-                hodImageUrl: (submission.content.programmeInfo as any)?.hodImageUrl || undefined,
                 sectionF: submission.content.sectionF ? { content: (submission.content.sectionF as any).content } : undefined,
                 sectionG: submission.content.sectionG ? { content: (submission.content.sectionG as any).content } : undefined,
                 philosophy: submission.content.philosophy || undefined,

@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { findStaffDuplicate, staffDuplicateMessage } from "@/lib/staff/duplicates";
+import { staffDuplicateKeys } from "@/lib/validation/staff-entry";
 import prisma from "@/lib/prisma";
 import {
   isValidName,
@@ -186,6 +188,23 @@ export async function PATCH(
         },
         { status: 400 },
       );
+    }
+
+    // DAP, December 3, 2026: an edit can't make this entry repeat another person's.
+    if (surname !== undefined || firstName !== undefined || middleName !== undefined || email !== undefined) {
+      const person = {
+        surname: surname ?? existing.surname,
+        firstName: firstName ?? existing.firstName,
+        middleName: middleName !== undefined ? middleName : existing.middleName,
+        email: email !== undefined ? emailText : existing.email,
+      };
+      // Only a change of name or email is checked: a row that already repeats
+      // another (from before this rule) still saves, so autosave never sticks.
+      const identityChanged = staffDuplicateKeys(person).join() !== staffDuplicateKeys(existing).join();
+      const duplicate = identityChanged ? await findStaffDuplicate(existing.departmentId, person, id) : null;
+      if (duplicate) {
+        return NextResponse.json({ error: staffDuplicateMessage(duplicate, person), code: "DUPLICATE_STAFF" }, { status: 409 });
+      }
     }
 
     // Build update data with name formatting

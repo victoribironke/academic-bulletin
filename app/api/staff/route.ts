@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { findStaffDuplicate, staffDuplicateMessage } from "@/lib/staff/duplicates";
 import prisma from "@/lib/prisma";
 import {
   formatStaffName,
@@ -252,6 +253,12 @@ export async function POST(request: Request) {
         },
         { status: 400 },
       );
+    }
+
+    // DAP, December 3, 2026: one entry per person in a department.
+    const duplicate = await findStaffDuplicate(departmentId, { email, surname, firstName, middleName });
+    if (duplicate) {
+      return NextResponse.json({ error: staffDuplicateMessage(duplicate, { email }), code: "DUPLICATE_STAFF" }, { status: 409 });
     }
 
     const staff = await prisma.staff.create({

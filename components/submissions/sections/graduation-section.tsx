@@ -23,8 +23,8 @@ export type GraduationSectionProps = {
   setMinimumCGPA: Dispatch<SetStateAction<number>>;
   submission: Submission;
   lastSavedAt: Date | null;
-  totalUnits: number;
-  setTotalUnits: Dispatch<SetStateAction<number>>;
+  totalUnits: number | null;
+  setTotalUnits: Dispatch<SetStateAction<number | null>>;
 };
 
 export function GraduationSection({ graduationRequirements, canEdit, setGraduationRequirements, setHasChanges, minimumCGPA, setMinimumCGPA, submission, lastSavedAt, totalUnits, setTotalUnits }: GraduationSectionProps) {
@@ -104,15 +104,18 @@ export function GraduationSection({ graduationRequirements, canEdit, setGraduati
                             type="number"
                             min="100"
                             max="250"
-                            value={totalUnits}
+                            value={totalUnits ?? ""}
+                            placeholder="As the Course Structure adds up"
                             onChange={(e) => {
-                              setTotalUnits(parseInt(e.target.value) || 154);
+                              // DAP, December 3, 2026: no assumed figure; the Head states it.
+                              const value = parseInt(e.target.value, 10);
+                              setTotalUnits(Number.isFinite(value) ? value : null);
                               setHasChanges(true);
                             }}
                           />
                         ) : (
                           <p className="text-sm bg-muted p-3 rounded-md">
-                            {totalUnits}
+                            {totalUnits ?? "Not stated yet"}
                           </p>
                         )}
                       </div>

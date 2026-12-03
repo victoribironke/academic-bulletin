@@ -1,6 +1,6 @@
 import PDFDocument from "pdfkit";
 import { courseSemesterLabel, courseSemesterOrder } from "@/lib/courses/course-rules";
-import { LEADER_ROLE_LABEL, leaderName } from "@/lib/leaders";
+import { leaderName, leaderRoleLabel } from "@/lib/leaders";
 import { CREDIT_SUMMARY_HEADERS, OUTCOMES_LEAD, courseHeading, creditSummaryRows, graduationNumbersLine, programmeCreditSummary } from "@/lib/bulletin/course-layout";
 import type {
   BulletinCourse,
@@ -381,7 +381,7 @@ function drawLeaders(doc: PdfDoc, programme: BulletinProgramme, photos: Map<stri
     }
     const printed = card.leader ? leaderName(card.leader) : null;
     doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(10.5).text(pdfSafeText(printed ?? ""), x, top + 116, { width: columnWidth, align: "center" });
-    doc.fillColor(TEXT).font("Helvetica").fontSize(9.5).text(LEADER_ROLE_LABEL[card.role], x, top + 132, { width: columnWidth, align: "center" });
+    doc.fillColor(TEXT).font("Helvetica").fontSize(9.5).text(leaderRoleLabel(card.role, card.leader), x, top + 132, { width: columnWidth, align: "center" });
   });
   doc.y = top + 156;
   resetX(doc);

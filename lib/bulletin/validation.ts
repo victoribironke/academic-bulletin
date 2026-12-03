@@ -1,5 +1,6 @@
 import type { BulletinData, BulletinProgramme } from "./generation";
-import { cleanText, programmeCourseUnits } from "./document-utils";
+import { cleanText } from "./document-utils";
+import { programmeCreditSummary } from "@/lib/bulletin/course-layout";
 
 export type BulletinValidationIssue = {
   code: string;
@@ -29,7 +30,10 @@ export function validateBulletinProgramme(
 ): BulletinValidationIssue[] {
   const issues: BulletinValidationIssue[] = [];
   const content = programme.content;
-  const actualUnits = programmeCourseUnits(programme);
+  // DAP, December 3, 2026: the same total the checks (V1) and the Course
+  // Structure show, counting what a student chooses from an elective group,
+  // not every elective offered.
+  const actualUnits = programmeCreditSummary(programme).totals.total;
 
   if (programme.staff.length === 0) {
     issues.push(

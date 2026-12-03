@@ -1,4 +1,3 @@
-import type { BulletinProgramme } from "./generation";
 
 export type StructuredTextBlock =
   | { type: "paragraph"; text: string }
@@ -94,8 +93,4 @@ export function parseStructuredText(value?: string): StructuredTextBlock[] {
   flushParagraph();
   flushTable();
   return blocks;
-}
-
-export function programmeCourseUnits(programme: BulletinProgramme): number {
-  return programme.courses.reduce((total, course) => total + course.units, 0);
 }

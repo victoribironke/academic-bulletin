@@ -35,7 +35,6 @@ function draft(over: Partial<DraftData> = {}): DraftData {
     phase: 1,
     programme: { code: "VSSS-ECO-ECO", name: "Economics", duration: 4, isNew: false },
     content: {
-      programmeInfo: { deanImageUrl: "/api/files/d.jpg", hodImageUrl: "/api/files/h.jpg" },
       minimumCGPA: 2,
       sectionG: { content: `<p>${"word ".repeat(60)}</p>` },
     },
@@ -44,6 +43,11 @@ function draft(over: Partial<DraftData> = {}): DraftData {
     openComments: [],
     courseListConfirmed: true,
     graceBlocked: [],
+    // E4: the Dean and Head as the school and department records give them.
+    leaders: {
+      dean: { title: "Prof.", name: "Ada Dean", imageUrl: "/api/files/d.jpg", capacity: "SUBSTANTIVE" },
+      hod: { title: "Dr.", name: "Bo Head", imageUrl: "/api/files/h.jpg", capacity: "SUBSTANTIVE" },
+    },
     ...over,
   };
 }
@@ -59,6 +63,10 @@ describe("the rules engine (F1)", () => {
     const data = draft({
       courses: [course("ECO 101", 100, 1, 3), course("ECO 102", 100, 2, 3), course("ECO 201", 200, 1, 3), course("ECO 202", 200, 2, 3)],
       content: { minimumCGPA: 2, totalUnits: 154 },
+      leaders: {
+        dean: { title: null, name: null, imageUrl: null, capacity: "SUBSTANTIVE" },
+        hod: { title: null, name: null, imageUrl: null, capacity: "SUBSTANTIVE" },
+      },
     });
     const found = runRules(data);
     expect(found.filter((finding) => finding.level === "MUST").map((finding) => finding.rule)).toEqual(
@@ -132,11 +140,20 @@ describe("the rules engine (F1)", () => {
 
   it("asks for the Dean's and Head's title, name and photo from the records (V6, E4)", () => {
     const leaders = {
-      dean: { title: "Prof.", name: "Ada Dean", imageUrl: "/api/files/d.jpg" },
-      hod: { title: null, name: null, imageUrl: "/api/files/h.jpg" },
+      dean: { title: "Prof.", name: "Ada Dean", imageUrl: "/api/files/d.jpg", capacity: "SUBSTANTIVE" as const },
+      hod: { title: null, name: null, imageUrl: "/api/files/h.jpg", capacity: "SUBSTANTIVE" as const },
     };
     expect(runRules(draft({ leaders })).find((finding) => finding.rule === "V6")?.message).toBe("Add the Head of Department's title and name.");
-    expect(runRules(draft({ leaders: { ...leaders, hod: { title: "Dr.", name: "Bo Head", imageUrl: "/api/files/h.jpg" } } })).some((finding) => finding.rule === "V6")).toBe(false);
+    expect(runRules(draft({ leaders: { ...leaders, hod: { title: "Dr.", name: "Bo Head", imageUrl: "/api/files/h.jpg", capacity: "ACTING" } } })).some((finding) => finding.rule === "V6")).toBe(false);
+  });
+
+  it("leaves the Dean's record to the Dean: needed from the Dean's phase, not at the Head's Submit (DAP, December 3)", () => {
+    const leaders = {
+      dean: { title: null, name: null, imageUrl: null, capacity: "SUBSTANTIVE" as const },
+      hod: { title: "Dr.", name: "Bo Head", imageUrl: "/api/files/h.jpg", capacity: "SUBSTANTIVE" as const },
+    };
+    expect(runRules(draft({ leaders, phase: 1 })).some((finding) => finding.rule === "V6")).toBe(false);
+    expect(runRules(draft({ leaders, phase: 2 })).find((finding) => finding.rule === "V6")?.message).toBe("Add the Dean's title, name and photo.");
   });
 
   it("carries DAP's 38 approved semester loads from package file 03 (W9, F6)", () => {

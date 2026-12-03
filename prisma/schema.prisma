@@ -78,6 +78,12 @@ enum Gender {
   FEMALE
 }
 
+/// DAP, December 3, 2026: how a Dean or Head of Department holds the office.
+enum AppointmentCapacity {
+  SUBSTANTIVE
+  ACTING
+}
+
 enum Title {
   MR
   MRS
@@ -148,6 +154,10 @@ model School {
   deanTitle    String?
   deanName     String?
   deanImageUrl String?
+  /// DAP, December 3, 2026: whether the Dean holds the office substantively
+  /// or in an acting capacity. The title is one of lib/leaders.ts LEADER_TITLES
+  /// (a database check holds it to the list).
+  deanCapacity AppointmentCapacity @default(SUBSTANTIVE)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -168,6 +178,8 @@ model Department {
   hodTitle    String?
   hodName     String?
   hodImageUrl String?
+  /// DAP, December 3, 2026: substantive or acting (see School.deanCapacity).
+  hodCapacity AppointmentCapacity @default(SUBSTANTIVE)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

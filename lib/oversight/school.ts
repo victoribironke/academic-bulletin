@@ -42,7 +42,7 @@ export type SchoolWorkspace = {
 export async function schoolWorkspace(schoolId: string): Promise<SchoolWorkspace | null> {
   const school = await prisma.school.findUnique({
     where: { id: schoolId },
-    select: { id: true, name: true, code: true, deanTitle: true, deanName: true },
+    select: { id: true, name: true, code: true, deanTitle: true, deanName: true, deanCapacity: true },
   });
   if (!school) return null;
   const [cycle, calendar, now, deans] = await Promise.all([
@@ -55,7 +55,9 @@ export async function schoolWorkspace(schoolId: string): Promise<SchoolWorkspace
     calendarNow(),
     prisma.user.findMany({ where: { role: "DEAN", schoolId, isActive: true }, select: { id: true } }),
   ]);
-  const dean = school.deanName ? [school.deanTitle, school.deanName].filter(Boolean).join(" ") : null;
+  const dean = school.deanName
+    ? `${[school.deanTitle, school.deanName].filter(Boolean).join(" ")}${school.deanCapacity === "ACTING" ? " (Acting)" : ""}`
+    : null;
   if (!cycle) return { school: { id: school.id, name: school.name, code: school.code, dean }, cycle: null, deanDeadline: null, programmes: [], findings: [] };
 
   const drafts = await prisma.submission.findMany({

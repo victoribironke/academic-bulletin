@@ -6,7 +6,7 @@
  */
 
 import prisma from "@/lib/prisma";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prepareCourseGraceState } from "@/lib/courses/grace-compliance";
 import { NOT_IN_ARCHIVED_CYCLE } from "@/lib/cycles/archive";
 
@@ -128,21 +128,42 @@ export async function propagateMasterCourseChanges(
     // Update courses in batch
     const courseIds = draftCourses.map((c) => c.id);
 
-    if (courseIds.length > 0) {
-      if (Object.keys(updateData).length > 0) {
-        // B14: a programme's own units, semester or level stay as they are.
-        const links = await db.programmeCourse.findMany({
+    // B14: a programme's own units, semester or level stay as they are. DAP,
+    // December 3, 2026: so do its own title, learning outcomes and course
+    // content, so a change made for one programme never rewrites another's.
+    const overrideLinks = courseIds.length
+      ? await db.programmeCourse.findMany({
           where: {
             courseId: update.id,
-            OR: [{ unitsOverride: { not: null } }, { semesterOverride: { not: null } }, { levelOverride: { not: null } }],
+            OR: [
+              { unitsOverride: { not: null } },
+              { semesterOverride: { not: null } },
+              { levelOverride: { not: null } },
+              { titleOverride: { not: null } },
+              { learningOutcomesOverride: { not: Prisma.DbNull } },
+              { courseContentOverride: { not: null } },
+            ],
           },
-          select: { programmeId: true, unitsOverride: true, semesterOverride: true, levelOverride: true },
-        });
-        const ownValues = new Map(links.map((link) => [link.programmeId, link]));
+          select: {
+            programmeId: true,
+            unitsOverride: true,
+            semesterOverride: true,
+            levelOverride: true,
+            titleOverride: true,
+            learningOutcomesOverride: true,
+            courseContentOverride: true,
+          },
+        })
+      : [];
+    const ownValues = new Map(overrideLinks.map((link) => [link.programmeId, link]));
+
+    if (courseIds.length > 0) {
+      if (Object.keys(updateData).length > 0) {
         const groups = new Map<string, { data: Record<string, unknown>; ids: string[] }>();
         for (const course of draftCourses) {
           const own = ownValues.get(course.submission.programme.id);
           const data = { ...updateData };
+          if (own?.titleOverride != null && "title" in data) data.title = own.titleOverride;
           if (own?.unitsOverride != null && "units" in data) data.units = own.unitsOverride;
           if (own?.semesterOverride != null && "semester" in data) data.semester = own.semesterOverride;
           if (own?.levelOverride != null && "level" in data) data.level = own.levelOverride;
@@ -161,18 +182,26 @@ export async function propagateMasterCourseChanges(
 
       if (Object.keys(descriptionUpdate).length > 0) {
         for (const course of draftCourses) {
+          // DAP, December 3, 2026: the programme's own text stays as it is.
+          const own = ownValues.get(course.submission.programme.id);
+          const keepOutcomes = own?.learningOutcomesOverride != null;
+          const keepContent = own?.courseContentOverride != null;
+          const courseUpdate: Prisma.CourseDescriptionUncheckedUpdateInput = { ...descriptionUpdate };
+          if (keepOutcomes) delete courseUpdate.learningOutcomes;
+          if (keepContent) delete courseUpdate.courseContent;
+          if (Object.keys(courseUpdate).length === 0) continue;
           const currentDescription = await db.courseDescription.findUnique({
             where: { courseId: course.id },
             select: { learningOutcomes: true, courseContent: true },
           });
           const nextLearningOutcomes =
-            update.learningOutcomes ?? currentDescription?.learningOutcomes ?? [];
+            (keepOutcomes ? undefined : update.learningOutcomes) ?? currentDescription?.learningOutcomes ?? [];
           const nextCourseContent =
-            update.courseContent !== undefined
+            update.courseContent !== undefined && !keepContent
               ? update.courseContent
               : currentDescription?.courseContent;
           const graceState = await prepareCourseGraceState(db, {
-            title: update.title ?? course.title,
+            title: own?.titleOverride ?? update.title ?? course.title,
             learningOutcomes: nextLearningOutcomes,
             courseContent: nextCourseContent,
           });
@@ -181,13 +210,13 @@ export async function propagateMasterCourseChanges(
             create: {
               courseId: course.id,
               submissionId: course.submission.id,
-              learningOutcomes: update.learningOutcomes || [],
-              courseContent: update.courseContent || null,
+              learningOutcomes: (keepOutcomes ? (own?.learningOutcomesOverride as string[] | null) : update.learningOutcomes) || [],
+              courseContent: (keepContent ? own?.courseContentOverride : update.courseContent) || null,
               labWork: update.labWork || null,
               entrepreneurialAspect: update.entrepreneurialAspect || null,
               ...graceState,
             },
-            update: { ...descriptionUpdate, ...graceState },
+            update: { ...courseUpdate, ...graceState },
           });
         }
       }
