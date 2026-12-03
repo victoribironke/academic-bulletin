@@ -39,6 +39,7 @@ import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/state
 import {
   TablePagination,
   useClientPagination,
+  usePageSize,
 } from "@/components/shared/table-pagination";
 import { CreateUserDialog } from "@/components/users/create-user-dialog";
 import { ResetTwoStepDialog } from "@/components/users/reset-two-step-dialog";
@@ -236,9 +237,12 @@ export default function UsersPage() {
         .includes(q);
     });
   }, [users, search, filterRole, filterStatus]);
+  // DAP, December 3, 2026: rows per page, remembered on the device.
+  const [pageSize, setPageSize] = usePageSize("people");
   const pagination = useClientPagination(
     visible,
     `${search}|${filterRole}|${filterStatus}`,
+    pageSize,
   );
 
   const { requestDelete, dialog: deleteDialog, checkingUrl } = useDeleteRecord();
@@ -638,6 +642,8 @@ export default function UsersPage() {
           pageSize={pagination.pageSize}
           total={pagination.total}
           onPageChange={pagination.setPage}
+          onPageSizeChange={setPageSize}
+          allowAll
           noun="users"
         />
         </>

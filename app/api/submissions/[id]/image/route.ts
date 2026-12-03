@@ -49,7 +49,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     }
 
     // A non-image is refused here, before it costs an AI review.
-    const checked = await checkPhotoUpload(formData.get("image"));
+    const checked = await checkPhotoUpload(formData.get("image"), { portrait: true });
     if (!checked.ok) {
       return NextResponse.json({ error: checked.error }, { status: checked.status });
     }

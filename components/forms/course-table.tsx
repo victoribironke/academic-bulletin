@@ -61,7 +61,7 @@ import { offerUndo } from "@/lib/undo-toast";
 import { creditSummary, hoursHint, unitsFromHours } from "@/lib/courses/credit-summary";
 import { deleteNeedsReason } from "@/lib/delete-reason";
 import { TableToolbar } from "@/components/shared/table-toolbar";
-import { TablePagination } from "@/components/shared/table-pagination";
+import { TablePagination, usePageSize } from "@/components/shared/table-pagination";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import type { PageResult } from "@/lib/pagination";
 import {
@@ -237,6 +237,9 @@ export function CourseTable({
   // is one switch away.
   const [includeNational, setIncludeNational] = useState(false);
   const [registryPage, setRegistryPage] = useState(1);
+  // DAP, December 3, 2026: rows per page in the picker (the server sends up to 100).
+  const [savedPickerSize, setPickerSize] = usePageSize("course-picker");
+  const pickerSize = Math.min(savedPickerSize, 100);
   const [registryTotal, setRegistryTotal] = useState(0);
   const debouncedRegistrySearch = useDebouncedValue(registrySearch.trim(), 300);
   const [allMasterCourses, setAllMasterCourses] = useState<MasterCourse[]>([]);
@@ -421,6 +424,7 @@ export function CourseTable({
       discoverable: "true",
       departmentId,
       page: String(registryPage),
+      pageSize: String(pickerSize),
     });
     if (debouncedRegistrySearch) params.set("q", debouncedRegistrySearch);
     if (registryLevel !== "all") params.set("level", registryLevel);
@@ -441,7 +445,7 @@ export function CourseTable({
         if (!controller.signal.aborted) setIsLoadingMasterCourses(false);
       });
     return () => controller.abort();
-  }, [importDialogOpen, departmentId, submissionId, registryPage, debouncedRegistrySearch, registryLevel, includeNational]);
+  }, [importDialogOpen, departmentId, submissionId, registryPage, pickerSize, debouncedRegistrySearch, registryLevel, includeNational]);
 
   // Open import dialog and load courses
   const openImportDialog = () => {
@@ -1407,9 +1411,10 @@ export function CourseTable({
           <TablePagination
             className="mx-1 shrink-0"
             page={registryPage}
-            pageSize={25}
+            pageSize={pickerSize}
             total={registryTotal}
             onPageChange={setRegistryPage}
+            onPageSizeChange={setPickerSize}
             noun="courses"
           />
 

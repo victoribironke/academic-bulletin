@@ -145,9 +145,11 @@ export const GRACE_RUBRIC_VERSION = graceRubricFingerprint([
 const IMAGE_PROMPT =
   "You are a professional content auditor for an institutional bulletin. " +
   "Evaluate if this image is professional and fit for submission in an official, high-quality university bulletin. " +
-  "It must be a clear portrait of one person looking towards the camera, with the face centred and the head and shoulders fully visible. " +
-  "It must have even lighting, a plain uncluttered background, and professional clothing suitable for an academic bulletin. " +
-  "It must not be a group photo, screenshot, filtered image, landscape crop, or contain logos or text, and nothing should hide the face. " +
+  "Judge it as a passport-style photo, as US embassies do (DAP, December 3, 2026). " +
+  "It must be a clear, recent photo of one person facing the camera directly, with the full face visible, both eyes open and a neutral expression or a natural smile, and the head and top of the shoulders centred. " +
+  "The background must be plain white or off-white, with no patterns, objects, other people or shadows. The lighting must be even, with no shadows or glare on the face. " +
+  "No glasses, sunglasses, hats or headwear, except a religious or medical head covering that leaves the whole face visible. Professional everyday clothing. " +
+  "It must not be a group photo, a selfie taken at arm's length, a screenshot, a filtered or edited image, a landscape crop, or contain logos or text, and nothing should hide the face. " +
   "If any requirement is not met, it should fail and the reason should be explained. " +
   "Return the result as 'pass' or 'fail', and explain your reasoning.";
 

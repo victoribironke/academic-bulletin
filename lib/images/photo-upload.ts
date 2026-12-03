@@ -1,3 +1,4 @@
+import { checkPassportStyle } from "@/lib/images/photo-rules";
 import {
   optimizePortrait,
   PortraitOptimizationError,
@@ -58,9 +59,15 @@ export type CheckedPhoto = {
 
 export type PhotoRefusal = { ok: false; status: 400 | 413; error: string };
 
-/** Accepts only a real JPEG, PNG or WEBP image of 4MB or less. */
+/**
+ * Accepts only a real JPEG, PNG or WEBP image of 4MB or less. A portrait
+ * (staff, Dean and Head photos) must also meet the measured passport-style
+ * rules: white background, upright or square, at least 600 pixels
+ * (lib/images/photo-rules.ts; DAP, December 3, 2026).
+ */
 export async function checkPhotoUpload(
   file: FormDataEntryValue | null,
+  options: { portrait?: boolean } = {},
 ): Promise<{ ok: true; photo: CheckedPhoto } | PhotoRefusal> {
   if (!(file instanceof File)) {
     return { ok: false, status: 400, error: "No image file provided" };
@@ -86,6 +93,10 @@ export async function checkPhotoUpload(
 
   // Decoding the whole file proves it's an image and gives the stored copy.
   try {
+    if (options.portrait) {
+      const passport = await checkPassportStyle(bytes);
+      if (!passport.ok) return { ok: false, status: 400, error: passport.error };
+    }
     return { ok: true, photo: { bytes, type, optimized: await optimizePortrait(bytes) } };
   } catch (error) {
     return {

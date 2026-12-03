@@ -50,7 +50,7 @@ import { DELETE_WORD, useConfirmDelete } from "@/components/shared/typed-delete-
 import { RowActionsMenu } from "@/components/shared/row-actions-menu";
 import { TableCard, TableToolbar } from "@/components/shared/table-toolbar";
 import { EmptyState, TableSkeleton } from "@/components/shared/states";
-import { TablePagination } from "@/components/shared/table-pagination";
+import { usePageSize, TablePagination } from "@/components/shared/table-pagination";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import type { PageResult } from "@/lib/pagination";
 import { toast } from "sonner";
@@ -199,6 +199,9 @@ export function MasterCourseManager({
   const [filters, setFilters] = useState<RegistryFilters>({});
   const [facets, setFacets] = useState<Partial<Record<FacetKey, FacetChoice[]>> | null>(null);
   const [page, setPage] = useState(1);
+  // DAP, December 3, 2026: rows per page (the server sends up to 100), remembered on the device.
+  const [savedPageSize, setPageSize] = usePageSize("course-catalogue");
+  const pageSize = Math.min(savedPageSize, 100);
   const [total, setTotal] = useState(0);
   const [isFetchingPage, setIsFetchingPage] = useState(false);
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
@@ -304,12 +307,13 @@ export function MasterCourseManager({
   // One page of courses at a time; search and filters run on the server.
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ page: String(page) });
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
     if (departmentId) params.set("departmentId", departmentId);
     if (debouncedSearch) params.set("q", debouncedSearch);
     for (const [key, value] of Object.entries(filters)) if (value && value !== "all") params.set(key, value);
     const facetParams = new URLSearchParams(params);
     facetParams.delete("page");
+    facetParams.delete("pageSize");
 
     fetch(`/api/master-courses/facets?${facetParams}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
@@ -334,7 +338,7 @@ export function MasterCourseManager({
         }
       });
     return () => controller.abort();
-  }, [departmentId, page, debouncedSearch, filters, reloadKey]);
+  }, [departmentId, page, pageSize, debouncedSearch, filters, reloadKey]);
 
   const handleCreateCourse = async () => {
     setIsCreating(true);
@@ -1028,9 +1032,10 @@ export function MasterCourseManager({
           </TableCard>
           <TablePagination
             page={page}
-            pageSize={25}
+            pageSize={pageSize}
             total={total}
             onPageChange={goToPage}
+            onPageSizeChange={setPageSize}
             noun="courses"
           />
         </>

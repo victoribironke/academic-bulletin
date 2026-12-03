@@ -4332,8 +4332,16 @@ describe("Photos", () => {
   });
 
   it("sends a real image on to the AI review, labelled as what it really is", async () => {
+    // DAP, December 3, 2026: a small grey photo is refused before any AI review.
+    const grey = await sharp({ create: { width: 30, height: 40, channels: 3, background: "#777777" } }).png().toBuffer();
+    const refused = await staffUpload(new File([new Uint8Array(grey)], "grey.png", { type: "image/png" }));
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toMatch(/too small/);
+    expect(await reviewsStarted()).toBe(0);
+
+    // A passport-style size and white background reach the review.
     const png = await sharp({
-      create: { width: 30, height: 40, channels: 3, background: "#777777" },
+      create: { width: 600, height: 800, channels: 3, background: "#ffffff" },
     })
       .png()
       .toBuffer();

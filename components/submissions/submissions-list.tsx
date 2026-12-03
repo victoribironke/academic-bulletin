@@ -29,6 +29,7 @@ import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/state
 import {
   TablePagination,
   useClientPagination,
+  usePageSize,
 } from "@/components/shared/table-pagination";
 import { PHASE_NAMES, STATUS_LABELS } from "@/lib/submissions/phases";
 import { cn } from "@/lib/utils";
@@ -188,9 +189,12 @@ export function SubmissionsList({
         Number(a.programme.department.id === highlightDepartmentId),
     );
   }, [submissions, search, highlightDepartmentId]);
+  // DAP, December 3, 2026: rows per page, remembered on the device.
+  const [pageSize, setPageSize] = usePageSize("programmes-list");
   const pagination = useClientPagination(
     visible,
     `${search}|${filterStatus}|${filterPhase}|${filterCycle}|${schoolId ?? ""}`,
+    pageSize,
   );
 
   const filtersActive =
@@ -384,6 +388,8 @@ export function SubmissionsList({
           pageSize={pagination.pageSize}
           total={pagination.total}
           onPageChange={pagination.setPage}
+          onPageSizeChange={setPageSize}
+          allowAll
           noun="submissions"
         />
         </>

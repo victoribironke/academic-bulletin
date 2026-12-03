@@ -10,6 +10,7 @@ import { EmptyState, TableSkeleton } from "@/components/shared/states";
 import {
   TablePagination,
   useClientPagination,
+  usePageSize,
 } from "@/components/shared/table-pagination";
 import { usePermission, useUser } from "@/contexts/user-context";
 import { useRouter } from "next/navigation";
@@ -269,9 +270,12 @@ export default function StaffPage() {
 
   const filtersActive =
     searchTerm.trim() !== "" || typeFilter !== "ALL" || deptFilter !== "ALL";
+  // DAP, December 3, 2026: rows per page, remembered on the device.
+  const [pageSize, setPageSize] = usePageSize("staff-lists");
   const pagination = useClientPagination(
     filteredStaff,
     `${searchTerm}|${typeFilter}|${deptFilter}`,
+    pageSize,
   );
 
   const tableContent =
@@ -381,6 +385,8 @@ export default function StaffPage() {
         pageSize={pagination.pageSize}
         total={pagination.total}
         onPageChange={pagination.setPage}
+        onPageSizeChange={setPageSize}
+        allowAll
         noun="staff"
       />
     ) : null;

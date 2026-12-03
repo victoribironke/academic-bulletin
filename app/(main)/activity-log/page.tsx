@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/components/shared/table-pagination";
 import { HiddenColumnsStyle, type ToggleColumn, useColumnPreferences } from "@/components/shared/column-toggle";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -108,6 +109,9 @@ export default function ActivityLogPage() {
   // "YYYY-MM-DD" from the date input, or "" for every day.
   const [date, setDate] = useState("");
   const [page, setPage] = useState(1);
+  // DAP, December 3, 2026: rows per page (the server sends up to 100), remembered on the device.
+  const [savedPageSize, setPageSize] = usePageSize("activity-log");
+  const pageSize = Math.min(savedPageSize, 100);
   // A4: the log opens on the current cycle.
   const [cycleChoice, setCycleChoice] = useState("current");
 
@@ -119,7 +123,7 @@ export default function ActivityLogPage() {
 
   useEffect(() => {
     if (!canView) return;
-    const params = new URLSearchParams({ page: String(page) });
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
     if (query.trim()) params.set("q", query.trim());
     if (action !== "all") params.set("action", action);
     if (entityType !== "all") params.set("entityType", entityType);
@@ -156,7 +160,7 @@ export default function ActivityLogPage() {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [action, actorId, canView, date, entityType, page, query, reloadKey, cycleChoice]);
+  }, [action, actorId, canView, date, entityType, page, pageSize, query, reloadKey, cycleChoice]);
 
   const hasFilters = useMemo(
     () =>
@@ -408,7 +412,30 @@ export default function ActivityLogPage() {
           </TableCard>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span>{data.total} recorded activities</span>
+            <span className="flex flex-wrap items-center gap-3">
+              {data.total} recorded activities
+              <label className="flex items-center gap-2">
+                <span>Rows per page</span>
+                <Select
+                  value={String(pageSize)}
+                  onValueChange={(value) => {
+                    setPageSize(Number(value));
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="h-8 w-[5.5rem] bg-card" aria-label="Rows per page">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[25, 50, 100].map((option) => (
+                      <SelectItem key={option} value={String(option)}>
+                        {option}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+            </span>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
