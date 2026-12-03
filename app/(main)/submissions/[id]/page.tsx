@@ -1713,6 +1713,7 @@ export default function SubmissionDetailPage({
                     {/* DAP, December 2, 2026: the Head's SIWES answer, changeable while the draft is open. */}
                     <SiwesAnswerLine
                       submissionId={submission.id}
+                      programmeName={submission.programme.name}
                       duration={submission.programme.duration}
                       offersSiwes={submission.offersSiwes}
                       canAnswer={canEdit}
