@@ -36,6 +36,22 @@ async function schoolOfficer(db: Db, schoolId: string | null | undefined): Promi
 /** The one named for the programme, if still an active Academic Planning account. */
 const usable = (officer: OfficerRow | null | undefined) => (officer && officer.isActive && OFFICER_ROLES.includes(officer.role) ? officer : null);
 
+export type InboxPerson = { id: string; email: string; firstName: string };
+
+/**
+ * Academic Planning as a whole, for work no officer is in charge of: every
+ * active Academic Planning admin, else the Super Administrators. DAP,
+ * December 4, 2026 (test P-05): with the named officers serving as Heads in
+ * the simulation, an Ask DAP question reached no one; it must never go nowhere.
+ */
+export async function academicPlanningInbox(db: Db = prisma): Promise<InboxPerson[]> {
+  const select = { id: true, email: true, firstName: true } as const;
+  const orderBy = { createdAt: "asc" } as const;
+  const admins = await db.user.findMany({ where: { role: "ADMIN", isActive: true }, select, orderBy });
+  if (admins.length > 0) return admins;
+  return db.user.findMany({ where: { role: "SUPER_ADMIN", isActive: true }, select, orderBy });
+}
+
 /** The officer in charge of a programme: the one named for it, else its school's. */
 export async function officerForProgramme(programmeId: string, db: Db = prisma): Promise<DapOfficer | null> {
   const programme = await db.programme.findUnique({

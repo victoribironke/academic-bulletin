@@ -2,7 +2,7 @@
 
 /**
  * Task H6: "Ask DAP" on every section of a draft. The question names the
- * field it is about and goes to the DAP officer for the programme's school,
+ * field it is about and goes to the DAP officer for the programme (else Academic Planning),
  * who aims to answer within one working day. The section's questions and
  * their answers are listed under the button. Hidden where H6's database
  * update hasn't run yet.
@@ -103,7 +103,7 @@ export function AskDap({
         toast.success(
           data.officer
             ? `Sent to ${data.officer}. Expect an answer by ${formatDateTime(data.dueAt)}.`
-            : `Sent to DAP. Expect an answer by ${formatDateTime(data.dueAt)}.`,
+            : `Sent to Academic Planning. Expect an answer by ${formatDateTime(data.dueAt)}.`,
         );
         setOpen(false);
         setField("");
@@ -164,8 +164,8 @@ export function AskDap({
             <DialogHeader>
               <DialogTitle>Ask DAP about {sectionTitle}</DialogTitle>
               <DialogDescription>
-                Your question goes to the DAP officer for your school, who aims to answer within one working
-                day. The answer appears here and by email.
+                Your question goes to the DAP officer in charge of this programme (or to Academic Planning
+                when none is named), who aims to answer within one working day. The answer appears here and by email.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-2">

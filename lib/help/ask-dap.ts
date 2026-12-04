@@ -8,7 +8,7 @@
  * callers check isNotSwitchedOn and the pages hide the button.
  */
 import prisma from "@/lib/prisma";
-import { officerForProgramme } from "@/lib/people/officers";
+import { academicPlanningInbox, officerForProgramme } from "@/lib/people/officers";
 import { SECTION_TITLES } from "@/lib/submissions/section-titles";
 import { recordActivity } from "@/lib/activity-log";
 import { loadActiveCycleCalendar } from "@/lib/calendar/desk";
@@ -122,7 +122,7 @@ async function workingCalendar(): Promise<WorkingCalendar> {
   return cycle?.calendar ?? { workingWeek: DEFAULT_WORKING_WEEK, holidays: [], breaks: [] };
 }
 
-/** Asks DAP; the programme's officer (else its school's) gets it, and an email. */
+/** Asks DAP; the programme's officer (else its school's, else Academic Planning) gets it, and an email. */
 export async function askDap(
   submissionId: string,
   askedById: string,
@@ -167,22 +167,38 @@ export async function askDap(
     return question;
   });
 
-  if (officer && isEmailConfigured()) {
-    const view = questionView(created, now);
-    const content = renderEmail({
-      heading: "A question for DAP",
-      intro: `Hello ${officer.firstName}, ${view.askedBy} asked a question about ${view.programme}. Please answer within one working day.`,
-      details: [
-        ["Programme", view.programme],
-        ["Section", `${view.sectionTitle}${field ? `: ${field}` : ""}`],
-        ["Question", view.question],
-      ],
-      link: `${getSiteUrl()}/dap-questions`,
-      linkLabel: "Answer in the DAP inbox",
-    });
-    await sendEmail({ to: [officer.email], subject: `Question about ${view.programme}`, ...content }).catch(() => false);
+  const view = questionView(created, now);
+  if (isEmailConfigured()) {
+    // With no officer in charge, Academic Planning gets it: a question never goes to no one (P-05).
+    const recipients = officer ? [officer] : await academicPlanningInbox();
+    if (!officer) {
+      console.warn(
+        `[ask-dap] No DAP officer is in charge of ${view.programme}; sending the question to Academic Planning (${recipients.length}).`,
+      );
+    }
+    if (recipients.length > 0) {
+      const content = renderEmail({
+        heading: "A question for DAP",
+        intro: officer
+          ? `Hello ${officer.firstName}, ${view.askedBy} asked a question about ${view.programme}. Please answer within one working day.`
+          : `Hello, ${view.askedBy} asked a question about ${view.programme}. No DAP officer is in charge of this programme, so it comes to Academic Planning. Please answer within one working day.`,
+        details: [
+          ["Programme", view.programme],
+          ["Section", `${view.sectionTitle}${field ? `: ${field}` : ""}`],
+          ["Question", view.question],
+        ],
+        link: `${getSiteUrl()}/dap-questions`,
+        linkLabel: "Answer in the DAP inbox",
+      });
+      const sent = await sendEmail({
+        to: recipients.map((person) => person.email),
+        subject: `Question about ${view.programme}`,
+        ...content,
+      }).catch(() => false);
+      if (!sent) console.warn(`[ask-dap] The email about a question on ${view.programme} was not sent.`);
+    }
   }
-  return questionView(created, now);
+  return view;
 }
 
 export async function questionsForDraft(submissionId: string, now = new Date()): Promise<QuestionView[]> {

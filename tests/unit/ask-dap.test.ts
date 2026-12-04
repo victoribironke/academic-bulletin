@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { answerDueBy, isOverdue, questionProblem } from "@/lib/help/ask-dap";
 import { DEFAULT_WORKING_WEEK } from "@/lib/calendar/dates";
+import { academicPlanningInbox } from "@/lib/people/officers";
 
 // Task H6: DAP aims to answer within one working day.
 describe("when DAP's answer is due (H6)", () => {
@@ -34,5 +35,38 @@ describe("when DAP's answer is due (H6)", () => {
     expect(questionProblem({ section: "nowhere", question: "What should go here?" })).toMatch(/section/);
     expect(questionProblem({ section: "overview", question: "Why?" })).toMatch(/at least 10/);
     expect(questionProblem({ section: "overview", question: "How long should the philosophy be?" })).toBeNull();
+  });
+});
+
+// DAP, December 4, 2026 (P-05): a question with no officer goes to Academic Planning.
+describe("Academic Planning's inbox for a question no officer is in charge of", () => {
+  const fakeDb = (byRole: Record<string, { id: string; email: string; firstName: string }[]>) => {
+    const asked: unknown[] = [];
+    const db = {
+      user: {
+        findMany: async (args: { where: { role: string; isActive: boolean } }) => {
+          asked.push(args.where);
+          return byRole[args.where.role] ?? [];
+        },
+      },
+    };
+    return { db: db as unknown as Parameters<typeof academicPlanningInbox>[0], asked };
+  };
+  const admin = { id: "a1", email: "a1@babcock.edu.ng", firstName: "Ada" };
+  const superAdmin = { id: "s1", email: "s1@babcock.edu.ng", firstName: "Sam" };
+
+  it("is every active Academic Planning admin", async () => {
+    const { db, asked } = fakeDb({ ADMIN: [admin], SUPER_ADMIN: [superAdmin] });
+    expect(await academicPlanningInbox(db)).toEqual([admin]);
+    expect(asked).toEqual([{ role: "ADMIN", isActive: true }]);
+  });
+
+  it("is the Super Administrators when there is no active admin", async () => {
+    const { db, asked } = fakeDb({ SUPER_ADMIN: [superAdmin] });
+    expect(await academicPlanningInbox(db)).toEqual([superAdmin]);
+    expect(asked).toEqual([
+      { role: "ADMIN", isActive: true },
+      { role: "SUPER_ADMIN", isActive: true },
+    ]);
   });
 });
