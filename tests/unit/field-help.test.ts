@@ -48,3 +48,21 @@ describe("field help (H4)", () => {
     expect(await loadFieldExample("philosophy")).toBeNull();
   });
 });
+
+// UAT simulation, December 4, 2026: Course Details advised 40 to 150 words while
+// GRACE fails a description under 150; the advice now follows GRACE (the user's choice).
+describe("course description advice and GRACE", () => {
+  it("asks for at least as many words as GRACE requires, for descriptions and the philosophy", async () => {
+    const { GRACE_MINIMUM_WORDS } = await import("@/lib/grace");
+    expect(FIELD_HELP.courseContent.target?.min).toBe(GRACE_MINIMUM_WORDS);
+    expect(FIELD_HELP.philosophy.target?.min).toBe(GRACE_MINIMUM_WORDS);
+  });
+
+  it("shows an example that meets the advice it sits under", () => {
+    const example = exampleIn(examples as Record<string, unknown>, "courseContent");
+    const target = FIELD_HELP.courseContent.target!;
+    const words = measure(example?.text, "words");
+    expect(words).toBeGreaterThanOrEqual(target.min);
+    expect(words).toBeLessThanOrEqual(target.max);
+  });
+});

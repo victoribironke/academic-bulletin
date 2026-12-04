@@ -4,7 +4,7 @@ import { runRules, type DraftCourse, type DraftData } from "@/lib/checks/rules";
 import { courseRowTitle, graduationNumbersLines, programmePathTotals, semesterTotal } from "@/lib/bulletin/course-layout";
 import { cleanSpecialisationName, specialisationPaths } from "@/lib/courses/specialisations";
 import { leaderName, leaderRoleLabel, leaderTitleFrom, resolveLeaders } from "@/lib/leaders";
-import { staffDuplicateKeys, validateStaffEntryRows } from "@/lib/validation/staff-entry";
+import { staffDuplicateKeys, staffDuplicateProbes, validateStaffEntryRows } from "@/lib/validation/staff-entry";
 import type { BulletinCourse } from "@/lib/bulletin/generation";
 
 // DAP, December 3, 2026: data integrity across the draft.
@@ -32,8 +32,30 @@ describe("Heads and Deans", () => {
 
 describe("Staff Directory: one entry per person", () => {
   it("treats the same email, or the same full name, as the same person", () => {
-    expect(staffDuplicateKeys({ email: " A@B.edu ", surname: "Ade", firstName: "Bola" })).toEqual(["email:a@b.edu", "name:ade|bola|"]);
-    expect(staffDuplicateKeys({ surname: "Ade ", firstName: "  bola", middleName: null })).toEqual(["name:ade|bola|"]);
+    expect(staffDuplicateKeys({ email: " A@B.edu ", surname: "Ade", firstName: "Bola" })).toEqual(["email:a@b.edu", "name:ade|bola|", "no-middle:ade|bola"]);
+    expect(staffDuplicateKeys({ surname: "Ade ", firstName: "  bola", middleName: null })).toEqual(["name:ade|bola|", "no-middle:ade|bola"]);
+  });
+
+  // UAT simulation, December 4, 2026: "Otuza, Evans" was accepted beside "Otuza, Evans Chima".
+  it("matches a name without the middle name to the entry with one, but not two different middle names", () => {
+    const same = (a: Parameters<typeof staffDuplicateKeys>[0], b: Parameters<typeof staffDuplicateKeys>[0]) =>
+      staffDuplicateProbes(a).some((key) => staffDuplicateKeys(b).includes(key));
+    const full = { surname: "Otuza", firstName: "Evans", middleName: "Chima" };
+    expect(same({ surname: "otuza", firstName: "Evans" }, full)).toBe(true);
+    expect(same(full, { surname: "Otuza", firstName: "Evans" })).toBe(true);
+    expect(same({ surname: "Otuza", firstName: "Evans", middleName: "John" }, full)).toBe(false);
+    expect(same({ surname: "Otuza", firstName: "Evans", middleName: "chima" }, full)).toBe(true);
+    expect(same({ surname: "Otuza", firstName: "Ebere" }, full)).toBe(false);
+  });
+
+  it("holds a bulk row without the middle name beside an earlier row with it", () => {
+    const base = { title: "DR", gender: "MALE", highestQualification: "PHD", academicRank: "LECTURER_I", type: "ACADEMIC" };
+    const errors = validateStaffEntryRows([
+      { ...base, surname: "Otuza", firstName: "Evans", middleName: "Chima" },
+      { ...base, surname: "Otuza", firstName: "Evans", middleName: "John" },
+      { ...base, surname: "Otuza", firstName: "Evans" },
+    ]);
+    expect(errors.map((error) => error.rowIndex)).toEqual([2]);
   });
 
   it("holds a table row that repeats an earlier one", () => {

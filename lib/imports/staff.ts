@@ -1,5 +1,5 @@
 import { isValidName, toTitleCase } from "@/lib/validation/name-format";
-import { staffDuplicateKeys } from "@/lib/validation/staff-entry";
+import { staffDuplicateKeys, staffDuplicateProbes } from "@/lib/validation/staff-entry";
 import {
   getImportValue,
   importText,
@@ -250,9 +250,8 @@ export function validateStaffImportRows(
       type: type || "ACADEMIC",
     };
     // One entry per person: the same email, or the same full name (DAP, December 3, 2026).
-    const keys = staffDuplicateKeys(data);
-    if (keys.some((key) => seen.has(key))) errors.push("This staff member is duplicated or already exists.");
-    for (const key of keys) seen.add(key);
+    if (staffDuplicateProbes(data).some((key) => seen.has(key))) errors.push("This staff member is duplicated or already exists.");
+    for (const key of staffDuplicateKeys(data)) seen.add(key);
 
     return { rowNumber: index + 2, raw, data, errors };
   });

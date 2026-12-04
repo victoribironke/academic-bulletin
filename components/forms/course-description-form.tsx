@@ -1135,8 +1135,8 @@ export function CourseDescriptionForm({
                                     </label>
                                     <FieldHelp field="courseContent" value={desc.courseContent} />
                                     <p className="text-xs text-muted-foreground">
-                                      Ensure this description is GRACE compliant
-                                      (clear, concise, and outcome-focused).
+                                      GRACE checks this description: at least 150 words,
+                                      with each of the five GRACE pillars in the writing.
                                     </p>
                                   </div>
                                   {!readOnly && (

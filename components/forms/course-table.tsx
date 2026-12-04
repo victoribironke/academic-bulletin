@@ -44,6 +44,7 @@ import {
   courseSemesterShortLabel,
   parseCourseSemester,
 } from "@/lib/courses/course-rules";
+import { courseRefusalLine, courseRowPrint } from "@/lib/courses/course-row-save";
 
 /** How the semester picker shows a sessional course with no semester. */
 const SESSIONAL_VALUE = "S";
@@ -281,6 +282,8 @@ export function CourseTable({
   const askReason = currentUser ? deleteNeedsReason(currentUser, departmentId) : false;
   // Reasons given since the last save, sent with the deletes.
   const deleteReasons = useRef<string[]>([]);
+  // Each saved row as last loaded or saved: a save sends only the rows that changed.
+  const savedPrints = useRef<Map<string, string>>(new Map());
   const noteReason = (reason: string) => {
     deleteReasons.current.push(reason);
   };
@@ -354,6 +357,11 @@ export function CourseTable({
 
       setCoursesByLevel(grouped);
       setOriginalCourseIds(ids);
+      savedPrints.current = new Map(
+        courses
+          .filter((course: Course) => course.id)
+          .map((course: Course) => [course.id as string, courseRowPrint(course)]),
+      );
 
       const allMasterRes = await fetch(
         `/api/master-courses?departmentId=${departmentId}&fields=summary`,
@@ -830,9 +838,10 @@ export function CourseTable({
               body: JSON.stringify({ ...courseData, masterCourseId }),
             });
             if (!res.ok) {
-              errors.push(`Failed to create ${course.code || "new course"}`);
+              errors.push(await courseRefusalLine(res, course.code, true));
             } else {
               const created = await res.json();
+              savedPrints.current.set(created.id, courseRowPrint({ ...courseData, masterCourseId }));
               if (created.optionsNote) optionNotes.add(created.optionsNote);
               if (created.fixedForYou) fixedNotes.add(created.fixedForYou);
               createdMap.set(course.code, { id: created.id, code: course.code, level });
@@ -871,14 +880,18 @@ export function CourseTable({
             // W1: General Education rows are locked; nothing to save.
             continue;
           } else {
+            // Unchanged since it was loaded or last saved: nothing to send.
+            const print = courseRowPrint(courseData);
+            if (savedPrints.current.get(course.id) === print) continue;
             const res = await fetch(`/api/courses/${course.id}`, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(courseData),
             });
             if (!res.ok) {
-              errors.push(`Failed to update ${course.code}`);
+              errors.push(await courseRefusalLine(res, course.code, false));
             } else {
+              savedPrints.current.set(course.id, print);
               const updated = await res.json().catch(() => ({}));
               if (updated.optionsNote) optionNotes.add(updated.optionsNote);
               if (updated.fixedForYou) fixedNotes.add(updated.fixedForYou);
@@ -932,7 +945,11 @@ export function CourseTable({
       }
       if (errors.length > 0) {
         setSaveState("error");
-        toast.error(`Some courses failed to save: ${errors.join("; ")}`);
+        // The server's reason for each row it refused (UAT simulation, December 4, 2026).
+        toast.error(errors.length === 1 ? "A course wasn't saved" : "Some courses weren't saved", {
+          description: errors.join(" "),
+          duration: 15000,
+        });
       } else {
         setIsDirty(false);
         setSaveState("saved");

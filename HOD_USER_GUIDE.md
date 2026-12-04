@@ -97,7 +97,7 @@ The Submission Editor is the core workspace where you populate all sections of t
   - **Course Content**
   - **Lab/Practical Work** (if applicable)
   - **Entrepreneurial/Practical Aspect** (if applicable)
-- Each course description is also checked for **GRACE compliance**.
+- Each course description is also checked for **GRACE compliance**: at least 150 words, with each of the five GRACE pillars in the writing.
 
 #### 4.8 Regulations & Changes
 

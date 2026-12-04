@@ -57,7 +57,12 @@ export const FIELD_HELP: Record<FieldKey, FieldHelpEntry> = {
     good: "What a student can do after the course, one action verb each; at least three.",
     target: { unit: "items", min: 3, max: 8 },
   },
-  courseContent: { good: "The topics the course covers, in the order they are taught.", target: { unit: "words", min: 40, max: 150 } },
+  // UAT simulation, December 4, 2026: GRACE fails a description under 150 words
+  // (GRACE_MINIMUM_WORDS), so the advice matches it (the user's choice).
+  courseContent: {
+    good: "The topics the course covers, in the order they are taught, and how the course meets the five GRACE pillars.",
+    target: { unit: "words", min: 150, max: 250 },
+  },
 };
 
 /** Words in text that may hold HTML (the rich text fields). */
