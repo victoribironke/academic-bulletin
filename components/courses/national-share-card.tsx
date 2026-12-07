@@ -21,7 +21,7 @@ import {
   NATIONAL_SHARE_MIN,
   babcockCourses,
   hasInnovation,
-  isSiwesTitle,
+  isSiwesCourse,
   nationalShare,
   percent,
   siwesPlaceLabel,
@@ -126,7 +126,7 @@ export function NationalShareCard({
 
   const place = loaded.siwes;
   const shared = problems.find((problem) => problem.kind === "SHARED");
-  const runsSiwes = rows.some((row) => !row.generalEducation && isSiwesTitle(row.title));
+  const runsSiwes = rows.some((row) => !row.generalEducation && isSiwesCourse(row));
   const targets = levels.flatMap((level) =>
     ([1, 2] as const).filter((semester) => !(place && level === place.level && semester === place.semester)).map((semester) => ({ level, semester })),
   );

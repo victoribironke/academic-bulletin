@@ -102,6 +102,23 @@ export function codeKey(code: string): string {
 
 export const isSiwesTitle = (title: string | null | undefined) => SIWES_TITLE.test(title ?? "");
 
+/**
+ * DAP, December 7, 2026: GET 290 SIWES I and GET 390 SIWES II, in the
+ * engineering programmes, are courses like any other, not the programme's
+ * 6-credit SIWES placement: no SIWES rule applies to them.
+ */
+export const ORDINARY_COURSES_NAMED_SIWES: readonly string[] = ["GET 290", "GET 390"];
+const ORDINARY_SIWES_KEYS = new Set(ORDINARY_COURSES_NAMED_SIWES.map(codeKey));
+
+/** One of the ordinary courses above, whatever its title says. */
+export const isOrdinaryCourseNamedSiwes = (code: string | null | undefined) => Boolean(code && ORDINARY_SIWES_KEYS.has(codeKey(code)));
+
+/** A course row that is the programme's SIWES placement: named so, and not one of the ordinary courses above. */
+export function isSiwesCourse(course: { code?: string | null; title?: string | null }): boolean {
+  if (isOrdinaryCourseNamedSiwes(course.code)) return false;
+  return isSiwesTitle(course.title);
+}
+
 /** The semester SIWES has to itself, by programme length; null where DAP sets it. */
 export function siwesSemesterFor(durationYears: number | null | undefined): { level: number; semester: 2 } | null {
   if (durationYears === 4) return { level: 300, semester: 2 };
@@ -123,12 +140,12 @@ const NUC_GENERAL_STUDY_KEYS = new Set(NUC_GENERAL_STUDIES.map(codeKey));
  */
 export function nationalShare(courses: ShareCourse[], groups: ShareGroup[], list: NationalList): NationalShare {
   const rows = courses.filter((course) => course.code.trim());
-  const hasSiwes = rows.some((course) => !course.generalEducation && isSiwesTitle(course.title));
-  const nationalSiwes = list.courses.filter((course) => isSiwesTitle(course.title));
+  const hasSiwes = rows.some((course) => !course.generalEducation && isSiwesCourse(course));
+  const nationalSiwes = list.courses.filter((course) => isSiwesCourse(course));
   const nationalKeys = new Set([...list.courses.map((course) => codeKey(course.code)), ...NUC_GENERAL_STUDY_KEYS]);
   const isNational = (course: ShareCourse) =>
     nationalKeys.has(codeKey(course.code)) ||
-    (hasSiwes && nationalSiwes.length > 0 && isSiwesTitle(course.title)) ||
+    (hasSiwes && nationalSiwes.length > 0 && isSiwesCourse(course)) ||
     Boolean(course.nationalCode && course.nationalLinkConfirmed && nationalKeys.has(codeKey(course.nationalCode)));
 
   const byLevel = new Map<number, LevelShare>();
@@ -201,7 +218,7 @@ export function siwesProblems(
    */
   offersSiwes?: boolean | null,
 ): SiwesProblem[] {
-  const siwes = courses.filter((course) => course.code.trim() && !course.generalEducation && isSiwesTitle(course.title));
+  const siwes = courses.filter((course) => course.code.trim() && !course.generalEducation && isSiwesCourse(course));
   if (offersSiwes === false) return siwes.length > 0 ? [{ kind: "DECLINED", codes: siwes.map((course) => course.code) }] : [];
   // Not answered yet: say so, and read the rest from the courses as before.
   const problems: SiwesProblem[] = offersSiwes === null ? [{ kind: "UNANSWERED" }] : [];
@@ -220,7 +237,7 @@ export function siwesProblems(
     (course) =>
       course.code.trim() &&
       !course.generalEducation &&
-      !isSiwesTitle(course.title) &&
+      !isSiwesCourse(course) &&
       course.level === place.level &&
       course.semester === place.semester,
   );
@@ -252,7 +269,7 @@ export function babcockCourses(courses: ShareCourse[], list: NationalList): Shar
       course.units > 0 &&
       !course.generalEducation &&
       course.owned !== false &&
-      !isSiwesTitle(course.title) &&
+      !isSiwesCourse(course) &&
       !nationalKeys.has(codeKey(course.code)) &&
       !course.nationalCode,
   );

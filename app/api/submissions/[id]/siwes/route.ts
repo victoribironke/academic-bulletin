@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getApiUser, requireSubmissionWriteAccess } from "@/lib/api-auth";
 import { recordActivity } from "@/lib/activity-log";
-import { isSiwesTitle, siwesPlaceLabel, siwesSemesterFor } from "@/lib/checks/national-share";
+import { isSiwesCourse, siwesPlaceLabel, siwesSemesterFor } from "@/lib/checks/national-share";
 import { isGeneralEducationCode } from "@/lib/courses/general-education";
 import { placeGeneralEducationAroundSiwes } from "@/lib/courses/siwes-placement";
 import { couldNot } from "@/lib/messages";
@@ -71,7 +71,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
                 course.level === place.level &&
                 course.semester === place.semester &&
                 !isGeneralEducationCode(course.code) &&
-                !isSiwesTitle(course.title),
+                !isSiwesCourse(course),
             )
             .map((course) => course.code)
         : [];

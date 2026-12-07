@@ -59,6 +59,7 @@ import { SpecialisationsPanel, type SpecialisationView } from "@/components/cour
 import { specialisationPaths } from "@/lib/courses/specialisations";
 import { CreditSummaryTable } from "@/components/courses/credit-summary-table";
 import { NationalShareCard } from "@/components/courses/national-share-card";
+import { isOrdinaryCourseNamedSiwes } from "@/lib/checks/national-share";
 import { SaveStatus, type SaveState } from "@/components/shared/save-status";
 import { offerUndo } from "@/lib/undo-toast";
 import { creditSummary, hoursHint, unitsFromHours } from "@/lib/courses/credit-summary";
@@ -1109,7 +1110,7 @@ export function CourseTable({
   const hoursMismatches = useMemo(
     () =>
       allRows.filter((course) => {
-        if (course.isMandatory || /project|siwes|internship|industrial|practicum|dissertation/i.test(course.title ?? "")) return false;
+        if (course.isMandatory || (!isOrdinaryCourseNamedSiwes(course.code) && /project|siwes|internship|industrial|practicum|dissertation/i.test(course.title ?? ""))) return false;
         const fromHours = unitsFromHours(course.lectureHours, course.practicalHours);
         return fromHours !== null && Math.abs(fromHours - (Number(course.units) || 0)) > 0.01;
       }),

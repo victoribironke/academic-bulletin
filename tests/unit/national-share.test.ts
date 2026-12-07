@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nationalShare, siwesProblems, siwesSemesterFor, type NationalList, type ShareCourse } from "@/lib/checks/national-share";
+import { isSiwesCourse, nationalShare, siwesProblems, siwesSemesterFor, type NationalList, type ShareCourse } from "@/lib/checks/national-share";
 import { generalEducationBlockFor, isCitizenshipOrientation } from "@/lib/courses/general-education";
 import { siwesRowRefusal } from "@/lib/courses/siwes-guard";
 
@@ -139,5 +139,30 @@ describe("Citizenship Orientation", () => {
     expect(isCitizenshipOrientation(" citizenship orientation (BU-GST 042) ")).toBe(true);
     expect(isCitizenshipOrientation("Citizenship Orientation and Ethics")).toBe(false);
     expect(isCitizenshipOrientation("Communication in English")).toBe(false);
+  });
+});
+
+// DAP, December 7, 2026: GET 290 SIWES I and GET 390 SIWES II are ordinary
+// courses in the engineering programmes, not the 6-credit SIWES placement.
+describe("GET 290 and GET 390 are ordinary courses", () => {
+  const get290 = row("GET 290", 3, 200, { title: "SIWES I: Students Industrial Work Experience", semester: 2 });
+  const get390 = row("GET 390", 4, 300, { title: "SIWES II", semester: 2 });
+  const placement = row("BU-GET 499", 6, 400, { title: "Students Industrial Work Experience Scheme", semester: 2 });
+
+  it("are not SIWES courses, whatever their titles say", () => {
+    expect(isSiwesCourse(get290)).toBe(false);
+    expect(isSiwesCourse({ code: "GET390", title: "SIWES II" })).toBe(false);
+    expect(isSiwesCourse(placement)).toBe(true);
+    expect(isSiwesCourse({ code: "CSC 399", title: "SIWES II" })).toBe(true);
+  });
+
+  it("raise no SIWES problem beside the programme's own SIWES placement", () => {
+    expect(siwesProblems([get290, get390, placement], 5, true)).toEqual([]);
+  });
+
+  it("are refused in the SIWES semester like any other course", () => {
+    const inSiwesSemester = { code: "GET 390", title: "SIWES II", level: 400, semester: 2 };
+    expect(siwesRowRefusal(inSiwesSemester, true, 5)).toMatch(/SIWES has 400 level, second semester to itself/);
+    expect(siwesRowRefusal({ ...inSiwesSemester, code: "BU-GET 499" }, true, 5)).toBeNull();
   });
 });

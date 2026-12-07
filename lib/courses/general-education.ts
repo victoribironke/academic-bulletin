@@ -10,7 +10,7 @@
  * recorded by DAP with a reason.
  */
 
-import { isSiwesTitle, siwesSemesterFor } from "@/lib/checks/national-share";
+import { isSiwesCourse, siwesSemesterFor } from "@/lib/checks/national-share";
 
 export type GeneralEducationCourse = {
   level: number;
@@ -109,7 +109,7 @@ export function siwesLevelFor(
   const place = siwesSemesterFor(durationYears);
   if (!place || offersSiwes === false) return null;
   if (offersSiwes === true) return place.level;
-  return courses.some((course) => !isGeneralEducationCode(course.code) && isSiwesTitle(course.title)) ? place.level : null;
+  return courses.some((course) => !isGeneralEducationCode(course.code) && isSiwesCourse(course)) ? place.level : null;
 }
 
 /**

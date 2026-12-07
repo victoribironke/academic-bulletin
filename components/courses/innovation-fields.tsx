@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { INNOVATION_STATEMENT, INNOVATION_TYPES, codeKey, isSiwesTitle, NUC_GENERAL_STUDIES, type NationalList } from "@/lib/checks/national-share";
+import { INNOVATION_STATEMENT, INNOVATION_TYPES, codeKey, isSiwesCourse, NUC_GENERAL_STUDIES, type NationalList } from "@/lib/checks/national-share";
 
 type InnovationCourse = {
   id: string;
@@ -75,7 +75,7 @@ export function InnovationFields({
     !course.isGeneralEducation &&
     course.descriptionAccess !== "LOCKED" &&
     course.units > 0 &&
-    !isSiwesTitle(course.title) &&
+    !isSiwesCourse(course) &&
     !nationalCodes.has(codeKey(course.code));
   if (!babcock) return null;
 

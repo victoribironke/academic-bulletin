@@ -9,7 +9,7 @@
  */
 import policy from "@/config/academic-policy.json";
 import { generalEducationBlockFor, isGeneralEducationFamily, programmeLevels, siwesLevelFor } from "@/lib/courses/general-education";
-import { type NationalList, NATIONAL_SHARE_MIN, babcockCourses, hasInnovation, nationalShare, percent, siwesPlaceLabel, siwesProblems, siwesSemesterFor } from "@/lib/checks/national-share";
+import { type NationalList, NATIONAL_SHARE_MIN, babcockCourses, hasInnovation, isOrdinaryCourseNamedSiwes, nationalShare, percent, siwesPlaceLabel, siwesProblems, siwesSemesterFor } from "@/lib/checks/national-share";
 import { admissionWordingProblems } from "@/lib/bulletin/admission-wording";
 import { carriedIssues } from "@/lib/bulletin/carried-fields";
 import { type CreditGroup, creditSummary, unitsFromHours } from "@/lib/courses/credit-summary";
@@ -114,6 +114,9 @@ const unitsWord = (count: number) => `${count} unit${count === 1 ? "" : "s"}`;
 /** Industrial training, internships and clinical postings: a placement semester (W8). */
 export const PLACEMENT = /\b(siwes|industrial (training|attachment|work experience)|internship|practicum|clerkship|teaching practice|work experience)\b/i;
 
+/** A placement course; GET 290 and GET 390 are ordinary courses despite their titles (DAP, December 7, 2026). */
+const isPlacement = (course: { code: string; title: string }) => !isOrdinaryCourseNamedSiwes(course.code) && PLACEMENT.test(course.title);
+
 function levelsOf(data: DraftData): number[] {
   return programmeLevels(data.programme.duration, data.courses.map((course) => course.level));
 }
@@ -184,7 +187,7 @@ export function runRules(data: DraftData): Finding[] {
       const pathCourses = path.courses;
       for (const semester of [1, 2]) {
         const rows = pathCourses.filter((course) => course.level === level && course.semester === semester);
-        if (rows.length === 0 || rows.some((course) => PLACEMENT.test(course.title))) continue;
+        if (rows.length === 0 || rows.some(isPlacement)) continue;
         // W3: a group's courses count as the units a student chooses from it;
         // a group spread over other semesters can't be placed, so skip.
         const groupsHere = groups.filter((group) => rows.some((course) => course.electiveGroupId === group.id));
@@ -464,7 +467,7 @@ export function runRules(data: DraftData): Finding[] {
   // V23: units match the contact hours (W2); projects and placements are exempt.
   const offHours = courses
     .filter((course) => !course.generalEducation && (course.lectureHours != null || course.practicalHours != null))
-    .filter((course) => !PLACEMENT.test(course.title) && !/project|dissertation|thesis|research essay/i.test(course.title))
+    .filter((course) => !isPlacement(course) && !/project|dissertation|thesis|research essay/i.test(course.title))
     .filter((course) => {
       const fromHours = unitsFromHours(course.lectureHours, course.practicalHours);
       return fromHours !== null && Math.abs(fromHours - course.units) > 0.01;

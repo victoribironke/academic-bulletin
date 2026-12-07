@@ -7,7 +7,7 @@
  * the Head's to enter, so they pass (lib/courses/siwes-placement.ts moves them).
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { isSiwesTitle, siwesPlaceLabel, siwesSemesterFor } from "@/lib/checks/national-share";
+import { isSiwesCourse, siwesPlaceLabel, siwesSemesterFor } from "@/lib/checks/national-share";
 import { isGeneralEducationCode } from "@/lib/courses/general-education";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -26,7 +26,7 @@ export function siwesRowRefusal(
   const place = siwesSemesterFor(durationYears);
   if (!place) return null;
   if (row.level !== place.level || row.semester !== place.semester) return null;
-  if (isGeneralEducationCode(row.code) || isSiwesTitle(row.title)) return null;
+  if (isGeneralEducationCode(row.code) || isSiwesCourse(row)) return null;
   return `SIWES has ${siwesPlaceLabel(place)} to itself: the programme runs SIWES, so no other course may go in that semester. Put ${row.code || "this course"} in another semester.`;
 }
 
