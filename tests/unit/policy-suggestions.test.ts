@@ -6,12 +6,12 @@ import { splitPolicy } from "@/lib/policy/sections";
 // The new Academic Policy (site restructure, Stage 3, December 2, 2026).
 
 describe("the new policy's calendar", () => {
-  it("opens at the midpoint of drafting, January 12, closes with it on February 16, then consolidation and approval", () => {
+  it("opens at the midpoint of drafting, January 18, closes with it on February 22, then consolidation and approval", () => {
     expect(policyStage("2026-12-02", DEFAULT_POLICY_WINDOW)).toBe("BEFORE");
-    expect(policyStage("2027-01-11", DEFAULT_POLICY_WINDOW)).toBe("BEFORE");
-    expect(policyStage("2027-01-12", DEFAULT_POLICY_WINDOW)).toBe("SUGGESTING");
-    expect(policyStage("2027-02-16", DEFAULT_POLICY_WINDOW)).toBe("SUGGESTING");
-    expect(policyStage("2027-02-17", DEFAULT_POLICY_WINDOW)).toBe("CONSOLIDATING");
+    expect(policyStage("2027-01-17", DEFAULT_POLICY_WINDOW)).toBe("BEFORE");
+    expect(policyStage("2027-01-18", DEFAULT_POLICY_WINDOW)).toBe("SUGGESTING");
+    expect(policyStage("2027-02-22", DEFAULT_POLICY_WINDOW)).toBe("SUGGESTING");
+    expect(policyStage("2027-02-23", DEFAULT_POLICY_WINDOW)).toBe("CONSOLIDATING");
     expect(policyStage("2027-04-30", DEFAULT_POLICY_WINDOW)).toBe("CONSOLIDATING");
     expect(policyStage("2027-05-01", DEFAULT_POLICY_WINDOW)).toBe("APPROVING");
   });

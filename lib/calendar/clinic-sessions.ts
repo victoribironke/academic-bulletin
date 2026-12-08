@@ -1,7 +1,7 @@
 /**
  * Task H8: clinics, worked out without a database. DAP runs two 30-minute
- * online clinics a week for Heads of Department until Friday, January 29,
- * 2027. Each clinic is a weekly slot (a day, a start time, a length and a
+ * online clinics a week for Heads of Department until CP4, Tuesday,
+ * February 16, 2027. Each clinic is a weekly slot (a day, a start time, a length and a
  * joining link); the home page shows its next sessions. No clinic falls on a
  * holiday or in a quiet period (the Christmas break), and none on the
  * Sabbath (Friday evening to Saturday evening).
@@ -18,8 +18,8 @@ import {
   type Weekday,
 } from "@/lib/calendar/dates";
 
-/** Work order task H8: the clinics run until CP4, Wednesday, February 10, 2027 (re-planned December 1). */
-export const CLINICS_END: DateKey = "2027-02-10";
+/** Work order task H8: the clinics run until CP4, Tuesday, February 16, 2027 (re-planned December 8; was February 10). */
+export const CLINICS_END: DateKey = "2027-02-16";
 export const CLINIC_MINUTES = 30;
 export const CLINIC_TITLE = "Clinic for Heads of Department";
 /** Every day but Saturday, the Sabbath. */

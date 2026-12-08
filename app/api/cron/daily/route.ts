@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
     console.error("Keep-alive failed:", error);
   }
 
-  // D3: the invitations wait for 8:00 am WAT, Tuesday, December 8, 2026;
+  // D3: the invitations wait for 8:00 am WAT, Monday, December 14, 2026;
   // from then on, anyone still waiting gets theirs on the next run, unless
   // DAP holds them.
   let invitations: Record<string, unknown> = { ok: false };

@@ -24,7 +24,7 @@ export const AI_MODEL = "claude-haiku-5-5";
  */
 export const INVITATIONS = {
   fromName: "Directorate of Academic Planning, Babcock University",
-  /** Not before 8:00 am WAT, Tuesday, December 8, 2026 (re-planned December 1; was November 26). */
-  sendAt: "2026-12-08T08:00:00+01:00",
+  /** Not before 8:00 am WAT, Monday, December 14, 2026, the day the process starts (re-planned December 8; was December 8, first November 26). */
+  sendAt: "2026-12-14T08:00:00+01:00",
   roles: ["HOD", "PROGRAMME_COORDINATOR", "DEAN", "LECTURER", "COMMITTEE_MEMBER"] as const,
 };

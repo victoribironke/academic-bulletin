@@ -26,7 +26,7 @@ export async function GET() {
           },
         },
       }),
-      // A5: old codes still find their unit until February 16, 2027.
+      // A5: old codes still find their unit until February 22, 2027.
       prisma.codeAlias.findMany({
         where: { validUntil: { gt: new Date() } },
         select: { entityId: true, oldCode: true },

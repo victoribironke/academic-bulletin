@@ -2,13 +2,13 @@
  * The new Academic Policy, written with the Heads and Deans (site
  * restructure, Stage 3; DAP's decision 8, December 2, 2026).
  *
- * - January 12 to February 16 (DAP, December 2, 2026; first January 5 to
- *   March 9): a Head of Department suggests a change to any section of the
+ * - January 18 to February 22 (re-planned December 8, 2026; DAP, December 2:
+ *   January 12 to February 16; first January 5 to March 9): a Head of Department suggests a change to any section of the
  *   Super Administrator's draft (lib/policy/draft.ts; the current policy until
  *   the draft begins), or a new section, with the new wording and the reason. Coordinators suggest through their Head. The school's Dean
  *   endorses (perhaps editing the wording) or declines each, with a note, and
  *   may add the school's own.
- * - February 17 to April 30: DAP accepts, merges or declines each, with a reason
+ * - February 23 to April 30: DAP accepts, merges or declines each, with a reason
  *   the author sees. Suggestions that change a rule the bulletin's checks use
  *   (credits, loads, programme length) are flagged.
  * - By May 14: the Super Administrator approves the policy the accepted
@@ -46,11 +46,11 @@ export const POLICY_WINDOW_KEY = "policy:suggestion-window";
 export type PolicyWindow = { opens: DateKey; closes: DateKey; consolidationCloses: DateKey; approveBy: DateKey };
 
 // DAP, December 2, 2026: the Super Administrator drafts the policy over the
-// Heads' 70 days (December 8 to February 16); Heads and Deans read, comment and
-// suggest from the midpoint, January 12, to February 16.
+// Heads' 70 days (December 14 to February 22, re-planned December 8); Heads and
+// Deans read, comment and suggest from the midpoint, January 18, to February 22.
 export const DEFAULT_POLICY_WINDOW: PolicyWindow = {
-  opens: "2027-01-12" as DateKey,
-  closes: "2027-02-16" as DateKey,
+  opens: "2027-01-18" as DateKey,
+  closes: "2027-02-22" as DateKey,
   consolidationCloses: "2027-04-30" as DateKey,
   approveBy: "2027-05-14" as DateKey,
 };

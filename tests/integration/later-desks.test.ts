@@ -114,7 +114,7 @@ beforeAll(async () => {
     type: "REVISION" as const,
     status,
     transitionId: request.id,
-    dueAt: new Date("2027-04-16T22:59:00Z"),
+    dueAt: new Date("2027-04-13T22:59:00Z"),
   });
   await prisma.comment.createMany({ data: [item("overview", "RESOLVED"), item("admission", "OPEN"), item("graduation", "OPEN")] });
 });
@@ -141,7 +141,7 @@ describe("R4: the vetting and revision desks", () => {
       fixed: 1,
       openSections: ["Admission Requirements", "Graduation Requirements"],
       requestedOn: "2027-03-01",
-      dueDate: "2027-04-16",
+      dueDate: "2027-04-13",
     });
   });
 
@@ -149,7 +149,7 @@ describe("R4: the vetting and revision desks", () => {
     const calendar = (await loadActiveCycleCalendar())!;
     const desk = (await officerDesk(calendar, ids.officer, new Date("2027-03-18T08:00:00Z")))!;
     expect(desk.waiting.map((row) => row.submissionId)).toEqual([ids.vetting]);
-    expect(desk).toMatchObject({ given: 2, decided: 1, dueDate: "2027-03-25" });
+    expect(desk).toMatchObject({ given: 2, decided: 1, dueDate: "2027-03-30" });
     expect(desk.status.status).not.toBe("ON_TRACK");
     // Before vetting opens an officer with nothing waiting has nothing to do.
     await prisma.submission.update({ where: { id: ids.vetting }, data: { status: "CORRECTIONS_REQUIRED", currentPhase: 4 } });
@@ -161,12 +161,12 @@ describe("R4: the vetting and revision desks", () => {
     as(ids.hod);
     const head = await (await readDesk(new NextRequest("http://localhost/api/calendar/desk"))).json();
     // The Head has nothing left in drafting, so the revision's date is theirs.
-    expect(head.desk).toMatchObject({ label: "Departmental Revision", dueDate: "2027-04-16" });
+    expect(head.desk).toMatchObject({ label: "Departmental Revision", dueDate: "2027-04-13" });
     expect(head.programmes.find((row: { submissionId: string }) => row.submissionId === ids.revision).countdown.statusReason).toBeTruthy();
 
     as(ids.officer);
     const officer = await (await readDesk(new NextRequest("http://localhost/api/calendar/desk"))).json();
-    expect(officer.desk).toMatchObject({ label: "Academic Planning Vetting", dueDate: "2027-03-25" });
+    expect(officer.desk).toMatchObject({ label: "Academic Planning Vetting", dueDate: "2027-03-30" });
     expect(officer.desk.statusReason).toBeTruthy();
 
     // DAP leadership keeps every phase: the next one still to close.
@@ -176,17 +176,17 @@ describe("R4: the vetting and revision desks", () => {
   });
 
   it("writes to the officer and the Head about their own work, and copies DAP leadership for an officer", async () => {
-    const plan = await planDay("2027-03-18");
+    const plan = await planDay("2027-03-23");
     const officer = plan.find((item) => item.facts.deskKey === `DAP:${ids.officer}`)!;
-    expect(officer.facts).toMatchObject({ stage: "VETTING", finalDate: "2027-03-25", supervisor: null });
+    expect(officer.facts).toMatchObject({ stage: "VETTING", finalDate: "2027-03-30", supervisor: null });
     expect(officer.decision.reasons).toContain("final date in 7 days");
     expect(officer.preview.subject).toBe("Your vetting queue: Final date in 7 days");
     expect(officer.preview.body).toContain("Good morning, Mrs. officer.");
-    expect(officer.preview.body).toContain("Vetted Studies (Department of Desks): Waiting for vetting, waiting 10 days; checklist 0 of 6 done.");
+    expect(officer.preview.body).toContain("Vetted Studies (Department of Desks): Waiting for vetting, waiting 15 days; checklist 0 of 6 done.");
     expect(officer.preview.body).toContain("/vetting");
 
     const head = plan.find((item) => item.facts.deskKey === `HOD:${ids.hod}`)!;
-    expect(head.facts).toMatchObject({ stage: "REVISION", finalDate: "2027-04-16", nextCheckpoint: null });
+    expect(head.facts).toMatchObject({ stage: "REVISION", finalDate: "2027-04-13", nextCheckpoint: null });
     expect(head.preview.body).toContain("Revised Studies: 1 of 3 revision items fixed. Still open: Admission Requirements, Graduation Requirements.");
     // No drafting checkpoints for a desk that is revising.
     expect(head.decision.reasons.some((reason) => reason.startsWith("CP"))).toBe(false);

@@ -1,7 +1,7 @@
 /**
  * Invitations (work order task D3, Appendix C): one email to each Head of
  * Department, programme coordinator and Dean, at 8:00 am WAT on Tuesday,
- * December 8, 2026 (re-planned from November 26), with a link straight to their home page, their
+ * December 14, 2026 (re-planned December 8; was December 8, first November 26), with a link straight to their home page, their
  * deadline, the launch session and who to contact for help. Admins can send
  * one again at any time. The app records when each person was invited,
  * first signed in and was last active.

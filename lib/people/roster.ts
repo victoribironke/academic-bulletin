@@ -5,7 +5,7 @@
  *
  * - Only babcock.edu.ng addresses.
  * - Each person is linked to their school, department or programme by code
- *   (an old code is accepted with a warning until February 16, 2027).
+ *   (an old code is accepted with a warning until February 22, 2027).
  * - An email listed twice is refused, except a programme coordinator listed
  *   for several programmes of one department; every problem is reported by
  *   sheet and row, and nothing is imported while any row has one.
