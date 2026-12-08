@@ -40,7 +40,7 @@ import { TRY_AGAIN } from "@/lib/messages";
 type Calendar = {
   cycle: { id: string; name: string; isActive: boolean; archived: boolean; dueTime: string };
   quietHours: Record<string, string>;
-  phases: { phase: number; name: string; desk: string; opensAt: string | null; dueAt: string | null; anchor: string | null }[];
+  phases: { phase: number; name: string; desk: string; opensAt: string | null; formalOpensAt: string | null; dueAt: string | null; anchor: string | null }[];
   checkpoints: { code: string; name: string; phase: number; type: string; dueAt: string }[];
   holidays: { id: string; date: string; name: string }[];
   quietPeriods: { id: string; from: string; to: string; label: string }[];
@@ -67,7 +67,7 @@ type Calendar = {
 };
 
 type Editing =
-  | { kind: "phase"; phase: number; name: string; opensAt: string; dueAt: string }
+  | { kind: "phase"; phase: number; name: string; opensAt: string; dueAt: string; formal: boolean }
   | { kind: "checkpoint"; code: string; name: string; dueAt: string }
   | { kind: "holiday" }
   | { kind: "quiet-period" }
@@ -210,14 +210,22 @@ export default function CycleCalendarPage({ params }: { params: Promise<{ id: st
                     {phase.phase}. {phase.name}
                     {phase.anchor && <Badge variant="outline" className="ml-2">After the Senate vote</Badge>}
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{day(phase.opensAt)}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {day(phase.opensAt)}
+                    {phase.formalOpensAt && <span className="block text-xs">Formally {day(phase.formalOpensAt)}</span>}
+                  </TableCell>
                   <TableCell>{day(phase.dueAt)}</TableCell>
                   <TableCell className="text-right">
                     {!readOnly && (
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => open({ kind: "phase", phase: phase.phase, name: phase.name, opensAt: phase.opensAt ?? "", dueAt: phase.dueAt ?? "" }, { opensAt: phase.opensAt ?? "", dueAt: phase.dueAt ?? "" })}
+                        onClick={() =>
+                          open(
+                            { kind: "phase", phase: phase.phase, name: phase.name, opensAt: phase.opensAt ?? "", dueAt: phase.dueAt ?? "", formal: Boolean(phase.formalOpensAt) },
+                            { opensAt: phase.opensAt ?? "", ...(phase.formalOpensAt && { formalOpensAt: phase.formalOpensAt }), dueAt: phase.dueAt ?? "" },
+                          )
+                        }
                         aria-label={`Change the dates of ${phase.name}`}
                       >
                         <Pencil /> Change
@@ -513,11 +521,18 @@ export default function CycleCalendarPage({ params }: { params: Promise<{ id: st
               </DialogHeader>
 
               {editing.kind === "phase" && (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className={editing.formal ? "grid gap-3 sm:grid-cols-3" : "grid gap-3 sm:grid-cols-2"}>
                   <div className="space-y-1">
                     <Label htmlFor={`${formId}-opens`}>Opens</Label>
                     <Input id={`${formId}-opens`} type="date" {...field("opensAt")} />
                   </div>
+                  {/* Phases that open early, programme by programme, also open for everyone on a formal date: the one Home shows. */}
+                  {editing.formal && (
+                    <div className="space-y-1">
+                      <Label htmlFor={`${formId}-formal`}>Formally opens</Label>
+                      <Input id={`${formId}-formal`} type="date" required {...field("formalOpensAt")} />
+                    </div>
+                  )}
                   <div className="space-y-1">
                     <Label htmlFor={`${formId}-due`}>Due</Label>
                     <Input id={`${formId}-due`} type="date" required {...field("dueAt")} />

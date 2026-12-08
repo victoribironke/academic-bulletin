@@ -87,6 +87,8 @@ export async function calendarForEditing(cycleId: string) {
       name: phase.name,
       desk: phase.desk,
       opensAt: keyOf(phase.opensAt ?? phase.baselineOpensAt),
+      /** A phase that opens early, programme by programme, opens for everyone on this date. */
+      formalOpensAt: keyOf(phase.formalOpensAt),
       dueAt: keyOf(phase.dueAt ?? phase.baselineDueAt),
       anchor: phase.anchor,
     })),

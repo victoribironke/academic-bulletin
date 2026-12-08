@@ -6959,6 +6959,8 @@ describe("calendar settings screen (C4, C6)", () => {
     expect((await change({ action: "phase", phase: 2, opensAt: "2026-12-14", formalOpensAt: "2027-03-20", dueAt: "2027-03-16", reason: "The Deans start a week later." })).status).toBe(400);
     const formal = await change({ action: "phase", phase: 2, opensAt: "2026-12-14", formalOpensAt: "2027-02-24", dueAt: "2027-03-16", reason: "The Deans start a week later.", notify: false });
     expect(formal.status).toBe(200);
+    // The calendar screen shows the formal opening, so it can be changed there (December 8 re-plan).
+    expect((await formal.json()).calendar.phases[1]).toMatchObject({ phase: 2, opensAt: "2026-12-14", formalOpensAt: "2027-02-24", dueAt: "2027-03-16" });
     expect((await log("CALENDAR_PHASE_CHANGED"))?.description).toBe(
       "Changed Phase 2 (School Board Harmonisation): due Monday, March 15, 2027 to Tuesday, March 16, 2027, formally opens Wednesday, February 24, 2027. Reason: The Deans start a week later.",
     );
