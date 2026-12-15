@@ -67,7 +67,7 @@ export function SchoolDashboardPanel() {
         <CardTitle className="text-base">{data.school.name}</CardTitle>
         <CardDescription>
           {data.rows.length} programme{data.rows.length === 1 ? "" : "s"} in {departments} department{departments === 1 ? "" : "s"}. Open one to read it; the
-          70/30 column is the national (CCMAS) share in credit units.
+          70/30 column is the NUC share in credit units (at least 70%); the rest are Babcock&apos;s BU- courses.
         </CardDescription>
         <div className="pt-2">
           <ColumnToggleMenu preferences={columnPreferences} />

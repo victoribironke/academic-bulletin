@@ -72,8 +72,8 @@ beforeAll(async () => {
   await prisma.submission.create({ data: { id: ids.draft, title: "Innovation", programmeId: ids.programme, cycleId: ids.cycle, createdById: ids.hod, content: { create: { mission: "To teach new things." } } } });
   await prisma.course.createMany({
     data: [
-      { id: ids.babcock, submissionId: ids.draft, code: "ZIE 210", title: "Design studio", units: 3, level: 200, semester: 1, status: "CORE" },
-      { id: ids.linked, submissionId: ids.draft, code: "ZIE 220", title: "Foundations taught the Babcock way", units: 3, level: 200, semester: 2, status: "CORE" },
+      { id: ids.babcock, submissionId: ids.draft, code: "BU-ZIE 210", title: "Design studio", units: 3, level: 200, semester: 1, status: "CORE" },
+      { id: ids.linked, submissionId: ids.draft, code: "BU-ZIE 220", title: "Foundations taught the Babcock way", units: 3, level: 200, semester: 2, status: "CORE" },
     ],
   });
 });
@@ -90,7 +90,7 @@ beforeEach(() => {
 describe("Babcock innovation and national links", () => {
   it("asks every Babcock course for its innovation, and clears once it is stated", async () => {
     const before = (await runChecks(ids.draft)).find((result) => result.rule === "INNOV");
-    expect(before).toMatchObject({ level: "MUST", items: ["ZIE 210", "ZIE 220"] });
+    expect(before).toMatchObject({ level: "MUST", items: ["BU-ZIE 210", "BU-ZIE 220"] });
     as(ids.hod);
     expect((await editCourse(json(`/api/courses/${ids.babcock}`, "PATCH", { innovationTypes: ["MAGIC"] }), courseParams(ids.babcock))).status).toBe(400);
     const saved = await editCourse(
@@ -98,7 +98,7 @@ describe("Babcock innovation and national links", () => {
       courseParams(ids.babcock),
     );
     expect(saved.status).toBe(200);
-    expect((await runChecks(ids.draft)).find((result) => result.rule === "INNOV")?.items).toEqual(["ZIE 220"]);
+    expect((await runChecks(ids.draft)).find((result) => result.rule === "INNOV")?.items).toEqual(["BU-ZIE 220"]);
   });
 
   it("lets the Head link a Babcock course to a national one, which counts once DAP confirms", async () => {

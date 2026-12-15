@@ -88,6 +88,8 @@ describe("Oversight, the Super Administrator's Home", () => {
       "programmes", "drafting", "share", "core", "siwes", "innovation", "policy", "engagement", "checkpoints", "desks", "inbox", "grace", "reminders",
     ]);
     expect(body.signals.find((signal: { key: string }) => signal.key === "siwes")).toMatchObject({ value: "1", state: "watch" });
+    // Measured by course code, with no national list named (DAP, December 15, 2026).
+    expect(body.signals.find((signal: { key: string }) => signal.key === "share")).toMatchObject({ value: "0", sub: "of 1 programmes are under 70% national (NUC)", state: "ok" });
     expect(Array.isArray(body.needsYou)).toBe(true);
   });
 });
@@ -102,7 +104,7 @@ describe("the Dean's school dashboard", () => {
     const body = await response.json();
     expect(body.school.name).toBe("School of Oversight Tests");
     expect(body.rows).toEqual([
-      expect.objectContaining({ programme: "Home Page Studies", head: "Dr. Zoh hod", share: null, siwesToFix: true }),
+      expect.objectContaining({ programme: "Home Page Studies", head: "Dr. Zoh hod", share: 1, siwesToFix: true }),
     ]);
   });
 });

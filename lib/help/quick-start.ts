@@ -30,12 +30,12 @@ export const SIGN_IN_STEP =
 export const SIWES_STEP =
   "When you first open the draft you say whether the programme runs SIWES. If it does, SIWES is one 6-credit course with a semester to itself: 300 level, second semester in a four-year programme; 400 level, second semester in a five-year programme. No other course can be entered there; move out any already in it. The General Education courses leave it by themselves, and that semester's Citizenship Orientation is dropped. You can change your answer on Course Structure.";
 
-/** The 70/30 rule and Babcock's innovation (DAP, December 1 and 2, 2026). */
+/** The 70/30 rule and Babcock's innovation (DAP, December 1 and 2, 2026; by course code since December 15). */
 export const NATIONAL_STEP =
-  "At least 70% of the programme's credit units come from NUC's national curriculum (CCMAS), counted over the whole programme. The 70/30 card on **Course Structure** shows the split and any national core course still missing; under 70%, Submit asks you why.";
+  "At least 70% of the programme's credit units are NUC's compulsory courses, counted over the whole programme; the other 30% are Babcock's innovation courses, whose codes start with BU-. The 70/30 card on **Course Structure** shows the split, how many units to change to reach 70%, and any national core course still missing; under 70%, Submit asks you why.";
 
 export const INNOVATION_STEP =
-  "Every Babcock course states its innovation under **Babcock innovation** in **Course Details**: choose the kinds and write two to four sentences. A Babcock course that teaches a national course can be linked to it instead, once DAP confirms the link.";
+  "Every Babcock course (code starting BU-) states its innovation under **Babcock innovation** in **Course Details**: choose the kinds and write two to four sentences. A Babcock course that teaches a national course can be linked to it instead, once DAP confirms the link.";
 
 /** Vetting while departments draft (decision 6, December 2, 2026). */
 /** Stage 3: DAP decides each suggestion for the new Academic Policy. */

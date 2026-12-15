@@ -26,7 +26,7 @@ export type SchoolDashboardRow = {
   status: DeadlineStatus | null;
   statusLabel: string | null;
   reason: string | null;
-  /** National share 0 to 1; null until DAP names the national list or with nothing to count. */
+  /** National (NUC) share 0 to 1; null with nothing to count. */
   share: number | null;
   missingCore: number;
   siwesToFix: boolean;
@@ -57,7 +57,9 @@ export async function schoolDashboard(schoolId: string, nowArg?: Date): Promise<
       updatedAt: true,
       offersSiwes: true,
       programme: { select: { id: true, name: true, departmentId: true, duration: true, department: { select: { name: true } } } },
-      courses: { select: { code: true, title: true, units: true, level: true, semester: true, status: true, electiveGroupId: true } },
+      courses: {
+        select: { code: true, title: true, units: true, level: true, semester: true, status: true, electiveGroupId: true, nationalCode: true, nationalLinkConfirmedAt: true },
+      },
       electiveGroups: { select: { id: true, chooseUnits: true } },
     },
   });
@@ -95,9 +97,12 @@ export async function schoolDashboard(schoolId: string, nowArg?: Date): Promise<
   }
 
   const rows = drafts.map((draft): SchoolDashboardRow => {
-    const courses = draft.courses.map((course) => ({ ...course, generalEducation: isGeneralEducationCode(course.code) }));
-    const list = lists.get(draft.programme.id);
-    const share = list ? nationalShare(courses, draft.electiveGroups, list) : null;
+    const courses = draft.courses.map((course) => ({
+      ...course,
+      generalEducation: isGeneralEducationCode(course.code),
+      nationalLinkConfirmed: Boolean(course.nationalLinkConfirmedAt),
+    }));
+    const share = nationalShare(courses, draft.electiveGroups, lists.get(draft.programme.id) ?? { known: false, courses: [] });
     const status = statuses.get(draft.id) ?? null;
     const lastWorked = [worked.get(draft.id), draft.updatedAt].filter((value): value is Date => Boolean(value)).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
     return {
@@ -112,8 +117,8 @@ export async function schoolDashboard(schoolId: string, nowArg?: Date): Promise<
       status: status?.status ?? null,
       statusLabel: status?.label ?? null,
       reason: status?.reason ?? null,
-      share: share?.share ?? null,
-      missingCore: share?.missing.length ?? 0,
+      share: share.share,
+      missingCore: share.missing.length,
       siwesToFix: siwesProblems(courses, draft.programme.duration, draft.offersSiwes).some((problem) => problem.kind !== "UNANSWERED"),
     };
   });

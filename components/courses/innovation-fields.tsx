@@ -2,7 +2,8 @@
 
 /**
  * A Babcock course's innovation, in Course Details (DAP, December 1 and 2,
- * 2026; decision 10). Babcock courses are the programme's 30%, and each
+ * 2026; decision 10). Babcock courses, whose codes start with BU-, are the
+ * programme's 30%, and each
  * shows its innovation: at least one kind and two to four sentences. A course
  * that teaches a national (CCMAS) course under a Babcock code can be linked to
  * it instead; it counts as national once DAP confirms the link at vetting.
@@ -12,7 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { INNOVATION_STATEMENT, INNOVATION_TYPES, codeKey, isSiwesCourse, NUC_GENERAL_STUDIES, type NationalList } from "@/lib/checks/national-share";
+import { INNOVATION_STATEMENT, INNOVATION_TYPES, codeKey, isBabcockCode, isSiwesCourse, type NationalList } from "@/lib/checks/national-share";
 
 type InnovationCourse = {
   id: string;
@@ -69,14 +70,13 @@ export function InnovationFields({
     return () => window.clearTimeout(timer);
   }, [types, statement, link, course.id, readOnly]);
 
-  if (!national?.known) return null;
-  const nationalCodes = new Set([...national.courses.map((item) => codeKey(item.code)), ...NUC_GENERAL_STUDIES.map(codeKey)]);
+  if (!national) return null;
   const babcock =
     !course.isGeneralEducation &&
     course.descriptionAccess !== "LOCKED" &&
     course.units > 0 &&
     !isSiwesCourse(course) &&
-    !nationalCodes.has(codeKey(course.code));
+    isBabcockCode(course.code);
   if (!babcock) return null;
 
   const present = new Set(presentCodes.map(codeKey));
@@ -94,7 +94,7 @@ export function InnovationFields({
           Babcock innovation
         </h4>
         <p className="text-xs text-muted-foreground">
-          Babcock courses make up the programme&apos;s 30%, and each shows its innovation. Choose at least one kind, and say in two to four
+          Babcock&apos;s BU- courses make up the programme&apos;s 30%, and each shows its innovation. Choose at least one kind, and say in two to four
           sentences what is new in the course and what a student can do after it that the national core doesn&apos;t give.
         </p>
       </div>

@@ -4,7 +4,8 @@
  * The 70/30 card on Course Structure (DAP, December 1 and 2, 2026): how much
  * of the programme is national (CCMAS) and how much Babcock's, in credit
  * units over the whole programme, with each level shown to help the Head
- * plan; the national core courses still missing; and Babcock's SIWES rule,
+ * plan. A code starting BU- is Babcock's, every other code NUC's (December 15,
+ * 2026). Also the national core courses still missing; and Babcock's SIWES rule,
  * with a Move control for every course that shares the SIWES semester.
  * Worked out from the rows on screen, saved or not, with the checks' own
  * function, so the card and the checks always agree.
@@ -20,6 +21,7 @@ import {
   type ShareGroup,
   NATIONAL_SHARE_MIN,
   babcockCourses,
+  babcockPercent,
   hasInnovation,
   isSiwesCourse,
   nationalShare,
@@ -110,7 +112,7 @@ export function NationalShareCard({
         : [],
     [loaded, effectiveRows, groups, specialisations],
   );
-  const babcock = useMemo(() => (loaded ? babcockCourses(effectiveRows, loaded.national) : []), [loaded, effectiveRows]);
+  const babcock = useMemo(() => (loaded ? babcockCourses(effectiveRows) : []), [loaded, effectiveRows]);
   const pendingLinks = effectiveRows.filter((row) => row.id && row.nationalCode && !row.nationalLinkConfirmed);
   const problems = useMemo(() => (loaded ? siwesProblems(rows, loaded.duration, loaded.offersSiwes) : []), [loaded, rows]);
   const loads = useMemo(() => {
@@ -138,116 +140,123 @@ export function NationalShareCard({
           National curriculum and Babcock&apos;s 30%
         </h3>
         <p className="text-xs text-muted-foreground">
-          NUC&apos;s CCMAS sets at least 70% of a programme in credit units; Babcock adds the rest, and each Babcock course must show
-          innovation. Counted over the whole programme; each level is shown to help you plan, and never fails on its own.
+          At least 70% of a programme&apos;s credit units are NUC&apos;s compulsory courses. The other 30% are Babcock&apos;s innovation
+          courses, whose codes start with BU-, and each must state its innovation. Counted over the whole programme; each level is shown to
+          help you plan, and never fails on its own.
         </p>
       </div>
 
-      {!share.known ? (
-        <p className="text-sm text-muted-foreground">
-          DAP hasn&apos;t named this programme&apos;s national (CCMAS) course list yet, so its share can&apos;t be measured.
-        </p>
-      ) : (
-        <div className="space-y-3">
-          {share.share !== null && (
-            <div className="space-y-1.5 rounded-md bg-muted/60 p-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                <span className="font-medium">Whole programme</span>
-                <span className="tabular-nums text-muted-foreground">
-                  {share.national} of {share.total} credit units national
-                </span>
-              </div>
-              <Bar share={share.share} label={`${percent(share.share)} national`} />
-              <p
-                className={cn(
-                  "text-sm font-medium",
-                  share.share >= NATIONAL_SHARE_MIN ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400",
-                )}
-              >
-                {percent(share.share)} national · {percent(1 - share.share)} Babcock
-                {share.share < NATIONAL_SHARE_MIN && " · under 70%: you'll be asked why when you submit"}
-              </p>
-              {pathShares.length > 0 && (
-                <ul className="space-y-0.5 pt-1 text-xs">
-                  {pathShares.map((path) => (
-                    <li key={path.name ?? "all"} className="flex flex-wrap justify-between gap-2">
-                      <span>{path.name} (common courses and its own)</span>
-                      <span className={cn("tabular-nums", path.share.share !== null && path.share.share < NATIONAL_SHARE_MIN && "text-amber-700 dark:text-amber-400")}>
-                        {path.share.share === null ? "-" : `${percent(path.share.share)} national, ${path.share.national} of ${path.share.total}`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+      <div className="space-y-3">
+        {share.share === null ? (
+          <p className="text-sm text-muted-foreground">Add courses with credit units to see the split.</p>
+        ) : (
+          <div className="space-y-1.5 rounded-md bg-muted/60 p-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+              <span className="font-medium">Whole programme</span>
+              <span className="tabular-nums text-muted-foreground">
+                {share.national} of {share.total} credit units national
+              </span>
             </div>
-          )}
-
-          {share.missing.length > 0 ? (
-            <p className="text-sm text-red-700 dark:text-red-400">
-              {share.missing.length} national core course{share.missing.length === 1 ? " isn't" : "s aren't"} in the programme yet:{" "}
-              {share.missing
-                .slice(0, 12)
-                .map((course) => course.code)
-                .join(", ")}
-              {share.missing.length > 12 && ` and ${share.missing.length - 12} more`}. Add them, or ask DAP if a Babcock course already teaches one.
+            <Bar share={share.share} label={`${percent(share.share)} national`} />
+            <p
+              className={cn(
+                "text-sm font-medium",
+                share.share >= NATIONAL_SHARE_MIN ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400",
+              )}
+            >
+              {percent(share.share)} national · {babcockPercent(share.share)} Babcock
             </p>
-          ) : (
-            <p className="text-sm text-green-700 dark:text-green-400">Every national core course is in the programme.</p>
-          )}
-          {babcock.length > 0 && (
-            <p className="text-sm">
-              Innovation stated for {babcock.filter(hasInnovation).length} of {babcock.length} Babcock course{babcock.length === 1 ? "" : "s"}
-              <span className="text-muted-foreground"> (written in Course Details)</span>
-            </p>
-          )}
-          {pendingLinks.length > 0 && (
-            <div className="space-y-1">
+            {pathShares.length === 0 && share.unitsShort > 0 && (
               <p className="text-sm">
-                {pendingLinks.length} Babcock course{pendingLinks.length === 1 ? " is" : "s are"} linked to a national course, waiting for DAP to confirm:
+                To reach 70%, {share.unitsShort} more credit unit{share.unitsShort === 1 ? "" : "s"} must come from NUC courses in place of
+                Babcock&apos;s BU- courses. If that can&apos;t be done, you&apos;ll be asked why when you submit, and your Dean and DAP see your
+                reason.
               </p>
-              <ul className="space-y-1">
-                {pendingLinks.map((row) => (
-                  <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-sm">
-                    <span>
-                      <span className="font-medium">{row.code}</span> teaches <span className="font-medium">{row.nationalCode}</span>
+            )}
+            {pathShares.length > 0 && (
+              <ul className="space-y-0.5 pt-1 text-xs">
+                {pathShares.map((path) => (
+                  <li key={path.name ?? "all"} className="flex flex-wrap justify-between gap-2">
+                    <span>{path.name} (common courses and its own)</span>
+                    <span className={cn("tabular-nums", path.share.share !== null && path.share.share < NATIONAL_SHARE_MIN && "text-amber-700 dark:text-amber-400")}>
+                      {path.share.share === null ? "-" : `${percent(path.share.share)} national, ${path.share.national} of ${path.share.total}${path.share.unitsShort > 0 ? `; ${path.share.unitsShort} more must come from NUC courses` : ""}`}
                     </span>
-                    {isDap && (
-                      <span className="flex gap-2">
-                        <Button size="sm" variant="outline" onClick={() => void decide(row.id as string, false)}>
-                          Decline
-                        </Button>
-                        <Button size="sm" onClick={() => void decide(row.id as string, true)}>
-                          Confirm
-                        </Button>
-                      </span>
-                    )}
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-          {share.coveredBySiwes.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              Your 6-credit SIWES stands in for the national {share.coveredBySiwes.map((course) => course.code).join(" and ")}.
-            </p>
-          )}
+            )}
+          </div>
+        )}
 
-          {share.levels.length > 0 && (
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">Level by level, for planning:</p>
-              {share.levels.map((row) => (
-                <div key={row.level} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 text-xs">
-                  <span className="font-medium">{row.level} level</span>
-                  <Bar share={row.total ? row.national / row.total : 0} marker={false} label={`${row.level} level: ${row.national} national, ${row.babcock} Babcock`} />
-                  <span className="tabular-nums text-muted-foreground">
-                    {row.national} national · {row.babcock} Babcock
+        {!share.known ? (
+          <p className="text-sm text-muted-foreground">
+            DAP hasn&apos;t named this programme&apos;s national (CCMAS) course list yet, so missing national core courses can&apos;t be listed.
+          </p>
+        ) : share.missing.length > 0 ? (
+          <p className="text-sm text-red-700 dark:text-red-400">
+            {share.missing.length} national core course{share.missing.length === 1 ? " isn't" : "s aren't"} in the programme yet:{" "}
+            {share.missing
+              .slice(0, 12)
+              .map((course) => course.code)
+              .join(", ")}
+            {share.missing.length > 12 && ` and ${share.missing.length - 12} more`}. Add them, or ask DAP if a Babcock course already teaches one.
+          </p>
+        ) : (
+          <p className="text-sm text-green-700 dark:text-green-400">Every national core course is in the programme.</p>
+        )}
+        {babcock.length > 0 && (
+          <p className="text-sm">
+            Innovation stated for {babcock.filter(hasInnovation).length} of {babcock.length} Babcock course{babcock.length === 1 ? "" : "s"}
+            <span className="text-muted-foreground"> (written in Course Details)</span>
+          </p>
+        )}
+        {pendingLinks.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-sm">
+              {pendingLinks.length} Babcock course{pendingLinks.length === 1 ? " is" : "s are"} linked to a national course, waiting for DAP to confirm:
+            </p>
+            <ul className="space-y-1">
+              {pendingLinks.map((row) => (
+                <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-sm">
+                  <span>
+                    <span className="font-medium">{row.code}</span> teaches <span className="font-medium">{row.nationalCode}</span>
                   </span>
-                </div>
+                  {isDap && (
+                    <span className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => void decide(row.id as string, false)}>
+                        Decline
+                      </Button>
+                      <Button size="sm" onClick={() => void decide(row.id as string, true)}>
+                        Confirm
+                      </Button>
+                    </span>
+                  )}
+                </li>
               ))}
-            </div>
-          )}
-        </div>
-      )}
+            </ul>
+          </div>
+        )}
+        {share.coveredBySiwes.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            Your 6-credit SIWES stands in for the national {share.coveredBySiwes.map((course) => course.code).join(" and ")}.
+          </p>
+        )}
+
+        {share.levels.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-xs text-muted-foreground">Level by level, for planning:</p>
+            {share.levels.map((row) => (
+              <div key={row.level} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 text-xs">
+                <span className="font-medium">{row.level} level</span>
+                <Bar share={row.total ? row.national / row.total : 0} marker={false} label={`${row.level} level: ${row.national} national, ${row.babcock} Babcock`} />
+                <span className="tabular-nums text-muted-foreground">
+                  {row.national} national · {row.babcock} Babcock
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {place && (runsSiwes || problems.length > 0) && (
         <div className="space-y-2 border-t pt-3">

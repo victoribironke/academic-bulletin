@@ -9,7 +9,7 @@
  */
 import policy from "@/config/academic-policy.json";
 import { generalEducationBlockFor, isGeneralEducationFamily, programmeLevels, siwesLevelFor } from "@/lib/courses/general-education";
-import { type NationalList, NATIONAL_SHARE_MIN, babcockCourses, hasInnovation, isOrdinaryCourseNamedSiwes, nationalShare, percent, siwesPlaceLabel, siwesProblems, siwesSemesterFor } from "@/lib/checks/national-share";
+import { type NationalList, NATIONAL_SHARE_MIN, babcockCourses, babcockPercent, hasInnovation, isOrdinaryCourseNamedSiwes, nationalShare, percent, siwesPlaceLabel, siwesProblems, siwesSemesterFor } from "@/lib/checks/national-share";
 import { admissionWordingProblems } from "@/lib/bulletin/admission-wording";
 import { carriedIssues } from "@/lib/bulletin/carried-fields";
 import { type CreditGroup, creditSummary, unitsFromHours } from "@/lib/courses/credit-summary";
@@ -542,10 +542,10 @@ export function runRules(data: DraftData): Finding[] {
 
   // N70 (DAP, December 1 and 2, 2026): the national core is complete, and at
   // least 70% of the programme's credit units are national. Measured over the
-  // whole programme, as NUC does; a level never fails on its own.
-  // Until DAP names a programme's national list there is nothing the Head
-  // can do about it, so the Course Structure card says so and the checks don't.
-  if (data.national?.known) {
+  // whole programme, as NUC does; a level never fails on its own. By course
+  // code since December 15 (BU- is Babcock's), so every programme is measured;
+  // only the missing core courses need the programme's national list.
+  if (data.national) {
     // DAP, December 3, 2026: every specialisation path holds the national core and the 70%.
     for (const path of paths) {
       const share = nationalShare(path.courses, groups, data.national);
@@ -566,12 +566,12 @@ export function runRules(data: DraftData): Finding[] {
           level: "CHECK",
           section: "courses",
           key: `N70:share:${path.id ? `${path.id}:` : ""}${Math.round(share.share * 100)}`,
-          message: `${pathPrefix(path)}${path.name ? "the" : "The"} programme is ${percent(share.share)} national (CCMAS) and ${percent(1 - share.share)} Babcock, counted in credit units (${share.national} of ${share.total}). NUC's rule is at least 70% national; when you submit, you'll be asked why.`,
+          message: `${pathPrefix(path)}${path.name ? "the" : "The"} programme is ${percent(share.share)} national (CCMAS) and ${babcockPercent(share.share)} Babcock, counted in credit units (${share.national} of ${share.total}). NUC's rule is at least 70% national: ${share.unitsShort} more credit unit${share.unitsShort === 1 ? "" : "s"} must come from NUC courses in place of Babcock's BU- courses. If that can't be done, you'll be asked why when you submit.`,
         });
       }
     }
     // Decision 10 (December 2, 2026): every Babcock course shows its innovation before the programme goes to the Dean.
-    const withoutInnovation = babcockCourses(courses, data.national).filter((course) => !hasInnovation(course));
+    const withoutInnovation = babcockCourses(courses).filter((course) => !hasInnovation(course));
     if (withoutInnovation.length > 0) {
       const codes = withoutInnovation.map((course) => course.code);
       add({

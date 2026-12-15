@@ -45,7 +45,7 @@ import { CONSOLIDATION_PHASE, REVISION_PHASE, VETTING_PHASE, requestsRevisionToP
 import { SIGN_OFF_OVERRIDE_MIN, missingWords, signOffGate } from "@/lib/submissions/sign-off";
 import { SCHOOL_BOARD_PHASE, describeSchoolBoardRecord, readSchoolBoardRecord, type SchoolBoardRecord } from "@/lib/submissions/school-board";
 import { calendarNow } from "@/lib/clock";
-import { NATIONAL_SHARE_MIN, nationalShare, percent } from "@/lib/checks/national-share";
+import { pathsUnderShare, percent } from "@/lib/checks/national-share";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -449,28 +449,32 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       }
 
       // Decision 5 (DAP, December 2, 2026): a programme under 70% national
-      // (credit units, whole programme) goes to the Dean with the Head's
-      // reason, which the Dean and DAP see on the record of the move.
+      // (credit units, whole programme; each specialisation on its own path,
+      // as the checks count it) goes to the Dean with the Head's reason, which
+      // the Dean and DAP see on the record of the move.
       if (fromPhase === 1) {
         const draftData = await loadDraftData(id);
-        if (draftData.national?.known) {
-          const share = nationalShare(draftData.courses, draftData.electiveGroups ?? [], draftData.national);
-          if (share.share !== null && share.share < NATIONAL_SHARE_MIN) {
-            // A reason the Head already gave when accepting the 70/30 "Please check" counts.
-            const accepted = (await runChecks(id)).find((result) => result.key.startsWith("N70:share") && result.accepted)?.accepted?.reason ?? "";
-            const why = (typeof body.nationalShareReason === "string" ? body.nationalShareReason.trim() : "") || accepted.trim();
-            if (why.length < 20 || why.length > 500) {
-              return NextResponse.json(
-                {
-                  error: `The programme is ${percent(share.share)} national (CCMAS) in credit units; NUC's rule is at least 70%. Say why it is under 70% (20 to 500 characters), and the Dean and DAP will see it.`,
-                  code: "NATIONAL_SHARE_REASON_REQUIRED",
-                  share: percent(share.share),
-                },
-                { status: 409 },
-              );
-            }
-            nationalShareNote = `National share ${percent(share.share)} (${share.national} of ${share.total} credit units), under 70%: ${why}`;
+        const under = pathsUnderShare(draftData.courses, draftData.specialisations, draftData.electiveGroups ?? []);
+        if (under.length > 0) {
+          const shares = under.map((path) => `${path.name ? `${path.name}: ` : ""}${percent(path.share)}`).join("; ");
+          // A reason the Head already gave when accepting every 70/30 "Please check" counts.
+          const flagged = (await runChecks(id)).filter((result) => result.key.startsWith("N70:share"));
+          const accepted = flagged.every((result) => result.accepted)
+            ? [...new Set(flagged.map((result) => result.accepted?.reason.trim() ?? ""))].join(" ").slice(0, 500)
+            : "";
+          const why = (typeof body.nationalShareReason === "string" ? body.nationalShareReason.trim() : "") || accepted.trim();
+          if (why.length < 20 || why.length > 500) {
+            const short = Math.max(...under.map((path) => path.unitsShort));
+            return NextResponse.json(
+              {
+                error: `${under[0].name ? `Under 70% national (NUC) in credit units: ${shares}.` : `The programme is ${shares} national (NUC) in credit units.`} NUC's rule is at least 70%, so ${under.length > 1 ? "up to " : ""}${short} more credit unit${short === 1 ? "" : "s"} should come from NUC courses in place of Babcock's BU- courses. Change the course structure, or say why it stays under 70% (20 to 500 characters); the Dean and DAP will see it.`,
+                code: "NATIONAL_SHARE_REASON_REQUIRED",
+                share: shares,
+              },
+              { status: 409 },
+            );
           }
+          nationalShareNote = `National share ${under.map((path) => `${path.name ? `${path.name} ` : ""}${percent(path.share)} (${path.national} of ${path.total} credit units)`).join("; ")}, under 70%: ${why}`;
         }
       }
     }

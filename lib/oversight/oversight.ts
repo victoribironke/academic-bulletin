@@ -18,7 +18,8 @@ export type NeedsYou = { label: string; href: string };
 
 export type CurriculumPicture = {
   programmes: number;
-  withNationalList: number;
+  /** Programmes with courses to count, so with a 70/30 share. */
+  measured: number;
   underShare: number;
   missingCore: number;
   siwesToFix: number;
@@ -77,7 +78,7 @@ export async function curriculumPicture(cycleId: string): Promise<CurriculumPict
     });
     lists.set(link.programmeId, list);
   }
-  const picture: CurriculumPicture = { programmes: drafts.length, withNationalList: 0, underShare: 0, missingCore: 0, siwesToFix: 0, babcockCourses: 0, withInnovation: 0 };
+  const picture: CurriculumPicture = { programmes: drafts.length, measured: 0, underShare: 0, missingCore: 0, siwesToFix: 0, babcockCourses: 0, withInnovation: 0 };
   for (const draft of drafts) {
     const rows = draft.courses.map((course) => ({
       ...course,
@@ -86,12 +87,10 @@ export async function curriculumPicture(cycleId: string): Promise<CurriculumPict
     }));
     // A Head who hasn't answered the SIWES question yet isn't counted as a SIWES semester to fix.
     if (siwesProblems(rows, draft.programme.duration, draft.offersSiwes).some((problem) => problem.kind !== "UNANSWERED")) picture.siwesToFix += 1;
-    const list = lists.get(draft.programmeId);
-    if (!list) continue;
-    picture.withNationalList += 1;
-    const share = nationalShare(rows, draft.electiveGroups, list);
+    const share = nationalShare(rows, draft.electiveGroups, lists.get(draft.programmeId) ?? { known: false, courses: [] });
+    if (share.share !== null) picture.measured += 1;
     if (share.missing.length > 0) picture.missingCore += 1;
-    const babcock = babcockCourses(rows, list);
+    const babcock = babcockCourses(rows);
     picture.babcockCourses += babcock.length;
     picture.withInnovation += babcock.filter(hasInnovation).length;
     if (share.share !== null && share.share < NATIONAL_SHARE_MIN) picture.underShare += 1;
@@ -150,7 +149,7 @@ export async function oversight(now?: Date): Promise<Oversight> {
       key: "share",
       label: "70/30 share",
       value: curriculum ? String(curriculum.underShare) : "–",
-      sub: curriculum ? `of ${curriculum.withNationalList} programmes with a national list are under 70%` : "No active cycle",
+      sub: curriculum ? `of ${curriculum.measured} programmes are under 70% national (NUC)` : "No active cycle",
       state: curriculum && curriculum.underShare > 0 ? "watch" : "ok",
       href: "/submissions",
     },

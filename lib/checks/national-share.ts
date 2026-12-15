@@ -9,6 +9,13 @@
  * 120-unit minimum, unevenly from level to level. So the share passes or fails
  * for the whole programme, and each level is shown only to help the Head plan.
  *
+ * Which is which follows the course code (DAP, December 15, 2026): a code that
+ * starts "BU-" is one of Babcock's innovation courses, the 30%; every other
+ * code is NUC's, the 70%. Until then a course was national only when it was on
+ * the programme's linked CCMAS list, and most lists held just four general
+ * studies courses, so CHM 101 or MTH 101 counted as Babcock's. The list is
+ * still used to find the national core courses a programme is missing.
+ *
  * Babcock runs SIWES as one contiguous 6-credit placement of six months, in
  * place of the CCMAS's usual two 3-credit ones. It has a semester to itself:
  * 300 level, second semester in a four-year programme; 400 level, second
@@ -17,6 +24,8 @@
  *
  * Pure, so the checks, the Course Structure screen and the tests share it.
  */
+
+import { type SpecialisationRef, specialisationPaths } from "@/lib/courses/specialisations";
 
 /** At least this share of the programme's credit units comes from the CCMAS. */
 export const NATIONAL_SHARE_MIN = 0.7;
@@ -32,8 +41,13 @@ export const SIWES_UNITS = 6;
  */
 export const SIWES_TITLE = /\b(siwes|industrial (training|attachment|work experience)|work experience|internship)\b/i;
 
-/** The NUC general studies every programme takes: national, wherever they sit. */
-export const NUC_GENERAL_STUDIES = ["GST 111", "GST 112", "GST 212", "GST 312", "ENT 211", "ENT 312"];
+/**
+ * One of Babcock's own courses, the 30%: the code starts "BU-" ("BU-COS 101").
+ * "BUA 101" is Business Administration's national code, not Babcock's.
+ */
+export function isBabcockCode(code: string | null | undefined): boolean {
+  return /^BU[\s-]/i.test((code ?? "").trim());
+}
 
 export type NationalCourse = { code: string; title: string; units: number; level: number; core: boolean };
 
@@ -81,13 +95,15 @@ export type ShareGroup = { id: string; chooseUnits: number };
 export type LevelShare = { level: number; national: number; babcock: number; total: number };
 
 export type NationalShare = {
-  /** False when DAP hasn't named the programme's national list yet: no share is shown. */
+  /** False when DAP hasn't named the programme's national list yet: its missing core courses can't be listed. */
   known: boolean;
   national: number;
   babcock: number;
   total: number;
   /** National units over all units, 0 to 1; null when there is nothing to count. */
   share: number | null;
+  /** Credit units to change from Babcock to national to reach 70%, the total unchanged; 0 at 70% or more. */
+  unitsShort: number;
   levels: LevelShare[];
   /** National core courses not in the programme. */
   missing: NationalCourse[];
@@ -130,11 +146,11 @@ export function siwesPlaceLabel(place: { level: number; semester: number }): str
   return `${place.level} level, ${place.semester === 1 ? "first" : "second"} semester`;
 }
 
-const NUC_GENERAL_STUDY_KEYS = new Set(NUC_GENERAL_STUDIES.map(codeKey));
-
 /**
- * The programme's split between national (CCMAS) and Babcock credit units,
- * counted as students take them: compulsory courses in full, each elective
+ * The programme's split between national (NUC) and Babcock (BU-) credit units.
+ * National too: Babcock's one SIWES placement, which stands in for NUC's, and a
+ * BU- course DAP has confirmed teaches a national one.
+ * Counted as students take them: compulsory courses in full, each elective
  * group at the units a student chooses from it (national only when every
  * course in the group is). Electives outside a group aren't counted.
  */
@@ -142,11 +158,8 @@ export function nationalShare(courses: ShareCourse[], groups: ShareGroup[], list
   const rows = courses.filter((course) => course.code.trim());
   const hasSiwes = rows.some((course) => !course.generalEducation && isSiwesCourse(course));
   const nationalSiwes = list.courses.filter((course) => isSiwesCourse(course));
-  const nationalKeys = new Set([...list.courses.map((course) => codeKey(course.code)), ...NUC_GENERAL_STUDY_KEYS]);
   const isNational = (course: ShareCourse) =>
-    nationalKeys.has(codeKey(course.code)) ||
-    (hasSiwes && nationalSiwes.length > 0 && isSiwesCourse(course)) ||
-    Boolean(course.nationalCode && course.nationalLinkConfirmed && nationalKeys.has(codeKey(course.nationalCode)));
+    !isBabcockCode(course.code) || isSiwesCourse(course) || Boolean(course.nationalCode && course.nationalLinkConfirmed);
 
   const byLevel = new Map<number, LevelShare>();
   const add = (level: number, units: number, national: boolean) => {
@@ -187,6 +200,7 @@ export function nationalShare(courses: ShareCourse[], groups: ShareGroup[], list
     babcock: total - national,
     total,
     share: total > 0 ? national / total : null,
+    unitsShort: Math.max(0, Math.ceil(total * NATIONAL_SHARE_MIN - 1e-9) - national),
     levels,
     missing,
     coveredBySiwes,
@@ -245,8 +259,31 @@ export function siwesProblems(
   return problems;
 }
 
+/** Whole percent; a share just under 70% never reads as 70%. */
 export function percent(share: number): string {
-  return `${Math.round(share * 100)}%`;
+  const whole = Math.round(share * 100);
+  return `${share < NATIONAL_SHARE_MIN && whole >= NATIONAL_SHARE_MIN * 100 ? whole - 1 : whole}%`;
+}
+
+/** Babcock's side of the split, so the two always add up to 100%. */
+export function babcockPercent(share: number): string {
+  return `${100 - Number.parseInt(percent(share), 10)}%`;
+}
+
+/**
+ * The paths through a programme that are under 70% national: the whole
+ * programme, or each specialisation with the common courses (DAP, December 3,
+ * 2026). Empty when nothing is short.
+ */
+export function pathsUnderShare(
+  courses: (ShareCourse & { specialisationId?: string | null })[],
+  specialisations: SpecialisationRef[] | null | undefined,
+  groups: ShareGroup[],
+): { name: string | null; share: number; national: number; total: number; unitsShort: number }[] {
+  return specialisationPaths(courses, specialisations).flatMap((path) => {
+    const { share, national, total, unitsShort } = nationalShare(path.courses, groups, { known: false, courses: [] });
+    return share !== null && share < NATIONAL_SHARE_MIN ? [{ name: path.name, share, national, total, unitsShort }] : [];
+  });
 }
 
 /** True when the course states its innovation: at least one type and a statement long enough to say something. */
@@ -256,21 +293,17 @@ export function hasInnovation(course: Pick<ShareCourse, "innovationTypes" | "inn
 
 /**
  * The Babcock courses (the 30%) the department must give an innovation
- * statement: courses it teaches, outside the General Education block, that
- * aren't national, aren't SIWES and aren't linked to a national course. Known
- * only once DAP has named the programme's national list.
+ * statement: the BU- courses it teaches, outside the General Education block,
+ * that aren't SIWES and aren't linked to a national course.
  */
-export function babcockCourses(courses: ShareCourse[], list: NationalList): ShareCourse[] {
-  if (!list.known) return [];
-  const nationalKeys = new Set([...list.courses.map((course) => codeKey(course.code)), ...NUC_GENERAL_STUDY_KEYS]);
+export function babcockCourses(courses: ShareCourse[]): ShareCourse[] {
   return courses.filter(
     (course) =>
-      course.code.trim() &&
+      isBabcockCode(course.code) &&
       course.units > 0 &&
       !course.generalEducation &&
       course.owned !== false &&
       !isSiwesCourse(course) &&
-      !nationalKeys.has(codeKey(course.code)) &&
       !course.nationalCode,
   );
 }

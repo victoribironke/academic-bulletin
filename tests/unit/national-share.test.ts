@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSiwesCourse, nationalShare, siwesProblems, siwesSemesterFor, type NationalList, type ShareCourse } from "@/lib/checks/national-share";
+import { babcockCourses, babcockPercent, isBabcockCode, isSiwesCourse, nationalShare, pathsUnderShare, percent, siwesProblems, siwesSemesterFor, type NationalList, type ShareCourse } from "@/lib/checks/national-share";
 import { generalEducationBlockFor, isCitizenshipOrientation } from "@/lib/courses/general-education";
 import { siwesRowRefusal } from "@/lib/courses/siwes-guard";
 
@@ -32,15 +32,17 @@ describe("the 70/30 share", () => {
         row("GST 111", 2, 100, { generalEducation: true }),
         row("BU-GST 105", 2, 100, { generalEducation: true }),
         row("CSC 201", 3, 200),
-        row("BUC 210", 3, 200),
-        row("BUC 211", 3, 200, { status: "ELECTIVE", electiveGroupId: "g1" }),
-        row("BUC 212", 3, 200, { status: "ELECTIVE", electiveGroupId: "g1" }),
+        row("BU-CSC 210", 3, 200),
+        row("BU-CSC 211", 3, 200, { status: "ELECTIVE", electiveGroupId: "g1" }),
+        row("BU-CSC 212", 3, 200, { status: "ELECTIVE", electiveGroupId: "g1" }),
       ],
       [{ id: "g1", chooseUnits: 3 }],
       national,
     );
     expect(share).toMatchObject({ known: true, national: 8, babcock: 8, total: 16 });
     expect(share.share).toBe(0.5);
+    // 70% of 16 is 11.2, so 12 national units: 4 more than its 8.
+    expect(share.unitsShort).toBe(4);
     expect(share.levels).toEqual([
       { level: 100, national: 5, babcock: 2, total: 7 },
       { level: 200, national: 3, babcock: 6, total: 9 },
@@ -51,17 +53,58 @@ describe("the 70/30 share", () => {
 
   it("lets Babcock's 6-credit SIWES stand in for the national SIWES courses, and counts it as national", () => {
     const share = nationalShare(
-      [row("CSC 101", 3, 100), row("CSC201", 3, 200), row("BUC 399", 6, 300, { title: "Students Industrial Work Experience Scheme (SIWES)", semester: 2 })],
+      [row("CSC 101", 3, 100), row("CSC201", 3, 200), row("BU-CSC 399", 6, 300, { title: "Students Industrial Work Experience Scheme (SIWES)", semester: 2 })],
       [],
       national,
     );
     expect(share.missing).toEqual([]);
     expect(share.coveredBySiwes.map((course) => course.code)).toEqual(["CSC 299", "CSC 399"]);
-    expect(share).toMatchObject({ national: 12, total: 12, share: 1 });
+    expect(share).toMatchObject({ national: 12, total: 12, share: 1, unitsShort: 0 });
   });
 
-  it("shows no share until DAP has named the national list", () => {
-    expect(nationalShare([row("XYZ 101", 3, 100)], [], { known: false, courses: [] })).toMatchObject({ known: false, missing: [] });
+  it("goes by the course code: BU- is Babcock's 30%, every other code NUC's (DAP, December 15, 2026)", () => {
+    expect(["BU-COS 101", "bu-gst 124", " BU COS 101 "].map(isBabcockCode)).toEqual([true, true, true]);
+    // BUA is Business Administration's national code.
+    expect(["BUA 101", "BUD 222", "CHM 101", "", null].map(isBabcockCode)).toEqual([false, false, false, false, false]);
+    // Measured with no national list, or with one that doesn't hold CHM 101.
+    const courses = [row("CHM 101", 7, 100), row("BU-CHM 102", 3, 100)];
+    for (const list of [{ known: false, courses: [] }, national]) {
+      expect(nationalShare(courses, [], list)).toMatchObject({ national: 7, babcock: 3, total: 10, share: 0.7, unitsShort: 0 });
+    }
+    expect(nationalShare(courses, [], { known: false, courses: [] })).toMatchObject({ known: false, missing: [] });
+    // A BU- course counts as national only once DAP confirms the national course it teaches.
+    const linked = row("BU-CHM 102", 3, 100, { nationalCode: "CHM 102" });
+    expect(nationalShare([linked], [], national).national).toBe(0);
+    expect(nationalShare([{ ...linked, nationalLinkConfirmed: true }], [], national).national).toBe(3);
+  });
+
+  it("asks only the department's own BU- courses for their innovation", () => {
+    const codes = babcockCourses([
+      row("CHM 101", 3, 100),
+      row("BU-CHM 102", 3, 100),
+      row("BU-GST 105", 2, 100, { generalEducation: true }),
+      row("BU-CHM 399", 6, 300, { title: "SIWES", semester: 2 }),
+      row("BU-CHM 203", 3, 200, { nationalCode: "CHM 203" }),
+      row("BU-PHY 204", 3, 200, { owned: false }),
+    ]).map((course) => course.code);
+    expect(codes).toEqual(["BU-CHM 102"]);
+  });
+
+  it("never rounds a share just under 70% up to 70%", () => {
+    expect([0.696, 0.7, 0.704, 0.5].map(percent)).toEqual(["69%", "70%", "70%", "50%"]);
+    expect([0.696, 0.7, 0.304].map(babcockPercent)).toEqual(["31%", "30%", "70%"]);
+  });
+
+  it("checks each specialisation on its own path, so one can be short when the whole programme isn't", () => {
+    const courses = [
+      { ...row("CHM 101", 6, 100), specialisationId: null },
+      { ...row("CHM 301", 6, 300), specialisationId: "a" },
+      { ...row("BU-CHM 301", 4, 300), specialisationId: "b" },
+    ];
+    expect(pathsUnderShare(courses, [], [])).toEqual([]);
+    expect(pathsUnderShare(courses, [{ id: "a", name: "Analytical" }, { id: "b", name: "Industrial" }], [])).toEqual([
+      { name: "Industrial", share: 0.6, national: 6, total: 10, unitsShort: 1 },
+    ]);
   });
 });
 

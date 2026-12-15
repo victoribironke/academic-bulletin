@@ -81,7 +81,7 @@ beforeAll(async () => {
       course(ids.draft, "BU-GST 032", "Citizenship Orientation (BU-GST 032)", 0, 300, 2),
       course(ids.draft, "ZNS 302", "Shared semester course", 3, 300, 2),
       course(ids.draft, "ZNS 399", "Students Industrial Work Experience Scheme (SIWES)", 6, 300, 2),
-      course(ids.draft, "ZNS 210", "Babcock innovation course", 3, 200, 1),
+      course(ids.draft, "BU-ZNS 210", "Babcock innovation course", 8, 200, 1),
       // No SIWES here: the General Education rows stay put.
       course(ids.plain, "GST 312", "Peace and Conflict Resolution", 2, 300, 2),
       course(ids.plain, "BU-GST 032", "Citizenship Orientation", 0, 300, 2),
@@ -126,11 +126,20 @@ describe("the 70/30 check", () => {
     expect(missing).toMatchObject({ level: "MUST", items: ["ZNS 101"] });
     // ZNS 299 (SIWES I) is covered by the programme's own 6-credit SIWES.
     expect(missing?.items).not.toContain("ZNS 299");
-    expect(results.find((result) => result.key.startsWith("N70:share"))?.level).toBe("CHECK");
+    // 8 of 21 units are Babcock's (BU-): 13 national, 2 short of 70%.
+    const share = results.find((result) => result.key.startsWith("N70:share"));
+    expect(share?.level).toBe("CHECK");
+    expect(share?.message).toContain("62% national (CCMAS) and 38% Babcock, counted in credit units (13 of 21). NUC's rule is at least 70% national: 2 more credit units must come from NUC courses");
   });
 
-  it("leaves a programme alone until DAP names its national list (the Course Structure card says so)", async () => {
+  it("measures a programme DAP hasn't named a national list for, by course code (DAP, December 15, 2026)", async () => {
     expect((await loadDraftData(ids.plain)).national).toEqual({ known: false, courses: [] });
+    // GST 312 alone: all national, and no list to find missing courses with.
     expect((await runChecks(ids.plain)).filter((result) => result.rule === "N70")).toEqual([]);
+    const added = await prisma.course.create({ data: course(ids.plain, "BU-ZNS 211", "Babcock course", 3, 200, 1) });
+    const results = await runChecks(ids.plain);
+    expect(results.filter((result) => result.rule === "N70").map((result) => [result.level, result.key])).toEqual([["CHECK", "N70:share:40"]]);
+    expect(results.find((result) => result.rule === "INNOV")?.items).toEqual(["BU-ZNS 211"]);
+    await prisma.course.delete({ where: { id: added.id } });
   });
 });
