@@ -126,7 +126,7 @@ describe("The draft Academic Policy 2027-2031", () => {
     expect(await prisma.activityLog.count({ where: { actorId: ids.super, action: "POLICY_DRAFT_SAVED" } })).toBe(2);
   });
 
-  it("stays with Academic Planning until the midpoint, January 18", async () => {
+  it("stays with Academic Planning until the midpoint, January 21", async () => {
     as(ids.officer);
     expect((await draftView()).draft).not.toBeNull();
     as(ids.hod);
@@ -138,8 +138,8 @@ describe("The draft Academic Policy 2027-2031", () => {
     expect((await refused.json()).error).toMatch(/opens for comments on/);
   });
 
-  it("then opens to Heads and Deans to read, comment and suggest, until February 22", async () => {
-    state.today = "2027-01-18";
+  it("then opens to Heads and Deans to read, comment and suggest, until February 25", async () => {
+    state.today = "2027-01-21";
     as(ids.hod);
     const view = await draftView();
     expect(view.access).toMatchObject({ read: true, comment: true, edit: false });
@@ -159,12 +159,12 @@ describe("The draft Academic Policy 2027-2031", () => {
     expect(suggested.status).toBe(201);
     expect((await prisma.policySuggestion.findFirstOrThrow({ where: { authorId: ids.hod } })).baseVersionId).toBe(`draft:${revisionId}`);
 
-    state.today = "2027-02-23";
+    state.today = "2027-02-26";
     expect((await comment(json("POST", { sectionId, body: "A comment after the window has closed." }))).status).toBe(409);
   });
 
   it("shows each person the comments they should see, and lets DAP reply", async () => {
-    state.today = "2027-01-20";
+    state.today = "2027-01-25";
     as(ids.dean);
     expect((await draftView()).comments.map((row: { body: string }) => row.body)).toEqual(["Please say how this applies to part-time students."]);
     as(ids.otherHod);

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 // The new Academic Policy, written with the Heads and Deans (site
 // restructure, Stage 3, December 2, 2026). Uses its own ids (zps-...).
-const state = vi.hoisted(() => ({ userId: null as string | null, today: "2027-01-20" }));
+const state = vi.hoisted(() => ({ userId: null as string | null, today: "2027-01-25" }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/auth", () => {
   const access = () => (state.userId ? { userId: state.userId, sessionId: `session-${state.userId}`, mfa: "verified" } : null);
@@ -96,7 +96,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   state.userId = null;
-  state.today = "2027-01-20";
+  state.today = "2027-01-25";
 });
 
 const newSuggestion = async (userId: string, body: object) => {
@@ -112,7 +112,7 @@ describe("The new Academic Policy (Stage 3)", () => {
     const dap = await newSuggestion(ids.officer, {});
     expect(dap.status).toBe(201);
     expect(await prisma.policySuggestion.findUniqueOrThrow({ where: { id: dap.id } })).toMatchObject({ origin: "DAP", status: "ENDORSED", sectionTitle: "Student Industrial Work Experience Scheme (SIWES)" });
-    state.today = "2027-01-20";
+    state.today = "2027-01-25";
     expect((await newSuggestion(ids.hod, { sectionId: "no-such-section" })).status).toBe(400);
     expect((await newSuggestion(ids.hod, { reason: "Short." })).status).toBe(400);
   });

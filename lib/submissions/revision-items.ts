@@ -1,9 +1,9 @@
 /**
  * Task D7: a Dean's return creates revision items, each tied to a section and
  * field, with a turnaround for the Head of Department (3 working days by
- * default) shown as a small countdown. After DCP2 (Monday, March 8, 2027)
+ * default) shown as a small countdown. After DCP2 (Thursday, March 11, 2027)
  * a Dean can return a programme only while DAP allows it, so every regular
- * turnaround ends by Friday, March 12, 2027 (Eid al-Fitr, March 10, is a holiday).
+ * turnaround ends by Tuesday, March 16, 2027, two working days before the Deans finish.
  *
  * Revision items are comments of type REVISION: they show in the comments
  * view, count as open comments (V13) until the Head marks each one done, and
@@ -159,7 +159,7 @@ export async function returnRulesFor(submission: { lateReturnAllowedAt: Date | n
 
 type Actor = { id: string; role: UserRole };
 
-/** N2: DAP's revision items are due at the end of Departmental Revision (Tuesday, April 13, 2027). */
+/** N2: DAP's revision items are due at the end of Departmental Revision (Thursday, April 15, 2027). */
 export const REVISION_FALLBACK_WORKING_DAYS = 10;
 
 export function departmentalRevisionDue(now: Date, calendar: CycleCalendar | null) {

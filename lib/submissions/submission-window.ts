@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 
 /**
  * "Submit to School" stays off until a cycle's submissions open (work order
- * task F0): for the 2027-2031 cycle, Monday, December 14, 2026, so the checks
+ * task F0): for the 2027-2031 cycle, Thursday, December 17, 2026, so the checks
  * that come with R2 are live before anything reaches a Dean. Heads keep
  * drafting meanwhile. The date lives on the cycle (`submissionsOpenAt`); a
  * cycle without one has no such limit. DAP opens submissions earlier by
@@ -16,7 +16,7 @@ import prisma from "@/lib/prisma";
 /** The phase whose Submit waits for the date. */
 export const SUBMISSION_WINDOW_PHASE = 1;
 
-/** "Monday, December 14, 2026", in West Africa Time. */
+/** "Thursday, December 17, 2026", in West Africa Time. */
 export function formatOpeningDate(opensAt: Date): string {
   return new Intl.DateTimeFormat("en-US", {
     timeZone: "Africa/Lagos",

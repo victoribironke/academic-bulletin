@@ -3,10 +3,10 @@
  * Super Administrator over the same 70 days as the Heads' drafts (DAP,
  * December 2, 2026).
  *
- * - December 14 to February 22 (re-planned December 8, 2026): the Super Administrator writes the draft,
+ * - December 17 to February 25 (re-planned December 15, 2026): the Super Administrator writes the draft,
  *   section by section (or from a whole markdown file). Academic Planning
  *   reads it throughout.
- * - From the midpoint, January 18, to February 22 (the suggestion window,
+ * - From the midpoint, January 21, to February 25 (the suggestion window,
  *   lib/policy/suggestions.ts): Heads of Department and Deans read the draft,
  *   comment on any section, and suggest changes or new sections, which then
  *   follow the suggestion route (Dean, DAP, the Super Administrator).
