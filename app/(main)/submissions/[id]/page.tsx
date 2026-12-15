@@ -1558,9 +1558,10 @@ export default function SubmissionDetailPage({
               </Alert>
             )}
 
-            {/* Read-only banner for departmental users outside their assignment. */}
+            {/* Read-only banner for departmental users outside their assignment
+                (the practice programme is nobody's, and everyone may edit it). */}
             {["HOD", "PROGRAMME_COORDINATOR"].includes(currentUser?.role || "") &&
-              !isAssignedSubmission && (
+              !isAssignedSubmission && !canEdit && (
               <Alert>
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>
