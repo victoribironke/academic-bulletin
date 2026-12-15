@@ -236,6 +236,11 @@ export function NationalShareCard({
             </ul>
           </div>
         )}
+        {share.coveredByGeneralEducation.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            Your General Education block teaches the national {share.coveredByGeneralEducation.map((course) => course.code).join(", ")} under its own codes.
+          </p>
+        )}
         {share.coveredBySiwes.length > 0 && (
           <p className="text-xs text-muted-foreground">
             Your 6-credit SIWES stands in for the national {share.coveredBySiwes.map((course) => course.code).join(" and ")}.

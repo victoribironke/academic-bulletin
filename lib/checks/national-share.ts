@@ -49,6 +49,19 @@ export function isBabcockCode(code: string | null | undefined): boolean {
   return /^BU[\s-]/i.test((code ?? "").trim());
 }
 
+/**
+ * National general studies that Babcock's General Education block teaches
+ * under another code (DAP, December 15, 2026): the national code, then the
+ * block's. With the block's course in the programme the national one isn't
+ * missing; the Head can't add it anyway, as its title is already there.
+ */
+export const COVERED_BY_GENERAL_EDUCATION: Readonly<Record<string, string>> = {
+  "GST 113": "GST 112", // Nigerian Peoples and Culture
+  "GST 121": "BU-GST 105", // Use of Library, Study Skills (and ICT)
+  "GST 211": "GST 212", // Philosophy, Logic and Human Existence
+  "GST 222": "GST 312", // Peace and Conflict Resolution
+};
+
 export type NationalCourse = { code: string; title: string; units: number; level: number; core: boolean };
 
 /** The programme's national (CCMAS) course list; `known` is false until DAP has named it. */
@@ -109,12 +122,16 @@ export type NationalShare = {
   missing: NationalCourse[];
   /** National SIWES courses that Babcock's 6-credit SIWES stands in for. */
   coveredBySiwes: NationalCourse[];
+  /** National general studies the General Education block teaches under another code. */
+  coveredByGeneralEducation: NationalCourse[];
 };
 
 /** Codes match in any spacing or hyphenation ("CSC 101", "CSC101", "CSC-101"). */
 export function codeKey(code: string): string {
   return code.trim().toUpperCase().replace(/[\s-]+/g, "");
 }
+
+const GENERAL_EDUCATION_COVER = new Map(Object.entries(COVERED_BY_GENERAL_EDUCATION).map(([national, block]) => [codeKey(national), codeKey(block)]));
 
 export const isSiwesTitle = (title: string | null | undefined) => SIWES_TITLE.test(title ?? "");
 
@@ -190,7 +207,11 @@ export function nationalShare(courses: ShareCourse[], groups: ShareGroup[], list
     ...rows.filter((course) => course.nationalCode && course.nationalLinkConfirmed).map((course) => codeKey(course.nationalCode as string)),
   ]);
   const coveredBySiwes = hasSiwes ? nationalSiwes : [];
-  const covered = new Set(coveredBySiwes.map((course) => codeKey(course.code)));
+  const coveredByGeneralEducation = list.courses.filter((course) => {
+    const blockCode = GENERAL_EDUCATION_COVER.get(codeKey(course.code));
+    return blockCode !== undefined && present.has(blockCode) && !present.has(codeKey(course.code));
+  });
+  const covered = new Set([...coveredBySiwes, ...coveredByGeneralEducation].map((course) => codeKey(course.code)));
   const missing = list.courses.filter(
     (course) => course.core && !present.has(codeKey(course.code)) && !covered.has(codeKey(course.code)),
   );
@@ -204,6 +225,7 @@ export function nationalShare(courses: ShareCourse[], groups: ShareGroup[], list
     levels,
     missing,
     coveredBySiwes,
+    coveredByGeneralEducation,
   };
 }
 

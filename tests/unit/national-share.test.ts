@@ -78,6 +78,18 @@ describe("the 70/30 share", () => {
     expect(nationalShare([{ ...linked, nationalLinkConfirmed: true }], [], national).national).toBe(3);
   });
 
+  it("counts the General Education block as covering the national GST courses it teaches under other codes (DAP, December 15, 2026)", () => {
+    const gst = (code: string) => ({ code, title: code, units: 2, level: 100, core: true });
+    const list: NationalList = { known: true, courses: [gst("GST 113"), gst("GST 121"), gst("GST 211"), gst("GST 222"), gst("CHM 101")] };
+    const block = [row("GST 112", 2, 100), row("BU-GST 105", 2, 100), row("GST 212", 2, 200), row("GST 312", 2, 300)].map((item) => ({ ...item, generalEducation: true }));
+    const share = nationalShare(block, [], list);
+    expect(share.coveredByGeneralEducation.map((course) => course.code)).toEqual(["GST 113", "GST 121", "GST 211", "GST 222"]);
+    // Any other national core course is still missing.
+    expect(share.missing.map((course) => course.code)).toEqual(["CHM 101"]);
+    // Without the block's own course, the national one is missing again.
+    expect(nationalShare(block.slice(1), [], list).missing.map((course) => course.code)).toEqual(["GST 113", "CHM 101"]);
+  });
+
   it("asks only the department's own BU- courses for their innovation", () => {
     const codes = babcockCourses([
       row("CHM 101", 3, 100),
