@@ -1,7 +1,7 @@
 /**
  * The countdown every desk sees (work order task C2):
  *
- *   70 days left · Due Thursday, February 25, 2027, 11:59 pm
+ *   60 days left · Due Thursday, March 11, 2027, 11:59 pm
  *   Next: CP1 on Wednesday, December 23, 2026 (15 days) · 44 working days left
  *
  * Days left are the due date minus today, both in West Africa Time. On the

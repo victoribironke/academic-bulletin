@@ -100,10 +100,10 @@ beforeAll(async () => {
     ],
   });
   await prisma.phaseTransition.create({
-    data: { submissionId: ids.vetting, fromPhase: 2, toPhase: 3, action: "APPROVE", performedById: ids.dean, transitionedAt: new Date("2027-03-08T09:00:00Z") },
+    data: { submissionId: ids.vetting, fromPhase: 2, toPhase: 3, action: "APPROVE", performedById: ids.dean, transitionedAt: new Date("2027-03-22T09:00:00Z") },
   });
   const request = await prisma.phaseTransition.create({
-    data: { submissionId: ids.revision, fromPhase: 3, toPhase: 4, action: "REJECT", performedById: ids.officer, transitionedAt: new Date("2027-03-01T09:00:00Z") },
+    data: { submissionId: ids.revision, fromPhase: 3, toPhase: 4, action: "REJECT", performedById: ids.officer, transitionedAt: new Date("2027-03-15T09:00:00Z") },
   });
   const item = (section: string, status: "OPEN" | "RESOLVED") => ({
     submissionId: ids.revision,
@@ -114,7 +114,7 @@ beforeAll(async () => {
     type: "REVISION" as const,
     status,
     transitionId: request.id,
-    dueAt: new Date("2027-04-15T22:59:00Z"),
+    dueAt: new Date("2027-04-29T22:59:00Z"),
   });
   await prisma.comment.createMany({ data: [item("overview", "RESOLVED"), item("admission", "OPEN"), item("graduation", "OPEN")] });
 });
@@ -133,27 +133,27 @@ describe("R4: the vetting and revision desks", () => {
     const calendar = (await loadActiveCycleCalendar())!;
     expect(calendar.cycleId).toBe(ids.cycle);
     const all = await prisma.submission.findMany({ where: { id: { in: drafts } }, include: { programme: true } });
-    const desks = await revisionDesks(calendar, all, new Date("2027-03-18T08:00:00Z"));
+    const desks = await revisionDesks(calendar, all, new Date("2027-04-01T08:00:00Z"));
     // Only the programme with the department counts; the one waiting for vetting isn't the Head's work.
     expect([...desks.keys()]).toEqual([ids.revision]);
     expect(desks.get(ids.revision)!.work).toEqual({
       total: 3,
       fixed: 1,
       openSections: ["Admission Requirements", "Graduation Requirements"],
-      requestedOn: "2027-03-01",
-      dueDate: "2027-04-15",
+      requestedOn: "2027-03-15",
+      dueDate: "2027-04-29",
     });
   });
 
   it("measures a DAP officer by the programmes given to them, against the end of vetting", async () => {
     const calendar = (await loadActiveCycleCalendar())!;
-    const desk = (await officerDesk(calendar, ids.officer, new Date("2027-03-18T08:00:00Z")))!;
+    const desk = (await officerDesk(calendar, ids.officer, new Date("2027-04-01T08:00:00Z")))!;
     expect(desk.waiting.map((row) => row.submissionId)).toEqual([ids.vetting]);
-    expect(desk).toMatchObject({ given: 2, decided: 1, dueDate: "2027-04-01" });
+    expect(desk).toMatchObject({ given: 2, decided: 1, dueDate: "2027-04-15" });
     expect(desk.status.status).not.toBe("ON_TRACK");
     // Before vetting opens an officer with nothing waiting has nothing to do.
     await prisma.submission.update({ where: { id: ids.vetting }, data: { status: "CORRECTIONS_REQUIRED", currentPhase: 4 } });
-    expect((await officerDesk(calendar, ids.officer, new Date("2027-03-18T08:00:00Z")))!.status.reason).toBe("On track: nothing left to do.");
+    expect((await officerDesk(calendar, ids.officer, new Date("2027-04-01T08:00:00Z")))!.status.reason).toBe("On track: nothing left to do.");
     await prisma.submission.update({ where: { id: ids.vetting }, data: { status: "IN_REVIEW", currentPhase: 3 } });
   });
 
@@ -161,12 +161,12 @@ describe("R4: the vetting and revision desks", () => {
     as(ids.hod);
     const head = await (await readDesk(new NextRequest("http://localhost/api/calendar/desk"))).json();
     // The Head has nothing left in drafting, so the revision's date is theirs.
-    expect(head.desk).toMatchObject({ label: "Departmental Revision", dueDate: "2027-04-15" });
+    expect(head.desk).toMatchObject({ label: "Departmental Revision", dueDate: "2027-04-29" });
     expect(head.programmes.find((row: { submissionId: string }) => row.submissionId === ids.revision).countdown.statusReason).toBeTruthy();
 
     as(ids.officer);
     const officer = await (await readDesk(new NextRequest("http://localhost/api/calendar/desk"))).json();
-    expect(officer.desk).toMatchObject({ label: "Academic Planning Vetting", dueDate: "2027-04-01" });
+    expect(officer.desk).toMatchObject({ label: "Academic Planning Vetting", dueDate: "2027-04-15" });
     expect(officer.desk.statusReason).toBeTruthy();
 
     // DAP leadership keeps every phase: the next one still to close.
@@ -176,9 +176,9 @@ describe("R4: the vetting and revision desks", () => {
   });
 
   it("writes to the officer and the Head about their own work, and copies DAP leadership for an officer", async () => {
-    const plan = await planDay("2027-03-31");
+    const plan = await planDay("2027-04-14");
     const officer = plan.find((item) => item.facts.deskKey === `DAP:${ids.officer}`)!;
-    expect(officer.facts).toMatchObject({ stage: "VETTING", finalDate: "2027-04-01", supervisor: null });
+    expect(officer.facts).toMatchObject({ stage: "VETTING", finalDate: "2027-04-15", supervisor: null });
     expect(officer.decision.reasons).toContain("final date in 1 day");
     expect(officer.preview.subject).toBe("Your vetting queue: Final date in 1 day");
     expect(officer.preview.body).toContain("Good morning, Mrs. officer.");
@@ -186,13 +186,13 @@ describe("R4: the vetting and revision desks", () => {
     expect(officer.preview.body).toContain("/vetting");
 
     const head = plan.find((item) => item.facts.deskKey === `HOD:${ids.hod}`)!;
-    expect(head.facts).toMatchObject({ stage: "REVISION", finalDate: "2027-04-15", nextCheckpoint: null });
+    expect(head.facts).toMatchObject({ stage: "REVISION", finalDate: "2027-04-29", nextCheckpoint: null });
     expect(head.preview.body).toContain("Revised Studies: 1 of 3 revision items fixed. Still open: Admission Requirements, Graduation Requirements.");
     // No drafting checkpoints for a desk that is revising.
     expect(head.decision.reasons.some((reason) => reason.startsWith("CP"))).toBe(false);
 
     // Overdue after the end of vetting: DAP leadership is copied from the first day.
-    const late = (await planDay("2027-04-02")).find((item) => item.facts.deskKey === `DAP:${ids.officer}`)!;
+    const late = (await planDay("2027-04-16")).find((item) => item.facts.deskKey === `DAP:${ids.officer}`)!;
     expect(late.facts.status.status).toBe("OVERDUE");
     expect(late.decision.write).toBe(true);
     expect(late.cc.map((person) => person.id)).toContain(ids.super);
@@ -201,7 +201,7 @@ describe("R4: the vetting and revision desks", () => {
   });
 
   it("shows the officers' queues and the revision desks on the control tower and in the weekly summary", async () => {
-    const tower = await controlTower(new Date("2027-03-18T08:00:00Z"));
+    const tower = await controlTower(new Date("2027-04-01T08:00:00Z"));
     expect(tower.officers).toEqual([expect.objectContaining({ id: ids.officer, name: "Mrs. Zld officer", waiting: 1, given: 2, decided: 1 })]);
     const revision = tower.desks.rows.find((row) => row.submissionId === ids.revision)!;
     expect(revision.reason).not.toBe("On track: nothing left to do.");

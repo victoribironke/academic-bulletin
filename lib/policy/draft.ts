@@ -1,12 +1,12 @@
 /**
  * The Academic Policy that goes with the 2027-2031 bulletin, drafted by the
- * Super Administrator over the same 70 days as the Heads' drafts (DAP,
+ * Super Administrator over the same 60 days as the Heads' drafts (DAP,
  * December 2, 2026).
  *
- * - December 17 to February 25 (re-planned December 15, 2026): the Super Administrator writes the draft,
+ * - January 11 to March 11 (re-planned December 17, 2026): the Super Administrator writes the draft,
  *   section by section (or from a whole markdown file). Academic Planning
  *   reads it throughout.
- * - From the midpoint, January 21, to February 25 (the suggestion window,
+ * - From the midpoint, February 10, to March 11 (the suggestion window,
  *   lib/policy/suggestions.ts): Heads of Department and Deans read the draft,
  *   comment on any section, and suggest changes or new sections, which then
  *   follow the suggestion route (Dean, DAP, the Super Administrator).

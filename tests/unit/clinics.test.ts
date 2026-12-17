@@ -58,9 +58,9 @@ describe("clinicSessions", () => {
     expect(clinicSessions([slot("short", "TUE", "14:00", "2026-12-01")], noDaysOff, at("2026-11-25T10:00:00"), { limit: 5 }).map((session) => session.date)).toEqual([
       "2026-12-01",
     ]);
-    // The last clinic day is CP4, Thursday, February 18, 2027 (re-planned December 15).
-    expect(clinicSessions([tuesday], noDaysOff, at("2027-02-16T09:00:00")).map((session) => session.date)).toEqual(["2027-02-16"]);
-    expect(clinicSessions([tuesday], noDaysOff, at("2027-02-17T09:00:00"))).toEqual([]) /* the next Tuesday is past it */;
+    // The last clinic day is CP4, Thursday, March 4, 2027 (re-planned December 17).
+    expect(clinicSessions([tuesday], noDaysOff, at("2027-03-02T09:00:00")).map((session) => session.date)).toEqual(["2027-03-02"]);
+    expect(clinicSessions([tuesday], noDaysOff, at("2027-03-03T09:00:00"))).toEqual([]) /* the next Tuesday is past it */;
   });
 });
 

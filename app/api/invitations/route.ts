@@ -26,8 +26,8 @@ export async function PUT(request: Request) {
 
 /**
  * POST /api/invitations - Send every waiting invitation now. The daily job
- * does this itself once the go-live, 11:00 am WAT on Thursday, December 17,
- * 2026, has passed (so from its next morning run, 7:00 am on Friday); this is
+ * does this itself from 8:00 am WAT on Monday, January 11, 2027, when
+ * Departmental Drafting starts (its 8:00 am run that day); this is
  * for DAP to send them at a moment of its choosing. Refused while held.
  */
 export async function POST() {

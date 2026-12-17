@@ -25,8 +25,8 @@ import { INVITATIONS_HOLD_KEY, sendDueInvitations } from "@/lib/people/invitatio
 
 const ids = { admin: "zih-admin", super: "zih-super", head: "zih-head" };
 const users = [ids.admin, ids.super, ids.head];
-// The day after launch (re-planned to Thursday, December 17, 2026, 11:00 am).
-const afterLaunch = new Date("2026-12-18T07:00:00+01:00");
+// The day after launch (re-planned to Monday, January 11, 2027, 8:00 am).
+const afterLaunch = new Date("2027-01-12T07:00:00+01:00");
 
 const as = (userId: string) => {
   authState.userId = userId;

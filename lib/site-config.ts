@@ -24,7 +24,7 @@ export const AI_MODEL = "claude-haiku-5-5";
  */
 export const INVITATIONS = {
   fromName: "Directorate of Academic Planning, Babcock University",
-  /** Not before 11:00 am WAT, Thursday, December 17, 2026, the go-live (re-planned December 15; was December 14, December 8, first November 26). */
-  sendAt: "2026-12-17T11:00:00+01:00",
+  /** Not before 8:00 am WAT, Monday, January 11, 2027, the day Departmental Drafting starts (re-planned December 17; was December 17, December 14, December 8, first November 26). "Release and send now" can send them earlier. */
+  sendAt: "2027-01-11T08:00:00+01:00",
   roles: ["HOD", "PROGRAMME_COORDINATOR", "DEAN", "LECTURER", "COMMITTEE_MEMBER"] as const,
 };

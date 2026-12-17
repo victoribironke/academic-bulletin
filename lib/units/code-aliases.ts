@@ -1,6 +1,6 @@
 /**
  * Old school, department and programme codes (task A5). Until the end of
- * Departmental Drafting (February 25, 2027) an upload that uses an old code
+ * Departmental Drafting (March 11, 2027) an upload that uses an old code
  * is accepted, with a warning naming the new code, and searches still find
  * the unit.
  */
