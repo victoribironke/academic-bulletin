@@ -37,7 +37,7 @@
     { "phase": 1, "code": "CP4", "name": "All course details", "dueAt": "2027-03-04", "sections": [7], "requires": ["ALL_COURSE_DETAILS", "GRACE_RUN_ALL"] },
     { "phase": 1, "code": "FINAL", "name": "Submit to School", "dueAt": "2027-03-11", "sections": [8], "requires": ["READINESS_GREEN", "SUBMITTED"] },
     { "phase": 2, "code": "DCP1", "name": "Dean first pass", "dueAt": "2027-03-18", "requires": ["ALL_SUBMITTED_OPENED", "HARMONISATION_RUN"] },
-    { "phase": 2, "code": "DCP2", "name": "Last day to send back", "dueAt": "2027-03-25", "type": "MILESTONE" },
+    { "phase": 2, "code": "DCP2", "name": "Last day to send back", "dueAt": "2027-03-23", "type": "MILESTONE" },
     { "phase": 2, "code": "DEAN_FINAL", "name": "Approve to Academic Planning", "dueAt": "2027-04-01", "requires": ["ALL_APPROVED", "SCHOOL_BOARD_EVIDENCE"] },
     { "phase": 5, "code": "CONSOLIDATED_DRAFT", "name": "Consolidated draft", "dueAt": "2027-05-07" },
     { "phase": 5, "code": "CONTENT_EDIT", "name": "DAP content edit", "dueAt": "2027-05-14" },
