@@ -1,5 +1,6 @@
 "use client";
 
+import { GRACE_COURSE_TEXT_NEEDS } from "@/lib/grace-config";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { GraceExemption } from "@/components/courses/grace-exemption";
 import { InnovationFields } from "@/components/courses/innovation-fields";
@@ -1002,15 +1003,14 @@ export function CourseDescriptionForm({
 
                               {/* Course Description */}
                               <div className="space-y-2">
-                                <div className="flex items-center justify-between">
+                                <div className="flex items-center justify-between gap-3">
                                   <div>
                                     <label htmlFor={`${course.id}-content`} className="text-sm font-semibold">
                                       Course Description
                                     </label>
                                     <FieldHelp field="courseContent" value={desc.courseContent} />
                                     <p className="text-xs text-muted-foreground">
-                                      GRACE checks this description: at least 150 words,
-                                      with each of the five GRACE pillars in the writing.
+                                      GRACE checks this description: {GRACE_COURSE_TEXT_NEEDS}
                                     </p>
                                   </div>
                                   {!readOnly && (

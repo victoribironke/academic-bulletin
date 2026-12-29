@@ -22,3 +22,7 @@ export const GRACE_OVERRIDE_ROLES: readonly UserRole[] = ["SUPER_ADMIN"];
 
 /** Length of the reason an override must give, in characters. */
 export const GRACE_OVERRIDE_REASON_LENGTH = { min: 20, max: 500 } as const;
+
+/** What GRACE looks for in a course description, said the same way to Heads and lecturers before the first check. */
+export const GRACE_COURSE_TEXT_NEEDS =
+  "at least 150 words, with each of its five pillars in the writing: Global Relevance, Research Focus, Adventist Rooted, Competent Community and Entrepreneurship.";

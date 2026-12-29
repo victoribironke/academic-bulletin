@@ -6,6 +6,7 @@
  * course content, check it with GRACE, then mark it "Ready for my Head".
  * The Head accepts it or returns it with a note.
  */
+import { GRACE_COURSE_TEXT_NEEDS } from "@/lib/grace-config";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -239,8 +240,7 @@ function CourseCard({ item, userId, onChanged }: { item: Item; userId: string; o
           <Label htmlFor={`${item.id}-content`}>Course content</Label>
           <FieldHelp field="courseContent" value={content} />
           <p className="text-xs text-muted-foreground">
-            GRACE checks this text: at least 150 words, with each of its five pillars in the writing: Global Relevance, Research Focus,
-            Adventist Rooted, Competent Community and Entrepreneurship.
+            GRACE checks this text: {GRACE_COURSE_TEXT_NEEDS}
           </p>
           <Textarea id={`${item.id}-content`} value={content} rows={8} disabled={!item.canEdit} onChange={(event) => setContent(event.target.value)} />
         </div>
