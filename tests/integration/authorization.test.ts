@@ -114,12 +114,12 @@ import {
   PATCH as updateMasterCourse,
 } from "@/app/api/master-courses/[id]/route";
 import { canExportBulletin } from "@/lib/bulletin/access";
-import { sendDailyDigests } from "@/lib/email/notifications";
+import { sendDailyDigests, sendMoveEmailsNow } from "@/lib/email/notifications";
 import { getCcmasCatalogueSummary, syncCcmasCatalogue } from "@/lib/courses/ccmas-catalogue";
 import { recordActivity } from "@/lib/activity-log";
 import { GET as getCurrentUser } from "@/app/api/users/me/route";
 import { POST as bulkImportStaff } from "@/app/api/staff/bulk/route";
-import { POST as createStaff } from "@/app/api/staff/route";
+import { GET as listStaff, POST as createStaff } from "@/app/api/staff/route";
 import { DELETE as deleteStaff, PATCH as updateStaff } from "@/app/api/staff/[id]/route";
 import { DELETE as deleteCourseRow, PATCH as updateCourseRow } from "@/app/api/courses/[id]/route";
 import { DELETE as deleteComment } from "@/app/api/submissions/[id]/comments/[commentId]/route";
@@ -2300,6 +2300,50 @@ describe("daily summary emails", () => {
         }),
       ).toBe(0);
     } finally {
+      fetchSpy.mockRestore();
+      if (previousKey === undefined) delete process.env.RESEND_API_KEY;
+      else process.env.RESEND_API_KEY = previousKey;
+    }
+  });
+});
+
+describe("emails sent the moment a programme moves", () => {
+  it("tells the Head at once, once, and leaves a failed one to the daily summary", async () => {
+    const move = (id: string, data: object) =>
+      prisma.phaseTransition.create({
+        data: { id, submissionId: ids.submission, fromPhase: 2, toPhase: 1, action: "RETURN", performedById: ids.dean, ...data },
+      });
+    await move("now-return", { remarks: "Rewrite the mission.", dueAt: new Date("2027-03-09T00:00:00Z") });
+    await move("now-other", { fromPhase: 1, toPhase: 2, action: "SUBMIT", performedById: ids.hod });
+
+    const sent: Array<{ to: string[]; subject: string; text: string }> = [];
+    let status = 200;
+    const previousKey = process.env.RESEND_API_KEY;
+    process.env.RESEND_API_KEY = "test-key";
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response("{}", { status });
+    });
+    try {
+      expect(await sendMoveEmailsNow(["now-return"])).toMatchObject({ transitions: 1, failed: 0 });
+      const toHead = sent.find((m) => m.to[0] === `${ids.hod}@babcock.edu.ng`)!;
+      expect(toHead.subject).toMatch(/: changes needed by .*9.*2027/);
+      expect(toHead.text).toContain("Rewrite the mission.");
+      expect(toHead.text).toContain(`/submissions/${ids.submission}`);
+      expect(sent.some((m) => m.subject.includes("Daily summary"))).toBe(false);
+      sent.length = 0;
+      expect(await sendMoveEmailsNow(["now-return"])).toMatchObject({ transitions: 0 });
+      expect(sent).toHaveLength(0);
+
+      status = 500;
+      expect((await sendMoveEmailsNow(["now-other"]))!.failed).toBeGreaterThan(0);
+      status = 200;
+      sent.length = 0;
+      expect((await sendDailyDigests()).transitions).toBe(1);
+      expect(sent.every((m) => m.subject.startsWith("Daily summary"))).toBe(true);
+    } finally {
+      quiet.mockRestore();
       fetchSpy.mockRestore();
       if (previousKey === undefined) delete process.env.RESEND_API_KEY;
       else process.env.RESEND_API_KEY = previousKey;
@@ -5944,7 +5988,7 @@ describe("remembered devices and resets (D11)", () => {
     await prisma.user.update({ where: { id: head.id }, data: { mfaEnabledAt: new Date(), mfaSecret: "test-secret" } });
   });
 
-  it("lets only the Super Administrator reset someone's authenticator", async () => {
+  it("lets a DAP officer reset anyone's authenticator but an administrator's", async () => {
     const reset = (id: string, email: string) =>
       resetTwoStep(
         new NextRequest(`http://localhost/api/users/${id}/mfa`, {
@@ -5954,11 +5998,14 @@ describe("remembered devices and resets (D11)", () => {
         }),
         { params: Promise.resolve({ id }) },
       );
-    // Site restructure, December 2, 2026 (decision 3): resets are the Super Administrator's alone.
-    authState.userId = ids.admin;
+    // Since December 29, 2026, so a lost phone doesn't wait for one person.
+    const otherAdmin = await prisma.user.findUniqueOrThrow({ where: { id: ids.super } });
+    authState.userId = ids.hod;
     expect((await reset(head.id, head.email)).status).toBe(403);
+    authState.userId = ids.admin;
     expect((await reset(admin.id, admin.email)).status).toBe(403);
-    authState.userId = ids.super;
+    expect((await reset(otherAdmin.id, otherAdmin.email)).status).toBe(403);
+    expect((await reset(head.id, "someone.else@babcock.edu.ng")).status).toBe(400);
     expect((await reset(head.id, head.email)).status).toBe(200);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: head.id } })).mfaEnabledAt).toBeNull();
   });
@@ -6440,7 +6487,7 @@ describe("recall until the Dean opens it (D5)", () => {
     expect(refused.status).toBe(409);
     const body = await refused.json();
     expect(body.code).toBe("OPENED_BY_DEAN");
-    expect(body.error).toMatch(/^The Dean opened this programme on .*, so it can no longer be recalled\. .*"Request revision"/);
+    expect(body.error).toMatch(/^The Dean opened this programme on .*, so it can no longer be recalled\. .*"Return to Departmental Drafting"/);
     expect(await prisma.submission.findUniqueOrThrow({ where: { id: "d5-late" } })).toMatchObject({ currentPhase: 2, status: "IN_REVIEW" });
   });
 });
@@ -7734,6 +7781,17 @@ describe("lecturers and committee members (G2)", () => {
       context,
     );
     expect(edited.status).toBe(403);
+    // The Staff Directory section of their programme, without email addresses; no other department's.
+    await prisma.staff.create({
+      data: { id: "g2-staff", title: "DR", gender: "FEMALE", surname: "Reader", firstName: "Test", highestQualification: "PHD", academicRank: "LECTURER_I", email: "g2.staff@babcock.edu.ng", departmentId: ids.departmentA },
+    });
+    const staff = await listStaff(new Request(`http://localhost/api/staff?departmentId=${ids.departmentA}`));
+    expect(staff.status).toBe(200);
+    const row = ((await staff.json()) as { id: string; email: string | null }[]).find((item) => item.id === "g2-staff");
+    expect(row).toMatchObject({ id: "g2-staff", email: null });
+    await prisma.staff.delete({ where: { id: "g2-staff" } });
+    expect((await listStaff(new Request(`http://localhost/api/staff?departmentId=${ids.departmentB}`))).status).toBe(403);
+    expect((await listStaff(new Request("http://localhost/api/staff"))).status).toBe(403);
     // Pages written for the older roles refuse them outright.
     expect((await readAssignments(new Request("http://localhost"), context)).status).toBe(403);
   });

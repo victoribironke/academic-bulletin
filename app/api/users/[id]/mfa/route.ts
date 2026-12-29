@@ -14,16 +14,17 @@ interface RouteParams {
 /**
  * DELETE /api/users/[id]/mfa - Resets someone's two-step verification, for a
  * lost or replaced phone, after confirming who they are by phone (task D11).
- * A DAP officer (Academic Planning admin) can reset a Head, coordinator or
- * Dean; only a Super Administrator can reset an admin; nobody their own.
+ * A DAP officer (Academic Planning admin) can reset anyone who isn't an
+ * administrator; only a Super Administrator can reset an admin; nobody their own.
  * Ends their sessions at once and forgets their remembered devices; they set
  * up the app again at their next sign-in.
  * Body: { confirm: "<their email address>" }.
  */
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
-    // Site restructure, Stage 2 (December 2, 2026): the Super Administrator's alone.
-    const auth = await requireApiUser(["SUPER_ADMIN"]);
+    // Since December 29, 2026 DAP officers can again, so that a lost phone
+    // doesn't wait for one person. Administrators stay the Super Administrator's (below).
+    const auth = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
     if (!auth.ok) return auth.response;
 
     const { id } = await params;

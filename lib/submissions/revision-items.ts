@@ -142,7 +142,7 @@ export function lateReturnBlock(input: {
   if (!last) return null;
   if (input.now.getTime() <= deadlineInstant(last, input.calendar?.dueTime).getTime()) return null;
   if (lateReturnAllowed(input.lateReturnAllowedAt, input.now)) return null;
-  return `${formatLongDate(last)} (DCP2) was the last day to send a programme back to its Head of Department. Ask Academic Planning to allow a late return if this one must go back.`;
+  return `${formatLongDate(last)} was the last day to send a programme back to its Head of Department. Ask Academic Planning to allow a late return if this one must go back.`;
 }
 
 /** What the page needs to offer a Dean's return now. */

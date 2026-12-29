@@ -236,7 +236,7 @@ export function planProgrammeValues(input: {
     if (candidates.length > 1) {
       note(
         "SAME_CODE_TWICE",
-        `Row ${row.rowNumber}: ${candidates.map((course) => course.code).join(" and ")} share this code; DAP decides which stays (B3) before this value can be set.`,
+        `Row ${row.rowNumber}: ${candidates.map((course) => course.code).join(" and ")} share this code; DAP decides which stays before this value can be set.`,
       );
       continue;
     }

@@ -44,6 +44,8 @@ import { GET as compare } from "@/app/api/edition/compare/route";
 import { POST as transition } from "@/app/api/submissions/[id]/transition/route";
 import { GET as readSubmission } from "@/app/api/submissions/[id]/route";
 import { GET as readFileRoute } from "@/app/api/files/[...key]/route";
+import { GET as readHelp } from "@/app/api/help/route";
+import { GET as readDeadlines } from "@/app/api/calendar/desk/route";
 import { nextCycleStartingPoint } from "@/lib/edition/edition";
 import type { ApiUser } from "@/lib/api-auth";
 
@@ -206,6 +208,17 @@ describe("R5: the whole bulletin's Phases 6 to 10", () => {
       [10, "Babcock Press"],
     ]);
     expect((await view(ids.press)).body.desk).toBe("PRESS");
+    // Press and the Registry can open Help; only Press has a deadline of its own.
+    for (const userId of [ids.press, ids.registry]) {
+      as(userId);
+      expect((await readHelp()).status).toBe(200);
+    }
+    const deadline = () => readDeadlines(new NextRequest("http://localhost/api/calendar/desk"));
+    expect((await deadline()).status).toBe(403);
+    as(ids.press);
+    const desk = await deadline();
+    expect(desk.status).toBe(200);
+    expect(await desk.json()).not.toHaveProperty("phases");
     // Press can't touch programmes (D8); the Registry's desk was retired on December 2, 2026.
     as(ids.press);
     expect((await readSubmission(json(`/api/submissions/${ids.draftOne}`), params({ id: ids.draftOne }))).status).toBe(403);

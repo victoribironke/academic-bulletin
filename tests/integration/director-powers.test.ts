@@ -25,6 +25,7 @@ import { POST as agentAction } from "@/app/api/agent/route";
 import { GET as readActivityLog } from "@/app/api/activity-log/route";
 import { GET as readArchive } from "@/app/api/archive/route";
 import { POST as createCycle } from "@/app/api/cycles/route";
+import { PUT as editCycle } from "@/app/api/cycles/[id]/route";
 import { POST as uploadPolicy } from "@/app/api/policy/route";
 import { GET as readPwa, POST as setPwa } from "@/app/api/pwa/route";
 import { PWA_SETTING_KEY } from "@/lib/pwa";
@@ -84,6 +85,40 @@ describe("Director-level powers (site restructure, Stage 2)", () => {
     expect((await createCycle(json("/api/cycles", "POST", { name: "Refused cycle" }))).status).toBe(403);
     as(ids.super);
     expect((await createSchool(json("/api/schools", "POST", { name: "School of Approvals", code: "ZDPX" }))).status).toBe(201);
+  });
+
+  it("closes the active review cycle only when the request names it", async () => {
+    as(ids.super);
+    const active = () => prisma.reviewCycle.findMany({ where: { isActive: true }, select: { id: true } });
+    const before = await active();
+    const made: string[] = [];
+    const create = async (body: object) => {
+      const response = await createCycle(json("/api/cycles", "POST", body));
+      const data = await response.json();
+      if (response.status === 201) made.push(data.id);
+      return { status: response.status, data };
+    };
+    try {
+      await prisma.reviewCycle.updateMany({ where: { isActive: true }, data: { isActive: false } });
+      const running = await create({ name: "ZDP running" });
+      expect(running.status).toBe(201);
+      // Created closed, as the switch says.
+      const prepared = await create({ name: "ZDP prepared", isActive: false });
+      expect(prepared.data.isActive).toBe(false);
+      expect(await active()).toEqual([{ id: running.data.id }]);
+      // Active, without naming what it closes: refused, and nothing changes.
+      const refused = await create({ name: "ZDP refused", isActive: true });
+      expect(refused).toMatchObject({ status: 409, data: { code: "CLOSES_ACTIVE_CYCLE", active: { id: running.data.id } } });
+      const open = (replaces?: string) =>
+        editCycle(json(`/api/cycles/${prepared.data.id}`, "PUT", { isActive: true, ...(replaces && { replaces }) }), { params: Promise.resolve({ id: prepared.data.id }) });
+      expect((await open()).status).toBe(409);
+      expect(await active()).toEqual([{ id: running.data.id }]);
+      expect((await open(running.data.id)).status).toBe(200);
+      expect(await active()).toEqual([{ id: prepared.data.id }]);
+    } finally {
+      await prisma.reviewCycle.deleteMany({ where: { id: { in: made } } });
+      await prisma.reviewCycle.updateMany({ where: { id: { in: before.map((cycle) => cycle.id) } }, data: { isActive: true } });
+    }
   });
 
   it("leaves every change on People and access to the Super Administrator", async () => {

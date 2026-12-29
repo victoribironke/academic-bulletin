@@ -1321,7 +1321,7 @@ export function CourseTable({
             Credit summary
           </h3>
           <p className="text-xs text-muted-foreground">
-            Built by the app from the courses above, as the bulletin prints it (rule W4). Non-departmental means courses taught by other
+            Built by the app from the courses above, as the bulletin prints it. Non-departmental means courses taught by other
             departments; an elective group counts as the units a student chooses from it.
           </p>
           <CreditSummaryTable summary={summary} />

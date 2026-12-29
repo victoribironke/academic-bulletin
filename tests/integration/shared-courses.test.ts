@@ -230,6 +230,21 @@ describe("shared courses (W16)", () => {
     expect(log?.description).toContain("ZSH 101");
   });
 
+  it("keeps Lab Work and the Entrepreneurial Aspect when a save doesn't send them", async () => {
+    // A lecturer's page has neither field, and its saves used to clear both.
+    as(ids.hodOwners);
+    const courseId = `${ids.draftOwners}-zsh101`;
+    const extra = () => prisma.courseDescription.findUnique({ where: { courseId }, select: { labWork: true, entrepreneurialAspect: true } });
+    const before = await description(courseId);
+    await prisma.courseDescription.update({ where: { courseId }, data: { labWork: "Weekly lab", entrepreneurialAspect: "A small venture" } });
+    const text = { learningOutcomes: before!.learningOutcomes, courseContent: before!.courseContent };
+    expect((await saveDescription(new Request("http://localhost", json(text)), params(courseId))).status).toBe(200);
+    expect(await extra()).toEqual({ labWork: "Weekly lab", entrepreneurialAspect: "A small venture" });
+    // Sent empty on purpose, they are cleared.
+    expect((await saveDescription(new Request("http://localhost", json({ ...text, labWork: "", entrepreneurialAspect: "" })), params(courseId))).status).toBe(200);
+    expect((await extra())?.labWork || null).toBeNull();
+  });
+
   it("starts a newly added Registry course with its shared text", async () => {
     as(ids.hodOthers);
     await prisma.course.delete({ where: { id: `${ids.draftOthers}-zsh101` } });

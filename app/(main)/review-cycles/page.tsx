@@ -26,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CheckCheck, Archive, CalendarClock, Loader2, Pencil, Plus, Power, Trash2 } from "lucide-react";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { useDeleteRecord } from "@/components/shared/delete-record-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { TableCard } from "@/components/shared/table-toolbar";
@@ -181,11 +182,20 @@ export default function ReviewCyclesPage() {
     }
   };
 
-  const handleToggleActive = async (cycle: ReviewCycle) => {
+  // Making a cycle active closes the one that is active now, so that is asked about first.
+  const activeNow = (exceptId?: string) => cycles?.find((cycle) => cycle.isActive && cycle.id !== exceptId) ?? null;
+  const [replacing, setReplacing] = useState<{ active: ReviewCycle; name: string; go: (activeId: string) => void } | null>(null);
+
+  const handleToggleActive = async (cycle: ReviewCycle, replaces?: string) => {
     if (
       cycle.isActive &&
       !confirm(`Close "${cycle.name}"? Departments won't be able to work in it until it's reopened.`)
     ) {
+      return;
+    }
+    const active = cycle.isActive ? null : activeNow(cycle.id);
+    if (active && replaces !== active.id) {
+      setReplacing({ active, name: cycle.name, go: (id) => void handleToggleActive(cycle, id) });
       return;
     }
     setTogglingId(cycle.id);
@@ -193,7 +203,7 @@ export default function ReviewCyclesPage() {
       const res = await fetch(`/api/cycles/${cycle.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: !cycle.isActive }),
+        body: JSON.stringify({ isActive: !cycle.isActive, ...(replaces && { replaces }) }),
       });
       if (res.ok) {
         toast.success(cycle.isActive ? "Cycle closed" : "Cycle reopened");
@@ -220,21 +230,28 @@ export default function ReviewCyclesPage() {
       });
     } else {
       setEditingCycle(null);
-      setFormData({ name: "", description: "", isActive: true });
+      // Off while another cycle is running: a new one is prepared first.
+      setFormData({ name: "", description: "", isActive: !activeNow() });
     }
     setIsDialogOpen(true);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async (e: React.FormEvent | null, replaces?: string) => {
+    e?.preventDefault();
     if (!currentUser) return;
     setError("");
+    const active = formData.isActive ? activeNow(editingCycle?.id) : null;
+    if (active && replaces !== active.id) {
+      setReplacing({ active, name: formData.name.trim() || "this cycle", go: (id) => void handleSave(null, id) });
+      return;
+    }
     setIsSubmitting(true);
     const sanitize = (str: string) => str.replace(/<[^>]*>?/gm, "");
     const baseData = {
       name: sanitize(formData.name),
       description: sanitize(formData.description),
       isActive: formData.isActive,
+      ...(replaces && { replaces }),
     };
 
     try {
@@ -463,20 +480,24 @@ export default function ReviewCyclesPage() {
             </div>
             <div className="flex items-center justify-between border rounded-lg p-3">
               <div className="space-y-0.5">
-                <Label>Active Status</Label>
+                <Label htmlFor="cycle-active">Active Status</Label>
                 <div className="text-sm text-muted-foreground">
                   {formData.isActive
                     ? "This cycle is active and accepting submissions."
-                    : "This cycle is closed."}
+                    : editingCycle
+                      ? "This cycle is closed."
+                      : "This cycle is created closed. Open it when departments should start."}
                   {!editingCycle && formData.isActive && (
                     <span className="block text-amber-600 mt-1">
-                      Note: Making this active will close any currently active
-                      cycles.
+                      {activeNow()
+                        ? `Making this active closes ${activeNow()!.name}. You'll be asked to confirm.`
+                        : "Departments can start work in it as soon as it's created."}
                     </span>
                   )}
                 </div>
               </div>
               <Switch
+                id="cycle-active"
                 checked={formData.isActive}
                 onCheckedChange={(checked) =>
                   setFormData({ ...formData, isActive: checked })
@@ -509,6 +530,22 @@ export default function ReviewCyclesPage() {
         </DialogContent>
       </Dialog>
       {deleteDialog}
+      {replacing && (
+        <ConfirmDialog
+          open
+          destructive
+          title={`Close ${replacing.active.name}?`}
+          confirmLabel={`Close it and make ${replacing.name} active`}
+          onCancel={() => setReplacing(null)}
+          onConfirm={() => {
+            const { active, go } = replacing;
+            setReplacing(null);
+            go(active.id);
+          }}
+        >
+          {`Only one cycle can be active. Making ${replacing.name} active closes ${replacing.active.name}, with its ${replacing.active._count?.submissions ?? 0} programmes: departments can't work in it until it's reopened.`}
+        </ConfirmDialog>
+      )}
 
       <Dialog
         open={archiving !== null}

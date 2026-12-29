@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { GraceExemption } from "@/components/courses/grace-exemption";
 import { InnovationFields } from "@/components/courses/innovation-fields";
 import { useNationalList } from "@/hooks/use-national-list";
@@ -20,8 +20,6 @@ import {
   Plus,
   Trash2,
   ShieldCheck,
-  AlertTriangle,
-  CheckCircle,
   Pencil,
   Lock,
   Share2,
@@ -37,157 +35,20 @@ import {
 import { GRACE_SUBMISSION_REQUIRED } from "@/lib/grace-config";
 import { useConfirmDelete } from "@/components/shared/typed-delete-dialog";
 import { FieldHelp } from "@/components/forms/field-help";
-
-const GRACE_PILLAR_LABELS: Record<string, string> = {
-  G: "Global Relevance",
-  R: "Research Focus",
-  A: "Adventist Rooted",
-  C: "Competent Community",
-  E: "Entrepreneurship",
-};
-
-function getScoreColor(score: number) {
-  if (score >= 4) return "bg-green-500";
-  if (score >= 3) return "bg-yellow-500";
-  return "bg-red-500";
-}
-
-function getScoreBgColor(score: number) {
-  if (score >= 4) return "bg-green-50 border-green-200";
-  if (score >= 3) return "bg-yellow-50 border-yellow-200";
-  return "bg-red-50 border-red-200";
-}
-
-function GraceResultDisplay({
-  result,
-  onApplySuggestion,
-}: {
-  result: {
-    scores: Record<string, number>;
-    pillarSummaries?: Record<string, string>;
-    explanation: string;
-    recommendation: string;
-    passed: boolean;
-    suggestedContent?: string;
-  };
-  onApplySuggestion?: (content: string) => void;
-}) {
-  const hasScores = Object.keys(result.scores).length > 0;
-  const pillarKeys = Object.keys(GRACE_PILLAR_LABELS);
-  const hasPillarSummaries = pillarKeys.some(
-    (k) => result.pillarSummaries?.[k]?.trim(),
-  );
-
-  return (
-    <div
-      className={`rounded-lg border p-4 space-y-3 ${result.passed
-        ? "bg-green-50 border-green-200"
-        : "bg-amber-50 border-amber-200"
-        }`}
-    >
-      {/* Header */}
-      <div className="flex items-center gap-2">
-        {result.passed ? (
-          <CheckCircle className="h-4 w-4 text-green-600" />
-        ) : (
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-        )}
-        <span
-          className={`text-sm font-medium ${result.passed ? "text-green-700" : "text-amber-700"
-            }`}
-        >
-          {result.passed ? "GRACE Compliant" : "Improvements Needed"}
-        </span>
-      </div>
-
-      {/* Pillar Scores */}
-      {hasScores && (
-        <div className="flex flex-wrap gap-2">
-          {Object.entries(GRACE_PILLAR_LABELS).map(([key, label]) => {
-            const score = result.scores[key];
-            if (score === undefined) return null;
-            return (
-              <div
-                key={key}
-                className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${getScoreBgColor(score)}`}
-              >
-                <span className="font-semibold">{key}</span>
-                <span className="text-muted-foreground">{label}</span>
-                <span
-                  className={`ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full text-white text-xs font-bold ${getScoreColor(score)}`}
-                >
-                  {score}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {hasPillarSummaries && (
-        <div className="space-y-1.5 border-t border-border/60 pt-2">
-          <p className="text-xs font-medium text-muted-foreground">
-            Pillar feedback
-          </p>
-          {pillarKeys.map((key) => {
-            const sum = result.pillarSummaries?.[key]?.trim();
-            if (!sum) return null;
-            return (
-              <p key={key} className="text-xs text-muted-foreground leading-relaxed">
-                <span className="font-semibold text-foreground">{key}</span>{" "}
-                ({GRACE_PILLAR_LABELS[key]}): {sum}
-              </p>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Explanation */}
-      {result.explanation && (
-        <div className="text-sm text-muted-foreground whitespace-pre-line leading-relaxed">
-          {result.explanation.replace(/\*\*/g, "").replace(/\* /g, "• ")}
-        </div>
-      )}
-
-      {/* Recommendation */}
-      {result.recommendation && !result.passed && (
-        <div className="border-t pt-2 mt-2">
-          <p className="text-xs font-medium text-amber-700 mb-1">
-            Recommendations:
-          </p>
-          <div className="text-xs text-muted-foreground whitespace-pre-line leading-relaxed">
-            {result.recommendation.replace(/\*\*/g, "").replace(/\* /g, "• ")}
-          </div>
-        </div>
-      )}
-
-      {!result.passed && result.suggestedContent?.trim() && (
-        <div className="space-y-3 border-t border-amber-200 pt-3">
-          <div>
-            <p className="text-sm font-semibold text-foreground">
-              Suggested corrected version
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Review this wording before applying it to the course description.
-            </p>
-          </div>
-          <div className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-md border bg-background p-3 text-sm leading-relaxed">
-            {result.suggestedContent}
-          </div>
-          {onApplySuggestion && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => onApplySuggestion(result.suggestedContent!)}
-            >
-              Use corrected version
-            </Button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
+import { type GraceResult, GraceResultDisplay } from "@/components/courses/grace-result";
+import { SaveStatus } from "@/components/shared/save-status";
+import { ErrorState } from "@/components/shared/states";
+import { useDescriptionSaves } from "@/hooks/use-description-saves";
+import {
+  type DescriptionText,
+  type DeviceCopy,
+  descriptionPrint,
+  deviceCopyDecision,
+  deviceCopyKey,
+  readDeviceCopy,
+  removeDeviceCopy,
+} from "@/lib/courses/description-save";
+import { formatDateTime } from "@/lib/dates/format";
 
 interface Course {
   id: string;
@@ -228,15 +89,6 @@ function sharingNote(course: Course): { locked: boolean; text: string } | null {
   return null;
 }
 
-interface GraceResult {
-  scores: Record<string, number>;
-  pillarSummaries?: Record<string, string>;
-  explanation: string;
-  recommendation: string;
-  passed: boolean;
-  suggestedContent?: string;
-}
-
 interface CourseDescription {
   id?: string;
   learningOutcomes: string[];
@@ -271,6 +123,16 @@ interface CourseWithDescription extends Course {
   description?: CourseDescription;
 }
 
+const textOf = (desc: CourseDescription): DescriptionText => ({
+  learningOutcomes: desc.learningOutcomes,
+  courseContent: desc.courseContent,
+  labWork: desc.labWork,
+  entrepreneurialAspect: desc.entrepreneurialAspect,
+});
+
+/** New text has no GRACE result until it is checked. */
+const UNCHECKED = { gracePass: false, graceResult: null, graceStatus: "PENDING" as const, graceCheckedAt: null };
+
 interface CourseDescriptionFormProps {
   submissionId: string;
   disabled?: boolean;
@@ -280,7 +142,8 @@ export function CourseDescriptionForm({
   submissionId,
   disabled = false,
 }: CourseDescriptionFormProps) {
-  const { currentUser } = useUser();
+  const { currentUser, isLoading: userLoading } = useUser();
+  const userId = currentUser?.id ?? null;
   // The programme's national (CCMAS) list, for the Babcock innovation fields.
   const nationalInfo = useNationalList(submissionId);
   const [courses, setCourses] = useState<CourseWithDescription[]>([]);
@@ -288,9 +151,9 @@ export function CourseDescriptionForm({
     Record<string, CourseDescription>
   >({});
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   // Q7: removing a written learning outcome asks for DELETE first.
   const { confirmDelete, dialog: deleteDialog } = useConfirmDelete();
-  const [savingCourseId, setSavingCourseId] = useState<string | null>(null);
 
   // GRACE compliance check state
   const [graceChecking, setGraceChecking] = useState<string | null>(null);
@@ -306,76 +169,162 @@ export function CourseDescriptionForm({
   const [graceProgressPollVersion, setGraceProgressPollVersion] = useState(0);
   const [graceQueueNotice, setGraceQueueNotice] = useState<string | null>(null);
 
-  // Autosave state
-  const [dirtyDescriptions, setDirtyDescriptions] = useState<Set<string>>(
-    new Set(),
-  );
-  const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
-
   // Dialog state
   const [activeDialogCourseId, setActiveDialogCourseId] = useState<
     string | null
   >(null);
 
-  const fetchCourses = useCallback(async (showLoading = true) => {
+  // Text typed here before that never saved, where the course has changed since.
+  const [olderCopies, setOlderCopies] = useState<Record<string, DeviceCopy>>({});
+
+  // Reading progress never runs a check, so it is safe on opening the page and
+  // for anyone who can see the bulletin.
+  const refreshGraceProgress = useCallback(async (): Promise<GraceProgress | null> => {
     try {
-      if (showLoading) setIsLoading(true);
+      const res = await fetch(`/api/grace-check/progress?submissionId=${submissionId}`);
+      if (!res.ok) return null;
+      const data = (await res.json()) as { progress: GraceProgress };
+      setGraceProgress(data.progress);
+      return data.progress;
+    } catch {
+      return null;
+    }
+  }, [submissionId]);
+
+  const texts = useMemo(
+    () => Object.fromEntries(Object.entries(descriptions).map(([id, desc]) => [id, textOf(desc)])),
+    [descriptions],
+  );
+  const saves = useDescriptionSaves({
+    userId,
+    enabled: !disabled,
+    texts,
+    onSaved: (courseId, saved, current) => {
+      // G4: the section list refreshes its ticks.
+      window.dispatchEvent(new CustomEvent("bulletin:section-saved", { detail: { submissionId } }));
+      void refreshGraceProgress();
+      // The saved text's GRACE state says nothing about newer typing.
+      if (!saved || !current) return;
+      const { gracePass, graceResult, graceStatus, graceCheckedAt } = saved as unknown as CourseDescription;
+      setDescriptions((prev) => ({
+        ...prev,
+        [courseId]: { ...prev[courseId], gracePass, graceResult, graceStatus, graceCheckedAt },
+      }));
+      if (graceResult) setGraceResults((prev) => ({ ...prev, [courseId]: graceResult }));
+    },
+  });
+  const textsRef = useRef(texts);
+  useEffect(() => {
+    textsRef.current = texts;
+  }, [texts]);
+  const { mark, keepLocal, lastSavedPrint, markSaved, save } = saves;
+
+  // Read when a load finishes, so a change to either doesn't load again.
+  const canRestore = useRef(!disabled);
+  useEffect(() => {
+    canRestore.current = !disabled;
+  }, [disabled]);
+
+  const fetchCourses = useCallback(async (opening = true) => {
+    const since = mark();
+    try {
+      if (opening) {
+        setIsLoading(true);
+        setLoadFailed(false);
+      }
       const res = await fetch(`/api/courses?submissionId=${submissionId}`);
       if (!res.ok) throw new Error("Failed to fetch courses");
 
       const data: CourseWithDescription[] = await res.json();
       setCourses(data);
 
-      // Build descriptions map and load persisted GRACE results
-      const descs: Record<string, CourseDescription> = {};
-      const loadedGrace: Record<string, GraceResult> = {};
-      data.forEach((course) => {
-        if (course.description) {
-          descs[course.id] = {
-            id: course.description.id,
-            learningOutcomes: Array.isArray(course.description.learningOutcomes)
-              ? course.description.learningOutcomes
-              : [],
-            courseContent: course.description.courseContent || "",
-            labWork: course.description.labWork || "",
-            entrepreneurialAspect:
-              course.description.entrepreneurialAspect || "",
-            gracePass: course.description.gracePass || false,
-            graceResult:
-              (course.description.graceResult as GraceResult) || null,
-            graceStatus: course.description.graceStatus || "PENDING",
-            graceCheckedAt: course.description.graceCheckedAt || null,
-          };
-          if (course.description.graceResult) {
-            loadedGrace[course.id] = course.description
-              .graceResult as GraceResult;
-          }
-        } else {
-          descs[course.id] = {
-            learningOutcomes: [],
-            courseContent: "",
-            labWork: "",
-            entrepreneurialAspect: "",
-            gracePass: false,
-            graceResult: null,
-            graceStatus: "PENDING",
-          };
+      const fromServer: Record<string, CourseDescription> = {};
+      const prints: Record<string, string> = {};
+      const older: Record<string, DeviceCopy> = {};
+      const restored: string[] = [];
+      // Unsaved or just-saved text here is newer than this answer.
+      const newerHere = new Set<string>();
+      const sameText = new Set<string>();
+      for (const course of data) {
+        const saved = course.description;
+        const desc: CourseDescription = {
+          id: saved?.id,
+          learningOutcomes: Array.isArray(saved?.learningOutcomes) ? saved.learningOutcomes : [],
+          courseContent: saved?.courseContent || "",
+          labWork: saved?.labWork || "",
+          entrepreneurialAspect: saved?.entrepreneurialAspect || "",
+          gracePass: saved?.gracePass || false,
+          graceResult: saved?.graceResult || null,
+          graceStatus: saved?.graceStatus || "PENDING",
+          graceCheckedAt: saved?.graceCheckedAt || null,
+        };
+        const print = descriptionPrint(textOf(desc));
+        fromServer[course.id] = desc;
+        if (keepLocal(course.id, since)) {
+          newerHere.add(course.id);
+          continue;
         }
+        if (lastSavedPrint(course.id) === print) sameText.add(course.id);
+        prints[course.id] = print;
+
+        if (!opening || !canRestore.current || !userId || course.descriptionAccess === "LOCKED") continue;
+        const key = deviceCopyKey(userId, course.id);
+        const copy = readDeviceCopy(key);
+        if (!copy) continue;
+        const decision = deviceCopyDecision(copy, print);
+        if (decision === "drop") removeDeviceCopy(key);
+        else if (decision === "ask") older[course.id] = copy;
+        else {
+          fromServer[course.id] = {
+            ...desc,
+            ...copy.text,
+            labWork: copy.text.labWork ?? desc.labWork,
+            entrepreneurialAspect: copy.text.entrepreneurialAspect ?? desc.entrepreneurialAspect,
+            ...UNCHECKED,
+          };
+          sameText.delete(course.id);
+          restored.push(course.code);
+        }
+      }
+
+      markSaved(prints);
+      setDescriptions((prev) =>
+        Object.fromEntries(
+          Object.entries(fromServer).map(([id, desc]) => {
+            const here = prev[id];
+            if (here && newerHere.has(id)) return [id, here];
+            // Nothing changed on the server: keep a blank outcome line just added.
+            return [id, here && sameText.has(id) ? { ...desc, ...textOf(here) } : desc];
+          }),
+        ),
+      );
+      setGraceResults((prev) => {
+        const next: Record<string, GraceResult> = {};
+        for (const [id, desc] of Object.entries(fromServer)) {
+          const result = newerHere.has(id) ? prev[id] : desc.graceResult;
+          if (result) next[id] = result;
+        }
+        return next;
       });
-      setDescriptions(descs);
-      setGraceResults(loadedGrace);
+      if (opening) setOlderCopies(older);
+      if (restored.length > 0) {
+        toast.info(`Restored your unsaved text for ${restored.join(", ")}`, {
+          description: "It was kept on this device and is being saved now.",
+        });
+      }
     } catch (error) {
       console.error("Failed to fetch courses:", error);
+      if (opening) setLoadFailed(true);
     } finally {
-      if (showLoading) setIsLoading(false);
+      if (opening) setIsLoading(false);
     }
-  }, [submissionId]);
+  }, [submissionId, userId, mark, keepLocal, lastSavedPrint, markSaved]);
 
   useEffect(() => {
-    if (!submissionId) return;
+    if (!submissionId || userLoading) return;
     const timeoutId = window.setTimeout(() => void fetchCourses(), 0);
     return () => window.clearTimeout(timeoutId);
-  }, [submissionId, fetchCourses]);
+  }, [submissionId, userLoading, fetchCourses]);
 
   useEffect(() => {
     // A bulk change to the course list (upload, import, delete) is a save, so
@@ -393,20 +342,6 @@ export function CourseDescriptionForm({
         handleCoursesChanged,
       );
   }, [fetchCourses, submissionId, disabled]);
-
-  // Reading progress never runs a check, so it is safe on opening the page and
-  // for anyone who can see the bulletin.
-  const refreshGraceProgress = useCallback(async (): Promise<GraceProgress | null> => {
-    try {
-      const res = await fetch(`/api/grace-check/progress?submissionId=${submissionId}`);
-      if (!res.ok) return null;
-      const data = (await res.json()) as { progress: GraceProgress };
-      setGraceProgress(data.progress);
-      return data.progress;
-    } catch {
-      return null;
-    }
-  }, [submissionId]);
 
   // Follow checks running on the server (started by Submit, another tab or the
   // daily job) for up to about five minutes, refreshing results as they land.
@@ -497,16 +432,7 @@ export function CourseDescriptionForm({
       field === "courseContent" || field === "learningOutcomes";
     setDescriptions((prev) => ({
       ...prev,
-      [courseId]: {
-        ...prev[courseId],
-        [field]: value,
-        ...(invalidatesGrace && {
-          gracePass: false,
-          graceResult: null,
-          graceStatus: "PENDING" as const,
-          graceCheckedAt: null,
-        }),
-      },
+      [courseId]: { ...prev[courseId], [field]: value, ...(invalidatesGrace && UNCHECKED) },
     }));
     if (invalidatesGrace) {
       setGraceResults((prev) => {
@@ -520,75 +446,7 @@ export function CourseDescriptionForm({
         return next;
       });
     }
-    setDirtyDescriptions((prev) => new Set(prev).add(courseId));
   };
-
-  // Autosave: debounced save 3 seconds after last change
-  useEffect(() => {
-    if (dirtyDescriptions.size === 0 || disabled) return;
-
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current);
-    }
-
-    autoSaveTimerRef.current = setTimeout(async () => {
-      const toSave = Array.from(dirtyDescriptions);
-      const saved = new Set<string>();
-      for (const courseId of toSave) {
-        const desc = descriptions[courseId];
-        if (!desc) continue;
-
-        try {
-          const res = await fetch(`/api/courses/${courseId}/description`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              learningOutcomes: desc.learningOutcomes.filter((o) => o.trim()),
-              courseContent: desc.courseContent,
-              labWork: desc.labWork,
-              entrepreneurialAspect: desc.entrepreneurialAspect,
-            }),
-          });
-          if (res.ok) {
-            const savedDescription = (await res.json()) as CourseDescription;
-            setDescriptions((prev) => ({
-              ...prev,
-              [courseId]: {
-                ...prev[courseId],
-                gracePass: savedDescription.gracePass,
-                graceResult: savedDescription.graceResult,
-                graceStatus: savedDescription.graceStatus,
-                graceCheckedAt: savedDescription.graceCheckedAt,
-              },
-            }));
-            saved.add(courseId);
-          } else {
-            console.error(`Autosave failed for course ${courseId}: ${res.status}`);
-          }
-        } catch (error) {
-          console.error(`Autosave failed for course ${courseId}:`, error);
-        }
-      }
-      // Only clear dirty flags for successfully saved descriptions. Autosave
-      // queues the saved text for a check but doesn't run one on a draft.
-      if (saved.size > 0) {
-        void refreshGraceProgress();
-        // G4: the section list refreshes its ticks.
-        window.dispatchEvent(new CustomEvent("bulletin:section-saved", { detail: { submissionId } }));
-        setDirtyDescriptions((prev) => {
-          const next = new Set(prev);
-          saved.forEach((id) => next.delete(id));
-          return next;
-        });
-      }
-    }, 3000);
-
-    return () => {
-      if (autoSaveTimerRef.current) {
-        clearTimeout(autoSaveTimerRef.current);
-      }
-    };
-  }, [dirtyDescriptions, descriptions, disabled, refreshGraceProgress, submissionId]);
 
   const addLearningOutcome = (courseId: string) => {
     const current = descriptions[courseId]?.learningOutcomes || [];
@@ -622,68 +480,48 @@ export function CourseDescriptionForm({
     updateDescription(courseId, "learningOutcomes", newOutcomes);
   };
 
-  const saveDescription = async (courseId: string) => {
-    setSavingCourseId(courseId);
-    try {
-      const desc = descriptions[courseId];
-      const res = await fetch(`/api/courses/${courseId}/description`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          learningOutcomes: desc.learningOutcomes.filter((o) => o.trim()),
-          courseContent: desc.courseContent,
-          labWork: desc.labWork,
-          entrepreneurialAspect: desc.entrepreneurialAspect,
-        }),
-      });
-      if (res.ok) {
-        const savedDescription = (await res.json()) as CourseDescription;
-        window.dispatchEvent(new CustomEvent("bulletin:section-saved", { detail: { submissionId } }));
-        setDescriptions((prev) => ({
-          ...prev,
-          [courseId]: {
-            ...prev[courseId],
-            gracePass: savedDescription.gracePass,
-            graceResult: savedDescription.graceResult,
-            graceStatus: savedDescription.graceStatus,
-            graceCheckedAt: savedDescription.graceCheckedAt,
-          },
-        }));
-        setGraceQueueVersion((version) => version + 1);
-        setDirtyDescriptions((prev) => {
-          const next = new Set(prev);
-          next.delete(courseId);
-          return next;
-        });
-        setActiveDialogCourseId(null);
-      } else {
-        console.error("Failed to save description:", res.status);
-      }
-    } catch (error) {
-      console.error("Failed to save description:", error);
-    } finally {
-      setSavingCourseId(null);
-    }
+  const saveAndClose = async (courseId: string) => {
+    const result = await save(courseId, { force: true });
+    if (!result.ok) return;
+    setGraceQueueVersion((version) => version + 1);
+    setActiveDialogCourseId((open) => (open === courseId ? null : open));
   };
 
-  // Persist GRACE result into the description state so autosave picks it up
-  const setGraceForCourse = (courseId: string, result: GraceResult) => {
-    setGraceResults((prev) => ({ ...prev, [courseId]: result }));
-    setDescriptions((prev) => ({
-      ...prev,
-      [courseId]: {
-        ...prev[courseId],
-        gracePass: result.passed,
-        graceResult: result,
-        graceStatus: result.passed ? "COMPLIANT" : "NEEDS_REVISION",
-      },
-    }));
-    setDirtyDescriptions((prev) => new Set(prev).add(courseId));
+  // Closing never drops typing: what is left is sent at once.
+  const closeDialog = (courseId: string) => {
+    if (saves.dirty.has(courseId) && !disabled) void save(courseId);
+    setActiveDialogCourseId(null);
+  };
+
+  const dropOlderCopy = (courseId: string) => {
+    if (userId && !saves.dirty.has(courseId)) removeDeviceCopy(deviceCopyKey(userId, courseId));
+    setOlderCopies((prev) => {
+      const next = { ...prev };
+      delete next[courseId];
+      return next;
+    });
+  };
+
+  const putOlderCopyBack = (courseId: string) => {
+    const copy = olderCopies[courseId];
+    if (!copy) return;
+    updateDescription(courseId, "learningOutcomes", copy.text.learningOutcomes);
+    updateDescription(courseId, "courseContent", copy.text.courseContent);
+    if (copy.text.labWork !== undefined) updateDescription(courseId, "labWork", copy.text.labWork);
+    if (copy.text.entrepreneurialAspect !== undefined) {
+      updateDescription(courseId, "entrepreneurialAspect", copy.text.entrepreneurialAspect);
+    }
+    setOlderCopies((prev) => {
+      const next = { ...prev };
+      delete next[courseId];
+      return next;
+    });
   };
 
   const checkGraceCompliance = async (courseId: string) => {
     const desc = descriptions[courseId];
     if (!desc?.courseContent?.trim()) return;
+    const checked = descriptionPrint(textOf(desc));
 
     setGraceChecking(courseId);
     setGraceErrors((prev) => {
@@ -698,19 +536,8 @@ export function CourseDescriptionForm({
     });
 
     try {
-      const saveResponse = await fetch(`/api/courses/${courseId}/description`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          learningOutcomes: desc.learningOutcomes.filter((o) => o.trim()),
-          courseContent: desc.courseContent,
-          labWork: desc.labWork,
-          entrepreneurialAspect: desc.entrepreneurialAspect,
-        }),
-      });
-      if (!saveResponse.ok) {
-        throw new Error("Save the course description before running GRACE.");
-      }
+      const saved = await save(courseId, { force: true });
+      if (!saved.ok) throw new Error(`The text isn't saved yet. ${saved.message}`);
       const res = await fetch("/api/grace-check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -722,7 +549,21 @@ export function CourseDescriptionForm({
 
       if (res.ok) {
         const result: GraceResult = await res.json();
-        setGraceForCourse(courseId, result);
+        // Typing during the check makes the result about older text.
+        if (textsRef.current[courseId] && descriptionPrint(textsRef.current[courseId]) !== checked) {
+          toast.info("You changed the text while GRACE was checking it. Check it again.");
+          return;
+        }
+        setGraceResults((prev) => ({ ...prev, [courseId]: result }));
+        setDescriptions((prev) => ({
+          ...prev,
+          [courseId]: {
+            ...prev[courseId],
+            gracePass: result.passed,
+            graceResult: result,
+            graceStatus: result.passed ? "COMPLIANT" : "NEEDS_REVISION",
+          },
+        }));
       } else {
         const error = (await res.json().catch(() => null)) as
           | { error?: string }
@@ -737,9 +578,9 @@ export function CourseDescriptionForm({
       setGraceErrors((prev) => ({
         ...prev,
         [courseId]:
-          error instanceof Error
+          error instanceof Error && !(error instanceof TypeError)
             ? error.message
-            : "Could not reach the GRACE compliance service. Please try again later.",
+            : "The GRACE service couldn't be reached. Try again in a minute.",
       }));
     } finally {
       setGraceChecking(null);
@@ -748,28 +589,7 @@ export function CourseDescriptionForm({
   };
 
   const applyGraceSuggestion = (courseId: string, content: string) => {
-    setDescriptions((prev) => ({
-      ...prev,
-      [courseId]: {
-        ...prev[courseId],
-        courseContent: content,
-        gracePass: false,
-        graceResult: null,
-        graceStatus: "PENDING",
-        graceCheckedAt: null,
-      },
-    }));
-    setGraceResults((prev) => {
-      const next = { ...prev };
-      delete next[courseId];
-      return next;
-    });
-    setGraceErrors((prev) => {
-      const next = { ...prev };
-      delete next[courseId];
-      return next;
-    });
-    setDirtyDescriptions((prev) => new Set(prev).add(courseId));
+    updateDescription(courseId, "courseContent", content);
     toast.success("Corrected course description applied", {
       description: "Review it, make any edits you need, then run GRACE again.",
     });
@@ -785,6 +605,12 @@ export function CourseDescriptionForm({
     {} as Record<number, CourseWithDescription[]>,
   );
 
+  // Courses the server refused, named beside the save status.
+  const refusedCodes = courses
+    .filter((course) => saves.problemFor(course.id)?.retry === false)
+    .map((course) => course.code)
+    .join(", ");
+
   if (isLoading) {
     return (
       <Card>
@@ -793,6 +619,10 @@ export function CourseDescriptionForm({
         </CardContent>
       </Card>
     );
+  }
+
+  if (loadFailed) {
+    return <ErrorState title="Couldn't load the courses." onRetry={() => void fetchCourses()} />;
   }
 
   if (courses.length === 0) {
@@ -812,6 +642,11 @@ export function CourseDescriptionForm({
         <div className="flex items-center gap-2">
           <FileText className="h-5 w-5" />
           <CardTitle>Course Details</CardTitle>
+          {!disabled && (
+            <span className="ml-auto">
+              <SaveStatus state={saves.overall()} savedAt={saves.lastSavedAt} note={refusedCodes ? `Not saved: ${refusedCodes}` : undefined} />
+            </span>
+          )}
         </div>
         <p className="text-xs text-muted-foreground mt-2">
           {GRACE_SUBMISSION_REQUIRED ? (
@@ -903,6 +738,8 @@ export function CourseDescriptionForm({
                     // W16: a course another department teaches is read-only here.
                     const sharing = sharingNote(course);
                     const readOnly = disabled || sharing?.locked === true;
+                    const problem = saves.problemFor(course.id);
+                    const olderCopy = readOnly ? undefined : olderCopies[course.id];
 
                     return (
                       <div
@@ -981,6 +818,11 @@ export function CourseDescriptionForm({
                                 </Badge>
                               ) : null}
                             </div>
+                            {(problem || olderCopy) && (
+                              <p className="mt-1 text-xs font-medium text-red-700 dark:text-red-400">
+                                {problem ? "Not saved yet: your text is kept on this device" : "You have unsaved text for this course on this device"}
+                              </p>
+                            )}
                             {sharing && (
                               <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                                 {sharing.locked ? (
@@ -999,7 +841,7 @@ export function CourseDescriptionForm({
                         <Dialog
                           open={activeDialogCourseId === course.id}
                           onOpenChange={(open) =>
-                            setActiveDialogCourseId(open ? course.id : null)
+                            open ? setActiveDialogCourseId(course.id) : closeDialog(course.id)
                           }
                         >
                           <DialogTrigger asChild>
@@ -1029,6 +871,36 @@ export function CourseDescriptionForm({
                                 )}
                                 {sharing.text}
                               </p>
+                            )}
+
+                            {olderCopy && (
+                              <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
+                                <p>
+                                  You typed text here on {formatDateTime(new Date(olderCopy.at))} that never saved, and the course has
+                                  changed since. Below is the course as it is now.
+                                </p>
+                                <details>
+                                  <summary className="cursor-pointer font-medium">See your text</summary>
+                                  <div className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap text-muted-foreground">
+                                    {[
+                                      ...olderCopy.text.learningOutcomes.filter((item) => item.trim()).map((item, index) => `${index + 1}. ${item}`),
+                                      olderCopy.text.courseContent,
+                                      olderCopy.text.labWork,
+                                      olderCopy.text.entrepreneurialAspect,
+                                    ]
+                                      .filter((part) => part?.trim())
+                                      .join("\n\n")}
+                                  </div>
+                                </details>
+                                <div className="flex flex-wrap gap-2">
+                                  <Button type="button" size="sm" variant="outline" onClick={() => putOlderCopyBack(course.id)}>
+                                    Use my text
+                                  </Button>
+                                  <Button type="button" size="sm" variant="ghost" onClick={() => dropOlderCopy(course.id)}>
+                                    Keep the course as it is
+                                  </Button>
+                                </div>
+                              </div>
                             )}
 
                             <div className="space-y-6 pt-2">
@@ -1062,10 +934,10 @@ export function CourseDescriptionForm({
                                   />
                                 )}
                               {/* Learning Outcomes */}
-                              <div className="space-y-2">
-                                <label className="text-sm font-semibold">
+                              <div className="space-y-2" role="group" aria-labelledby={`${course.id}-outcomes`}>
+                                <p id={`${course.id}-outcomes`} className="text-sm font-semibold">
                                   Learning Outcomes
-                                </label>
+                                </p>
                                 <FieldHelp field="learningOutcomes" value={desc.learningOutcomes} />
                                 <p className="text-xs text-muted-foreground">
                                   At the end of this course, students should be
@@ -1089,6 +961,7 @@ export function CourseDescriptionForm({
                                         )
                                       }
                                       placeholder="Enter learning outcome..."
+                                      aria-label={`Learning outcome ${index + 1}`}
                                       disabled={readOnly}
                                       className="flex-1"
                                     />
@@ -1103,6 +976,7 @@ export function CourseDescriptionForm({
                                           )
                                         }
                                         className="text-muted-foreground hover:text-destructive shrink-0"
+                                        aria-label={`Delete learning outcome ${index + 1}`}
                                       >
                                         <Trash2 className="h-4 w-4" />
                                       </Button>
@@ -1130,7 +1004,7 @@ export function CourseDescriptionForm({
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between">
                                   <div>
-                                    <label className="text-sm font-semibold">
+                                    <label htmlFor={`${course.id}-content`} className="text-sm font-semibold">
                                       Course Description
                                     </label>
                                     <FieldHelp field="courseContent" value={desc.courseContent} />
@@ -1161,38 +1035,9 @@ export function CourseDescriptionForm({
                                   )}
                                 </div>
                                 <Textarea
+                                  id={`${course.id}-content`}
                                   value={desc.courseContent}
-                                  onChange={(e) => {
-                                    updateDescription(
-                                      course.id,
-                                      "courseContent",
-                                      e.target.value,
-                                    );
-                                    // Clear GRACE result when content changes
-                                    if (graceResults[course.id]) {
-                                      setGraceResults((prev) => {
-                                        const next = { ...prev };
-                                        delete next[course.id];
-                                        return next;
-                                      });
-                                      // Also reset persisted GRACE state
-                                      setDescriptions((prev) => ({
-                                        ...prev,
-                                        [course.id]: {
-                                          ...prev[course.id],
-                                          gracePass: false,
-                                          graceResult: null,
-                                        },
-                                      }));
-                                    }
-                                    if (graceErrors[course.id]) {
-                                      setGraceErrors((prev) => {
-                                        const next = { ...prev };
-                                        delete next[course.id];
-                                        return next;
-                                      });
-                                    }
-                                  }}
+                                  onChange={(e) => updateDescription(course.id, "courseContent", e.target.value)}
                                   placeholder="Describe the course content, topics covered, and key learning areas. Keep the description GRACE compliant: clear, structured, and focused on student outcomes."
                                   disabled={readOnly}
                                   rows={5}
@@ -1217,20 +1062,21 @@ export function CourseDescriptionForm({
                                 )}
                                 {graceErrors[course.id] && (
                                   <p className="mt-2 text-sm text-destructive" role="alert">
-                                    GRACE service error: {graceErrors[course.id]}
+                                    GRACE couldn&apos;t check it. {graceErrors[course.id]}
                                   </p>
                                 )}
                               </div>
 
                               {/* Lab Work (optional) */}
                               <div className="space-y-2 pb-2">
-                                <label className="text-sm font-semibold">
+                                <label htmlFor={`${course.id}-lab`} className="text-sm font-semibold">
                                   Lab Work{" "}
                                   <span className="text-muted-foreground font-normal">
                                     (if applicable)
                                   </span>
                                 </label>
                                 <Textarea
+                                  id={`${course.id}-lab`}
                                   value={desc.labWork}
                                   onChange={(e) =>
                                     updateDescription(
@@ -1247,7 +1093,7 @@ export function CourseDescriptionForm({
 
                               {/* Entrepreneurial/Practical Aspect */}
                               <div className="space-y-2 pb-2">
-                                <label className="text-sm font-semibold">
+                                <label htmlFor={`${course.id}-entrepreneurial`} className="text-sm font-semibold">
                                   Entrepreneurial/Practical Aspect{" "}
                                   <span className="text-muted-foreground font-normal">
                                     (if applicable)
@@ -1259,6 +1105,7 @@ export function CourseDescriptionForm({
                                   scenarios.
                                 </p>
                                 <Textarea
+                                  id={`${course.id}-entrepreneurial`}
                                   value={desc.entrepreneurialAspect}
                                   onChange={(e) =>
                                     updateDescription(
@@ -1274,19 +1121,31 @@ export function CourseDescriptionForm({
                               </div>
                             </div>
 
-                            <DialogFooter className="sticky bottom-0 bg-background pt-4 border-t mt-4">
-                              <Button
-                                variant="outline"
-                                onClick={() => setActiveDialogCourseId(null)}
-                              >
-                                {readOnly ? "Close" : "Cancel"}
+                            <DialogFooter className="sticky bottom-0 mt-4 border-t bg-background pt-4 sm:items-center">
+                              {!readOnly && (
+                                <div className="mr-auto space-y-1">
+                                  <SaveStatus
+                                    state={saves.stateFor(course.id)}
+                                    savedAt={saves.savedAtFor(course.id)}
+                                    note={problem && !problem.retry ? "Not saved" : undefined}
+                                  />
+                                  {problem && (
+                                    <p role="alert" className="text-xs text-red-700 dark:text-red-400">
+                                      {problem.message} Your text is kept on this device.
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                              {/* It saves as you type, so there is nothing to cancel. */}
+                              <Button variant="outline" onClick={() => closeDialog(course.id)}>
+                                Close
                               </Button>
                               {!readOnly && (
                                 <Button
-                                  onClick={() => saveDescription(course.id)}
-                                  disabled={savingCourseId === course.id}
+                                  onClick={() => void saveAndClose(course.id)}
+                                  disabled={saves.saving.has(course.id)}
                                 >
-                                  {savingCourseId === course.id ? (
+                                  {saves.saving.has(course.id) ? (
                                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                                   ) : (
                                     <Save className="h-4 w-4 mr-2" />

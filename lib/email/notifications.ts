@@ -1,9 +1,12 @@
 /**
  * Notification emails.
  *
- * Workflow updates go out once a day as a summary (see sendDailyDigests),
- * not one email per action. That keeps the volume to at most one email per
- * person per day, well inside the Resend free plan (100 a day, 3,000 a month):
+ * A programme that lands on a Head's or a Dean's desk (submitted, returned,
+ * revision requested, reopened) is emailed at once: a return gives the Head
+ * three working days, so it can't wait for the morning (sendMoveEmailsNow).
+ * Everything else goes out once a day as a summary (sendDailyDigests), which
+ * also picks up any move whose own email failed. That keeps the volume inside
+ * the Resend free plan (100 a day, 3,000 a month):
  *  - Deans: department submissions and School-stage corrections.
  *  - Admins / Super Admins: submissions handed to Academic Planning.
  *  - HODs/coordinators: review decisions on their bulletins, with remarks.
@@ -79,6 +82,7 @@ type DigestItem = {
   lines: string[];
   remarks?: string | null;
   link: string;
+  dueAt?: Date | null;
 };
 
 function renderDigest(opts: {
@@ -153,10 +157,38 @@ export type DigestResult = {
 
 /**
  * Sends the daily summary emails for review activity that hasn't been
- * summarised yet, then marks that activity as sent. Safe to run more than
+ * emailed yet, then marks that activity as sent. Safe to run more than
  * once a day: activity is only ever included in one summary.
  */
 export async function sendDailyDigests(now = new Date()): Promise<DigestResult> {
+  return sendWorkflowEmails(now, null);
+}
+
+/**
+ * Emails the people a move puts work in front of, the moment it happens
+ * (several moves together when a Dean returns several at once). A move that
+ * couldn't be emailed to everyone stays unmarked, so the next daily summary
+ * has it. Never throws: the move itself is already done.
+ */
+export async function sendMoveEmailsNow(transitionIds: string[], now = new Date()): Promise<DigestResult | null> {
+  if (transitionIds.length === 0) return null;
+  try {
+    return await sendWorkflowEmails(now, transitionIds);
+  } catch (error) {
+    console.error("[email] The email about a programme's move wasn't sent; the daily summary will have it:", error);
+    return null;
+  }
+}
+
+/** Whether a move is emailed at once: it puts work on a Head's or a Dean's desk. */
+export function isEmailedAtOnce(move: { action: string; toPhase: number }): boolean {
+  if (move.action === "SUBMIT") return move.toPhase === 2;
+  if (move.action === "RETURN") return move.toPhase <= 2;
+  return move.action === "REJECT" || move.action === "REOPEN";
+}
+
+/** `only`: just these moves, in the words of an email about now; otherwise the daily summary. */
+async function sendWorkflowEmails(now: Date, only: string[] | null): Promise<DigestResult> {
   const result: DigestResult = {
     transitions: 0,
     deanEmails: 0,
@@ -177,6 +209,7 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
       notifiedAt: null,
       transitionedAt: { gte: since, lte: now },
       submission: NOT_IN_ARCHIVED_CYCLE,
+      ...(only && { id: { in: only } }),
     },
     orderBy: { transitionedAt: "asc" },
     select: {
@@ -186,6 +219,7 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
       toPhase: true,
       remarks: true,
       transitionedAt: true,
+      dueAt: true,
       performedById: true,
       performedBy: { select: { firstName: true, lastName: true } },
       submission: {
@@ -212,6 +246,11 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
   const submissionLink = (id: string) => `${site}/submissions/${id}`;
   const actorName = (t: (typeof transitions)[number]) =>
     `${t.performedBy.firstName} ${t.performedBy.lastName}`;
+  // An email about one programme names it and opens it.
+  const about = (items: DigestItem[]) =>
+    items.length === 1 ? items[0].title : `${items.length} programmes`;
+  const opens = (items: DigestItem[], link: string, linkLabel: string) =>
+    only && items.length === 1 ? { link: items[0].link, linkLabel: "Open the programme" } : { link, linkLabel };
 
   // Deans: Department -> School hand-offs and work returned to the School.
   // N2: the Dean is copied when Academic Planning requests revision, and
@@ -271,12 +310,17 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
           ? "These bulletins now require action from the School:"
           : "Academic Planning asked these programmes for changes; you are copied. Nothing is needed from you.",
         items,
-        link: `${site}/submissions`,
-        linkLabel: "Open School submissions",
+        ...opens(items, `${site}/submissions`, "Open School submissions"),
       });
       const ok = await sendEmail({
         to: [email],
-        subject: forReview ? `Daily summary: ${items.length} item${items.length === 1 ? "" : "s"} for School Board review` : "Daily summary: revision requested on your school's bulletins",
+        subject: only
+          ? forReview
+            ? `${about(items)}: ready for School Board review`
+            : `${about(items)}: revision requested (for your information)`
+          : forReview
+            ? `Daily summary: ${items.length} item${items.length === 1 ? "" : "s"} for School Board review`
+            : "Daily summary: revision requested on your school's bulletins",
         ...content,
       });
       if (ok) result.deanEmails++;
@@ -409,9 +453,11 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
         lines: [
           `${finalApproval ? "Final approval" : DECISION_LABELS[t.action]} by ${actorName(t)} on ${formatDate(t.transitionedAt)}`,
           `Now at phase ${t.toPhase}: ${PHASE_NAMES[t.toPhase] ?? ""}`,
+          ...(t.dueAt ? [`Due back by ${formatDate(t.dueAt)}`] : []),
         ],
         remarks: t.remarks,
         link: submissionLink(t.submission.id),
+        dueAt: t.dueAt,
         needsAction: t.action === "REJECT" || t.action === "RETURN" || t.action === "REOPEN",
       };
       for (const r of recipients) {
@@ -432,12 +478,14 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
           ? "Reviewers have asked for changes. Open the submission to see the remarks, make the changes and resubmit."
           : "Here's what happened to your department's bulletin since the last summary:",
         items,
-        link: `${site}/submissions/me`,
-        linkLabel: "Open my submission",
+        ...opens(items, `${site}/submissions/me`, "Open my submission"),
       });
+      const due = items.length === 1 && items[0].dueAt ? ` by ${formatDate(items[0].dueAt)}` : "";
       const ok = await sendEmail({
         to: [email],
-        subject: needsAction
+        subject: only
+          ? `${about(items)}: ${needsAction ? `changes needed${due}` : "update"}`
+          : needsAction
           ? "Daily summary: changes requested on your bulletin"
           : "Daily summary: updates on your bulletin",
         ...content,
@@ -446,6 +494,9 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
       else result.failed++;
     }
   }
+
+  // A move not emailed to everyone waits for the daily summary.
+  if (only && result.failed > 0) return result;
 
   // Mark everything in this batch as summarised, including actions nobody
   // needed to hear about, so it isn't picked up again tomorrow. This is kept
@@ -463,6 +514,8 @@ export async function sendDailyDigests(now = new Date()): Promise<DigestResult> 
 const ROLE_LABELS: Record<string, string> = {
   LECTURER: "Lecturer",
   COMMITTEE_MEMBER: "Committee Member",
+  PRESS: "Babcock Press",
+  REGISTRY: "Registry",
   PROGRAMME_COORDINATOR: "Programme Coordinator",
   HOD: "Head of Department",
   DEAN: "Dean",
@@ -546,7 +599,7 @@ export async function sendTwoStepNoticeEmail(opts: {
         return {
           subject: "Your two-step verification was reset",
           heading: "Your two-step verification was reset",
-          intro: `Hello ${opts.firstName}, a Super Administrator reset two-step verification on your Academic Bulletin account. Next time you sign in, you'll set up your authenticator app again. ${notTheirs}`,
+          intro: `Hello ${opts.firstName}, Academic Planning reset two-step verification on your Academic Bulletin account. Next time you sign in, you'll set up your authenticator app again. ${notTheirs}`,
         };
       case "locked":
         return {

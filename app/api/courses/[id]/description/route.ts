@@ -97,6 +97,7 @@ export async function PUT(
         masterCourseId: true,
         masterCourse: { select: COURSE_OWNER_SELECT },
         submission: { select: { programme: { select: PROGRAMME_PLACE_SELECT } } },
+        description: { select: { labWork: true, entrepreneurialAspect: true } },
       },
     });
 
@@ -134,9 +135,12 @@ export async function PUT(
 
     const outcomes = normalizeLearningOutcomes(learningOutcomes);
     const content = typeof courseContent === "string" ? courseContent.trim() : "";
-    const lab = typeof labWork === "string" ? labWork.trim() || null : null;
-    const entrepreneurial =
-      typeof entrepreneurialAspect === "string" ? entrepreneurialAspect.trim() || null : null;
+    // A field the page didn't send keeps its text: a lecturer's page has no
+    // Lab Work or Entrepreneurial Aspect, and saving there must not clear them.
+    const textOr = (value: unknown, kept: string | null | undefined) =>
+      value === undefined ? (kept ?? null) : typeof value === "string" ? value.trim() || null : null;
+    const lab = textOr(labWork, course.description?.labWork);
+    const entrepreneurial = textOr(entrepreneurialAspect, course.description?.entrepreneurialAspect);
     const description = await prisma.$transaction(async (tx) => {
       const graceState = await prepareCourseGraceState(tx, {
         title: course.title,

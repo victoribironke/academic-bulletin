@@ -26,5 +26,5 @@ export async function findSameCodeCourse(
 }
 
 export function sameCodeMessage(existing: { code: string; title: string }): string {
-  return `${existing.code} (${existing.title}) already has this code. One code belongs to one course (B3).`;
+  return `${existing.code} (${existing.title}) already has this code. One code belongs to one course.`;
 }

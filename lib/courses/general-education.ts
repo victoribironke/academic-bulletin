@@ -179,4 +179,4 @@ export function isGeneralEducationCourse(course: {
 }
 
 export const GENERAL_EDUCATION_LOCKED_MESSAGE =
-  "General Education courses are set by the General Education desk for every programme, so they can't be changed or removed here (rule W1). Ask DAP if one is wrong.";
+  "General Education courses are set by the General Education desk for every programme, so they can't be changed or removed here. Ask DAP if one is wrong.";

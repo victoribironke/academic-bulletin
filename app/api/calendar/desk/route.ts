@@ -30,7 +30,8 @@ const PROGRAMME_PHASES = 5;
  */
 export async function GET(request: NextRequest) {
   try {
-    const auth = await requireApiUser();
+    // Babcock Press has its own deadlines on the calendar; the other limited roles have none.
+    const auth = await requireApiUser(undefined, { limitedRoles: ["PRESS"] });
     if (!auth.ok) return auth.response;
     const user = auth.user;
     const calendar = await loadActiveCycleCalendar();

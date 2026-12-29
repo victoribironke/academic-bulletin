@@ -101,9 +101,9 @@ export function isOwnedElsewhere(
 export function sharedCourseLockedMessage(owner: CourseOwner | null | undefined, code: string): string {
   const name = ownerName(owner);
   if (!name && (isGeneralEducationCourse({ code, masterCourse: owner }) || isGeneralEducationFamily(code))) {
-    return "General Education courses are written by the General Education desk for every programme, so their description can't be changed here (rule W1). Ask DAP if something is wrong.";
+    return "General Education courses are written by the General Education desk for every programme, so their description can't be changed here. Ask DAP if something is wrong.";
   }
-  return `${code} is taught by ${name ?? "another department"}, which writes its description for every programme that uses it (rule W16). Ask them, or DAP, if something is wrong.`;
+  return `${code} is taught by ${name ?? "another department"}, which writes its description for every programme that uses it. Ask them, or DAP, if something is wrong.`;
 }
 
 export type TeachingText = {

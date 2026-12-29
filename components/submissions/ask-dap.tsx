@@ -57,10 +57,13 @@ export function AskDap({
   submissionId,
   section,
   sectionTitle,
+  canAsk = true,
 }: {
   submissionId: string;
   section: string;
   sectionTitle: string;
+  /** False for a committee member, who comments instead: they see the questions and answers only. */
+  canAsk?: boolean;
 }) {
   const [questions, setQuestions] = useState<Question[] | null>(null);
   const [hidden, setHidden] = useState(false);
@@ -89,6 +92,7 @@ export function AskDap({
 
   if (hidden || !questions) return null;
   const mine = questions.filter((question) => question.section === section);
+  if (!canAsk && mine.length === 0) return null;
 
   const send = async () => {
     setSending(true);
@@ -119,10 +123,12 @@ export function AskDap({
 
   return (
     <div className="space-y-2">
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-        <MessageCircleQuestion className="mr-1 h-4 w-4" aria-hidden="true" />
-        Ask DAP
-      </Button>
+      {canAsk && (
+        <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+          <MessageCircleQuestion className="mr-1 h-4 w-4" aria-hidden="true" />
+          Ask DAP
+        </Button>
+      )}
 
       {mine.length > 0 && (
         <ul className="space-y-2" aria-label={`Questions to DAP about ${sectionTitle}`}>

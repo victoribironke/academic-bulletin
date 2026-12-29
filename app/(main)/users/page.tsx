@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/shared/page-header";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { useDeleteRecord } from "@/components/shared/delete-record-dialog";
 import { TableCard, TableToolbar } from "@/components/shared/table-toolbar";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
@@ -81,6 +82,10 @@ interface User {
   lastName: string;
   role:
     | "PROGRAMME_COORDINATOR"
+    | "LECTURER"
+    | "COMMITTEE_MEMBER"
+    | "PRESS"
+    | "REGISTRY"
     | "HOD"
     | "DEAN"
     | "ADMIN"
@@ -285,12 +290,16 @@ export default function UsersPage() {
   // from the table opens the Edit dialog instead of saving straight away.
   const [coordinatorTarget, setCoordinatorTarget] = useState<User | null>(null);
 
+  // A role or a sign-in changes what someone can do at once, so both are asked about first.
+  const [asking, setAsking] = useState<{ user: User; role?: string } | null>(null);
+  const chooseRole = (user: User, role: string) => {
+    if (!isSuperAdmin || role === user.role) return;
+    if (role === "PROGRAMME_COORDINATOR") setCoordinatorTarget(user);
+    else setAsking({ user, role });
+  };
+
   const handleRoleChange = async (user: User, role: string) => {
     if (!isSuperAdmin) return;
-    if (role === "PROGRAMME_COORDINATOR") {
-      setCoordinatorTarget(user);
-      return;
-    }
     setRoleUpdatingUserId(user.id);
     try {
       const res = await fetch(`/api/users/${user.id}`, {
@@ -347,7 +356,7 @@ export default function UsersPage() {
         description={
           isSuperAdmin
             ? "People who can sign in. Each person signs in with Google using the email added here."
-            : "People who can sign in. This list is read-only for you: changes to anyone's record are the Super Administrator's."
+            : "People who can sign in. You can reset two-step verification for someone who has lost their phone; every other change here is the Super Administrator's."
         }
         actions={
           canManage && (
@@ -488,7 +497,7 @@ export default function UsersPage() {
                       {canChangeRole ? (
                         <Select
                           value={user.role}
-                          onValueChange={(value) => handleRoleChange(user, value)}
+                          onValueChange={(value) => chooseRole(user, value)}
                           disabled={roleUpdatingUserId === user.id}
                         >
                           <SelectTrigger
@@ -513,9 +522,10 @@ export default function UsersPage() {
                             <SelectItem value="PRESS" disabled={!isUniversityEmail(user.email)}>
                               {getRoleDisplayName("PRESS")}
                             </SelectItem>
-                            <SelectItem value="REGISTRY" disabled={!isUniversityEmail(user.email)}>
-                              {getRoleDisplayName("REGISTRY")}
-                            </SelectItem>
+                            {/* The Registry has no work on the site since December 2, 2026: shown, not offered. */}
+                            {user.role === "REGISTRY" && (
+                              <SelectItem value="REGISTRY">{getRoleDisplayName("REGISTRY")}</SelectItem>
+                            )}
                             {/* Admin roles need a babcock.edu.ng account. */}
                             <SelectItem value="ADMIN" disabled={!isUniversityEmail(user.email)}>
                               {getRoleDisplayName("ADMIN")}
@@ -587,8 +597,8 @@ export default function UsersPage() {
                         {isSuperAdmin && user.isActive && INVITED_ROLES.includes(user.role) && (
                           <InviteButton userId={user.id} invited={Boolean(user.invitedAt)} onSent={reload} />
                         )}
-                        {/* D11: a DAP officer resets a Head, coordinator or Dean; a Super Administrator anyone. */}
-                        {isSuperAdmin &&
+                        {/* D11: a DAP officer resets anyone but an administrator; a Super Administrator anyone. */}
+                        {(isSuperAdmin || !isPrivilegedRole(user.role)) &&
                           user.mfaEnabledAt &&
                           user.id !== currentUser?.id && (
                           <ResetTwoStepDialog user={user} onSuccess={reload} />
@@ -597,7 +607,7 @@ export default function UsersPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => handleToggleActive(user)}
+                            onClick={() => (user.isActive ? setAsking({ user }) : void handleToggleActive(user))}
                             disabled={togglingUserId === user.id}
                           >
                             {togglingUserId === user.id ? (
@@ -649,6 +659,30 @@ export default function UsersPage() {
         </>
       )}
       {deleteDialog}
+      {asking && (
+        <ConfirmDialog
+          open
+          title={
+            asking.role
+              ? `Change ${asking.user.firstName} ${asking.user.lastName}'s role to ${getRoleDisplayName(asking.role as User["role"])}?`
+              : `Deactivate ${asking.user.firstName} ${asking.user.lastName}?`
+          }
+          confirmLabel={asking.role ? "Change the role" : "Deactivate"}
+          destructive={!asking.role}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            const { user, role } = asking;
+            setAsking(null);
+            void (role ? handleRoleChange(user, role) : handleToggleActive(user));
+          }}
+        >
+          {asking.role
+            ? `They are ${getRoleDisplayName(asking.user.role)} now. The change takes effect at once: they lose what that role can do and see, and get the new role's.${
+                asking.role === "SUPER_ADMIN" ? " A Super Administrator can change everything on this site, including your own access." : ""
+              }`
+            : "They can't sign in until you activate them again. Their work and their records stay."}
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

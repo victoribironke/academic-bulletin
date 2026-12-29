@@ -169,7 +169,7 @@ async function others(user: ApiUser, submissionId: string) {
 }
 
 function note(context: { family: OptionFamily; here: OptionDraft }, what: string) {
-  return `${what} (carried from ${context.here.option}: ${sharedLevelsText(context.family)} is shared by the ${context.family.name} options, rule W18).`;
+  return `${what} (carried from ${context.here.option}: ${sharedLevelsText(context.family)} is shared by the ${context.family.name} options).`;
 }
 
 async function addRows(user: ApiUser, submissionId: string, rows: SharedRow[], context: { family: OptionFamily; here: OptionDraft }): Promise<number> {

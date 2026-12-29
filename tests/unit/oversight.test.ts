@@ -50,9 +50,9 @@ describe("D7: revision items and the Head's turnaround", () => {
       checkpoints: [{ phase: 2, code: "DCP2", name: "Last day to send back", type: "CHECKPOINT", dueAt: "2027-02-19", desks: ["DEAN"], sections: [], requires: [] }],
     } as unknown as CycleCalendar;
     expect(lateReturnBlock({ now: new Date("2027-02-19T20:00:00+01:00"), calendar, lateReturnAllowedAt: null })).toBeNull();
-    expect(lateReturnBlock({ now: new Date("2027-02-20T09:00:00+01:00"), calendar, lateReturnAllowedAt: null })).toMatch(/DCP2/);
+    expect(lateReturnBlock({ now: new Date("2027-02-20T09:00:00+01:00"), calendar, lateReturnAllowedAt: null })).toMatch(/was the last day to send a programme back/);
     expect(lateReturnBlock({ now: new Date("2027-02-22T09:00:00+01:00"), calendar, lateReturnAllowedAt: new Date("2027-02-21T09:00:00+01:00") })).toBeNull();
-    expect(lateReturnBlock({ now: new Date("2027-03-05T09:00:00+01:00"), calendar, lateReturnAllowedAt: new Date("2027-02-21T09:00:00+01:00") })).toMatch(/DCP2/);
+    expect(lateReturnBlock({ now: new Date("2027-03-05T09:00:00+01:00"), calendar, lateReturnAllowedAt: new Date("2027-02-21T09:00:00+01:00") })).toMatch(/was the last day to send a programme back/);
     // No calendar loaded: no cut-off.
     expect(lateReturnBlock({ now: new Date("2027-03-05T09:00:00+01:00"), calendar: null, lateReturnAllowedAt: null })).toBeNull();
   });

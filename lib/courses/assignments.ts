@@ -198,7 +198,7 @@ export async function lecturerCourses(lecturerId: string) {
           title: true,
           units: true,
           level: true,
-          description: { select: { learningOutcomes: true, courseContent: true, graceStatus: true, gracePass: true } },
+          description: { select: { learningOutcomes: true, courseContent: true, graceStatus: true, gracePass: true, graceResult: true } },
         },
       },
       submission: { select: { id: true, currentPhase: true, programme: { select: { name: true } } } },
@@ -224,6 +224,7 @@ export async function lecturerCourses(lecturerId: string) {
       courseContent: assignment.course.description?.courseContent ?? "",
       graceStatus: assignment.course.description?.graceStatus ?? null,
       gracePass: assignment.course.description?.gracePass ?? false,
+      graceResult: assignment.course.description?.graceResult ?? null,
     },
   }));
 }

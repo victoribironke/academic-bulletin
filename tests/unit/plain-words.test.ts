@@ -91,6 +91,18 @@ describe("plain words on every screen (U1)", () => {
     expect(hits).toEqual([]);
   });
 
+  it("shows no work-order or rule codes", () => {
+    // "(rule W4)", "task B9", "(F0)": ours, and nobody else's.
+    const code = /\b(rule|task|decision) [A-Z]{0,3}\d{1,3}\b|\((?!P\d)[A-Z]{1,3}\d{1,2}\)/i;
+    const files = [...new Set([...SCREENS, ...filesUnder(path.join(ROOT, "lib"))])];
+    const hits = files.flatMap((file) =>
+      screenText(file)
+        .filter(({ text }) => code.test(text))
+        .map(({ text, line }) => `${path.relative(ROOT, file)}:${line} ${JSON.stringify(text.trim().slice(0, 120))}`),
+    );
+    expect(hits).toEqual([]);
+  });
+
   it("shows course types and owners in words", () => {
     expect(courseTypeLabel("GST_NUC")).toBe("National General Studies");
     expect(courseTypeLabel("GST_BU")).toBe("Babcock General Education");

@@ -86,7 +86,7 @@ export function convertHeldBackRows(records: SpreadsheetRecord[], programmes: He
       const last = Number(code.slice(-1));
       if (last > 0) {
         semester = last % 2 === 1 ? "1" : "2";
-        notes.push({ code, note: `Semester ${semester} from the course number (W10); the source gives none.` });
+        notes.push({ code, note: `Semester ${semester} from the course number; the source gives none.` });
       }
     }
 
@@ -99,9 +99,9 @@ export function convertHeldBackRows(records: SpreadsheetRecord[], programmes: He
       notes.push({
         code,
         note: PREFIX_OWNERS[prefix]
-          ? `Owner ${ownerDepartmentCode} (basic medical sciences prefix ${prefix}); DAP to confirm (B6).`
+          ? `Owner ${ownerDepartmentCode} (basic medical sciences prefix ${prefix}); DAP to confirm.`
           : departments.length === 1
-            ? `Owner ${ownerDepartmentCode}, the department of ${linked[0].name}; DAP to confirm (B6).`
+            ? `Owner ${ownerDepartmentCode}, the department of ${linked[0].name}; DAP to confirm.`
             : `No single programme department to own it (${linked.length} programmes); needs an owner from DAP.`,
       });
     }

@@ -9,7 +9,7 @@ export const NOT_SIGNED_IN =
 
 /** 403: signed in, but this isn't theirs to see or change. */
 export const NO_ACCESS =
-  "You don't have access to this. If you need it for your work, ask Academic Planning through Ask DAP.";
+  "You don't have access to this. If you need it for your work, ask Academic Planning, through Ask DAP or the contact under Help.";
 
 /** 500: something failed on our side; `what` is the action, e.g. "load the courses". */
 /**

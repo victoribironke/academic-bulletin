@@ -75,6 +75,15 @@ export function phaseHeading(phase: number): string {
   return `Phase ${phase} of ${TOTAL_PHASES}: ${PHASE_NAMES[phase] ?? ""}`.trim();
 }
 
+/** The button that sends a programme back one phase. */
+export function returnActionLabel(currentPhase: number | undefined): string {
+  return currentPhase === 2
+    ? "Return to Departmental Drafting"
+    : currentPhase === 3
+      ? "Return to School Board"
+      : "Return to the previous phase";
+}
+
 /** The button that sends a programme back to its department (Q6). */
 export const REQUEST_REVISION_LABEL = "Request revision";
 

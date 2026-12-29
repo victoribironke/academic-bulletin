@@ -25,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/lib/dates/format";
 import { TRY_AGAIN } from "@/lib/messages";
+import { courseTypeLabel } from "@/lib/plain-words";
 
 type Course = {
   id: string;
@@ -74,6 +75,8 @@ const TYPES = ["CORE", "ELECTIVE", "REQUIRED", "GENERAL", "GST_NUC", "GST_BU"];
 const shown = (key: string, value: unknown) =>
   value === null || value === undefined || value === ""
     ? "none"
+    : key === "type"
+      ? courseTypeLabel(String(value))
     : key === "semester"
       ? value === 1
         ? "First"
@@ -293,7 +296,7 @@ export default function RegistryChangesPage() {
             <CardDescription>
               {data.signedOff
                 ? `Signed off on ${formatDate(data.signedOff.at)}${data.signedOff.by ? ` by ${data.signedOff.by}` : ""} for ${data.signedOff.cycle}. Code, title, units, level, semester and type change only by request.`
-                : "Until Academic Planning signs it off (task B9), Academic Planning changes courses directly in the Course Catalogue."}
+                : "Until Academic Planning signs it off, Academic Planning changes courses directly in the Course Catalogue."}
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -426,7 +429,7 @@ export default function RegistryChangesPage() {
                       <SelectContent>
                         {TYPES.map((type) => (
                           <SelectItem key={type} value={type}>
-                            {type.replace("_", " ").toLowerCase().replace(/^./, (letter) => letter.toUpperCase())}
+                            {courseTypeLabel(type)}
                           </SelectItem>
                         ))}
                       </SelectContent>

@@ -35,9 +35,10 @@ import {
   readGraceOverride,
 } from "@/lib/submissions/grace-gate";
 import { GRACE_OVERRIDE_REASON_LENGTH } from "@/lib/grace-config";
+import { isEmailedAtOnce, sendMoveEmailsNow } from "@/lib/email/notifications";
 import { refuseIfArchived } from "@/lib/cycles/archive";
 import { formatDateTime } from "@/lib/dates/format";
-import { REQUEST_REVISION_LABEL } from "@/lib/submissions/phases";
+import { returnActionLabel } from "@/lib/submissions/phases";
 import { NOT_SIGNED_IN, NO_ACCESS, couldNot } from "@/lib/messages";
 import { RevisionError, requestRevisionWithItems, returnWithRevisionItems } from "@/lib/submissions/revision-items";
 import { assignOnArrival, buildCheckReport, checklistDone, loadChecklist } from "@/lib/vetting/vetting";
@@ -161,6 +162,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           remarks,
           override: body.override,
         });
+        after(() => sendMoveEmailsNow([returned.transitionId]));
         return NextResponse.json({ returned });
       } catch (error) {
         if (error instanceof RevisionError) {
@@ -183,6 +185,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           // Stage 3: at Consolidation the officer may choose the due date.
           dueDate: body.dueDate,
         });
+        after(() => sendMoveEmailsNow([returned.transitionId]));
         return NextResponse.json({ returned });
       } catch (error) {
         if (error instanceof RevisionError) {
@@ -196,7 +199,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     if (action === "RECALL" && submission.openedByDeanAt) {
       return NextResponse.json(
         {
-          error: `The Dean opened this programme on ${formatDateTime(submission.openedByDeanAt)}, so it can no longer be recalled. If it needs changes, ask the Dean to use "${REQUEST_REVISION_LABEL}".`,
+          error: `The Dean opened this programme on ${formatDateTime(submission.openedByDeanAt)}, so it can no longer be recalled. If it needs changes, ask the Dean to use "${returnActionLabel(2)}".`,
           code: "OPENED_BY_DEAN",
         },
         { status: 409 },
@@ -574,8 +577,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       return { transition, updated };
     });
 
-    // People are emailed about this in the next daily summary
-    // (see sendDailyDigests in lib/email/notifications.ts).
+    // Work for a Head or a Dean is emailed now; the rest is in the next daily
+    // summary (lib/email/notifications.ts).
+    if (isEmailedAtOnce(transition)) after(() => sendMoveEmailsNow([transition.id]));
 
     return NextResponse.json({
       transition,

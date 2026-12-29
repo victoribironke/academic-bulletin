@@ -6,6 +6,10 @@ import { NextRequest } from "next/server";
 // programme is. Uses its own ids (zsb-...).
 const authState = vi.hoisted(() => ({ userId: null as string | null }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: vi.fn(),
+}));
 vi.mock("@/auth", () => {
   const access = () => (authState.userId ? { userId: authState.userId, sessionId: `session-${authState.userId}`, mfa: "verified" } : null);
   return {

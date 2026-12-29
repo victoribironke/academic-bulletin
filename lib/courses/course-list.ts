@@ -25,7 +25,7 @@ export type ChangeStatus = (typeof CHANGE_STATUSES)[number];
 export const CHANGE_DETAILS_LENGTH = { min: 10, max: 1000 } as const;
 
 export const NOT_SWITCHED_ON_MESSAGE =
-  "Confirming the course list isn't switched on yet on this site (task B10 needs its database update).";
+  "Confirming the course list isn't switched on yet on this site: it needs a database update.";
 
 /** True for Prisma's "table does not exist" error (the B10 migration hasn't run). */
 export function isNotSwitchedOn(error: unknown): boolean {

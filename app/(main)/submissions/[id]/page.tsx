@@ -66,6 +66,7 @@ import {
 import {
   RECALL_LABEL,
   REQUEST_REVISION_LABEL,
+  returnActionLabel,
   requestRevisionLabel,
   TOTAL_PHASES,
   approveActionLabel,
@@ -469,12 +470,7 @@ export default function SubmissionDetailPage({
           ? "Resubmit to Academic Planning"
           : "Resubmit revision";
   // Q6: buttons say what they do.
-  const returnActionLabel =
-    submission?.currentPhase === 2
-      ? "Return to Departmental Drafting"
-      : submission?.currentPhase === 3
-        ? "Return to School Board"
-        : "Return to the previous phase";
+  const returnLabel = returnActionLabel(submission?.currentPhase);
 
   // Puts freshly loaded submission data (or a local unsaved draft) into the form.
   const applySubmissionData = useCallback((data: Submission) => {
@@ -1327,7 +1323,7 @@ export default function SubmissionDetailPage({
                 (submission.openedByDeanAt ? (
                   <p className="max-w-sm text-xs text-muted-foreground">
                     The Dean opened this programme on {formatDate(submission.openedByDeanAt)}, so it can no longer be
-                    recalled. If it needs changes, ask the Dean to use &quot;{REQUEST_REVISION_LABEL}&quot;.
+                    recalled. If it needs changes, ask the Dean to use &quot;{returnActionLabel(2)}&quot;.
                   </p>
                 ) : (
                   <Button
@@ -1353,7 +1349,7 @@ export default function SubmissionDetailPage({
                   {canReturn && (
                     <Button variant="outline" onClick={() => openReview("RETURN")}>
                       <RotateCcw className="mr-2 h-4 w-4" />
-                      {returnActionLabel}
+                      {returnLabel}
                     </Button>
                   )}
                   {canReject && (
@@ -1457,6 +1453,7 @@ export default function SubmissionDetailPage({
                             ) : (
                               <Plus className="h-4 w-4" />
                             )}
+                            Add comment
                           </Button>
                         </div>
                       </div>
@@ -1669,6 +1666,7 @@ export default function SubmissionDetailPage({
                         submissionId={id}
                         section={activeSection}
                         sectionTitle={currentSection?.title ?? activeSection}
+                        canAsk={currentUser?.role !== "COMMITTEE_MEMBER"}
                       />
                     </div>
                   </div>
@@ -1862,7 +1860,7 @@ export default function SubmissionDetailPage({
                 ? approveActionLabel(submission.currentPhase)
                 : reviewAction === "REJECT"
                   ? requestRevisionLabel(submission.currentPhase)
-                  : returnActionLabel}
+                  : returnLabel}
             </DialogTitle>
             <DialogDescription>
               {reviewAction === "APPROVE"

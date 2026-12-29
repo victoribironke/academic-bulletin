@@ -5,9 +5,10 @@
  * the flagged sections; the resubmission goes to DAP to verify, and the
  * programme is consolidated again (lib/submissions/revision-items.ts).
  */
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/api-auth";
 import { RevisionError, reopenForLateNeed } from "@/lib/submissions/revision-items";
+import { sendMoveEmailsNow } from "@/lib/email/notifications";
 import { couldNot } from "@/lib/messages";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -23,6 +24,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         dueDate: body.dueDate,
         remarks: body.remarks,
       });
+      after(() => sendMoveEmailsNow([reopened.transitionId]));
       return NextResponse.json({ reopened });
     } catch (error) {
       if (error instanceof RevisionError) {

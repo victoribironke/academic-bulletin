@@ -48,7 +48,7 @@ export function TitleFitCheck({ submissionId, onChecked }: { submissionId: strin
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded border bg-background p-2 text-sm">
       <span>
-        {waiting} course description{waiting === 1 ? "" : "s"} not yet checked against {waiting === 1 ? "its title" : "their titles"} (rule V9).
+        {waiting} course description{waiting === 1 ? "" : "s"} not yet checked against {waiting === 1 ? "its title" : "their titles"}.
       </span>
       <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void run()}>
         {busy ? <Loader2 className="animate-spin" /> : <Sparkles />} Check with AI

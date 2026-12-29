@@ -4,7 +4,7 @@
  * checks every one of them is still on a screen. Pure, so the help panel and
  * the tests share it.
  */
-import { approveActionLabel, REQUEST_REVISION_LABEL, STATUS_LABELS } from "@/lib/submissions/phases";
+import { approveActionLabel, REQUEST_REVISION_LABEL, returnActionLabel, STATUS_LABELS } from "@/lib/submissions/phases";
 
 export type QuickStart = { title: string; steps: string[] };
 
@@ -86,10 +86,57 @@ export function quickStartFor(role: string, submitOpens: string | null = null): 
       steps: [
         "Your **Home** shows **Your deadline** for School Board Harmonisation and, under **Action required**, the programmes from your school waiting for you. **My School** lists every programme in your school.",
         "Open a programme and read each section. Leave a comment where something needs to change.",
-        `When it is ready, use **${approveActionLabel(2)}**. To send it back to the department, use **${REQUEST_REVISION_LABEL}** and say what to change.`,
+        `When it is ready, use **${approveActionLabel(2)}**. To send it back to the department, use **${returnActionLabel(2)}** and list what to change; the Head of Department gets an email at once and sees a countdown.`,
         "Your **Home** also lists every department and programme in your school with its Head, its progress, its 70/30 share and whether its SIWES semester is set.",
         "Under **Academic Policy**, **New policy**, endorse or decline each suggestion from your school for the new Academic Policy, with a note, and add the school's own.",
         `Programmes reach you as departments submit them${submitOpens ? `, from ${submitOpens}` : ""}.`,
+      ],
+    };
+  }
+  if (role === "LECTURER") {
+    return {
+      title: "Quick start for lecturers",
+      steps: [
+        "**My Courses** lists the courses your Head of Department gave you. You see only those.",
+        "For each course, write at least three learning outcomes, one per line, then the **Course content**: at least 150 words. The counts are shown as you type.",
+        "Your work saves as you type, and **Saved at** with the time shows when it has. If the connection drops, your text stays on this device and is sent when you're back online.",
+        "**Check with GRACE** reads the course content for its five pillars and says what to add. You can check as often as you like.",
+        "When the course is finished, use **Ready for my Head**. Your Head accepts it, or returns it with a note that shows at the top of the course.",
+        "Once the programme has gone to the School, its courses can be read here but not changed.",
+      ],
+    };
+  }
+  if (role === "COMMITTEE_MEMBER") {
+    return {
+      title: "Quick start for committee members",
+      steps: [
+        "**Programmes to Review** lists the programmes your Head of Department asked you to read.",
+        "Open one and read its eight sections. You can read everything in it, and you can't change the text.",
+        "To say what should change, choose the section, open **Comments** at the top of the page, write it and use **Add comment**. The Head and the programme's coordinators see your comments.",
+        "Only the Head of Department submits the programme, so tell them when you have finished reading.",
+      ],
+    };
+  }
+  if (role === "PRESS") {
+    return {
+      title: "Quick start for Babcock Press",
+      steps: [
+        "Everything you do is on the **Bulletin Edition** page: one page for the whole bulletin. Until Academic Planning locks the Senate pack there is nothing for you to do.",
+        "Once the pack is locked you get an email. Download the text under **Copies of the bulletin** and start typesetting, while Senate considers it.",
+        "Under **Proofs**, choose the round and use **Upload a proof (PDF, up to 60 MB)**. Academic Planning's comments show under each proof.",
+        "After the Senate vote, **Changes after the vote** lists each change. When an approved one is in the layout, use **Mark applied**.",
+        "**Upload the final proof** for Academic Planning to sign off.",
+        "Under **Digital publication**, upload the published files and record where they are and who received them.",
+      ],
+    };
+  }
+  if (role === "REGISTRY") {
+    return {
+      title: "Quick start for the Registry",
+      steps: [
+        "There is no work for the Registry on this site at present: Academic Planning now records the Senate steps itself.",
+        "You can read and search the **Academic Policy**.",
+        "If you were expecting to do something here, tell Academic Planning, so that your account can be given the right role.",
       ],
     };
   }
@@ -116,7 +163,7 @@ export function quickStartFor(role: string, submitOpens: string | null = null): 
       EARLY_VETTING_STEP,
       vetting,
       POLICY_DAP_STEP,
-      "**Course Catalogue**, **Staff Lists** and **People** hold the records. **People** is a read-only list for you: changes to anyone's record, invitations, calendars, access and the Archive are the Super Administrator's.",
+      "**Course Catalogue**, **Staff Lists** and **People** hold the records. On **People** you can use **Reset two-step** for someone who has lost their phone, once you have confirmed who they are by phone. Everything else there is read-only for you: changes to anyone's record, invitations, calendars, access and the Archive are the Super Administrator's.",
     ],
   };
 }

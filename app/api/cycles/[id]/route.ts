@@ -9,6 +9,7 @@ import {
   inUseResponse,
   requireDeleteConfirmation,
 } from "@/lib/archive";
+import { refuseToReplaceActiveCycle } from "@/lib/cycles/replace-active";
 import { couldNot } from "@/lib/messages";
 
 export async function PUT(
@@ -46,6 +47,11 @@ export async function PUT(
         },
         { status: 409 },
       );
+    }
+
+    if (isActive === true) {
+      const refused = await refuseToReplaceActiveCycle(body.replaces, id);
+      if (refused) return refused;
     }
 
     // Build update data safely

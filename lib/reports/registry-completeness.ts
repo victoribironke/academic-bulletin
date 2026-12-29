@@ -147,7 +147,7 @@ export function buildCompletenessReport(input: {
       }
       if (!COURSE_CODE_PATTERN.test(code)) {
         duplicates += 1;
-        issue(code, title, 'Code not in the standard format ("ABC 123"); may duplicate another code (B3)');
+        issue(code, title, 'Code not in the standard format ("ABC 123"); may duplicate another code');
       }
     }
 

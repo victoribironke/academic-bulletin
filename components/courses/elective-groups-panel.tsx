@@ -106,7 +106,7 @@ export function ElectiveGroupsPanel({
         </h3>
         <p className="text-xs text-muted-foreground">
           Put electives in a named group and say how many units a student chooses from it. The credit totals count that number, not every
-          elective listed (rule W3). Choose a course&apos;s group in the &quot;Elective group&quot; column below.
+          elective listed. Choose a course&apos;s group in the &quot;Elective group&quot; column below.
         </p>
       </div>
 

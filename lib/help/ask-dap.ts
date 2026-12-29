@@ -26,7 +26,7 @@ import { getSiteUrl } from "@/lib/site-url";
 import { isNotSwitchedOn } from "@/lib/courses/course-list";
 
 export { isNotSwitchedOn };
-export const ASK_DAP_NOT_SWITCHED_ON = "Ask DAP isn't switched on yet on this site (task H6 needs its database update).";
+export const ASK_DAP_NOT_SWITCHED_ON = "Ask DAP isn't switched on yet on this site: it needs a database update.";
 export const QUESTION_LENGTH = { min: 10, max: 2000 } as const;
 
 /** The draft sections a question can be about (the page's left-hand list). */

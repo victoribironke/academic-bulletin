@@ -220,7 +220,7 @@ export async function applyRecode(db: PrismaClient, plan: RecodePlan, options: {
           action: "REGISTRY_CODES_CORRECTED",
           entityType: "MASTER_COURSE",
           entityId: "registry",
-          description: `Corrected Catalogue codes (R1): ${counts.renamed} renamed, ${counts.rowsMoved} draft rows moved to the right course, ${counts.owned} owners named. ${plan.reason}`.slice(0, 1000),
+          description: `Corrected Catalogue codes: ${counts.renamed} renamed, ${counts.rowsMoved} draft rows moved to the right course, ${counts.owned} owners named. ${plan.reason}`.slice(0, 1000),
           metadata: {
             renames: plan.renames.map((item) => `${item.course.code} > ${item.to}`),
             relinks: plan.relinks.map((item) => `${item.programme.code}: ${item.from.code} > ${item.to.code}`),
@@ -245,7 +245,7 @@ export function recodeReport(plan: RecodePlan, heading: string): string {
   for (const item of plan.relinks) {
     lines.push(`| ${item.programme.code} | ${item.from.code} ${item.from.title} (${item.from.owner ?? "no owner"}) | ${item.to.code} ${item.to.title}${item.to.id ? "" : " (new in the Course Catalogue)"} | ${item.to.units} | ${item.rows.some((row) => row.hasDescription) ? "yes" : "no"} |`);
   }
-  lines.push("", "## Owners named (B6)", "", "| Course | Owner |", "|---|---|");
+  lines.push("", "## Owners named", "", "| Course | Owner |", "|---|---|");
   for (const item of plan.owners) lines.push(`| ${item.course.code} ${item.course.title} | ${item.owner.code} |`);
   return `${lines.join("\n")}\n`;
 }

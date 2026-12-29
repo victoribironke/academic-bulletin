@@ -29,7 +29,7 @@ export function applyOwnerDefaults(rows: SpreadsheetRecord[]) {
     const missing = (ownership === "DEPARTMENT" && !department) || (ownership === "SCHOOL" && !school);
     const rule = missing ? B6_OWNER_DEFAULTS.find((entry) => entry.match.test(code)) : undefined;
     if (!rule) return row;
-    notes.push({ code, note: `Owner: ${rule.owner} (${rule.school ?? rule.department}), the work order's default (B6); DAP can change it.` });
+    notes.push({ code, note: `Owner: ${rule.owner} (${rule.school ?? rule.department}), the work order's default; DAP can change it.` });
     return rule.school
       ? { ...row, Ownership: "SCHOOL", "Owner School Code": rule.school }
       : { ...row, Ownership: "DEPARTMENT", "Owner Department Code": rule.department };

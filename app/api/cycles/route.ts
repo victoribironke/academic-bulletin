@@ -4,6 +4,7 @@ import { parseSubmissionsOpenAt } from "@/lib/submissions/submission-window";
 import { requireApiUser } from "@/lib/api-auth";
 import { serverTimer } from "@/lib/server-timing";
 import { recordActivity } from "@/lib/activity-log";
+import { refuseToReplaceActiveCycle } from "@/lib/cycles/replace-active";
 import { couldNot } from "@/lib/messages";
 
 export async function GET(request: Request) {
@@ -86,27 +87,36 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: opensAt.message }, { status: 400 });
     }
 
-    // Set any currently active cycles to inactive
-    await prisma.reviewCycle.updateMany({
-      where: { isActive: true },
-      data: { isActive: false, closedAt: new Date() },
-    });
-
-    const newCycle = await prisma.reviewCycle.create({
-      data: {
-        name,
-        description,
-        createdById: auth.user.id,
-        isActive: true,
-        ...(opensAt.value !== undefined && { submissionsOpenAt: opensAt.value }),
-      },
+    // Only one cycle is active at a time. Making this one active closes the
+    // other for every department, so that has to be asked for by name.
+    const makeActive = body.isActive !== false;
+    if (makeActive) {
+      const refused = await refuseToReplaceActiveCycle(body.replaces);
+      if (refused) return refused;
+    }
+    const newCycle = await prisma.$transaction(async (tx) => {
+      if (makeActive) {
+        await tx.reviewCycle.updateMany({
+          where: { isActive: true },
+          data: { isActive: false, closedAt: new Date() },
+        });
+      }
+      return tx.reviewCycle.create({
+        data: {
+          name,
+          description,
+          createdById: auth.user.id,
+          isActive: makeActive,
+          ...(opensAt.value !== undefined && { submissionsOpenAt: opensAt.value }),
+        },
+      });
     });
     await recordActivity({
       actorId: auth.user.id,
       action: "REVIEW_CYCLE_CREATED",
       entityType: "REVIEW_CYCLE",
       entityId: newCycle.id,
-      description: `Created and activated the ${newCycle.name} review cycle.`,
+      description: `Created ${makeActive ? "and activated " : ""}the ${newCycle.name} review cycle.`,
     });
 
     return NextResponse.json(newCycle, { status: 201 });

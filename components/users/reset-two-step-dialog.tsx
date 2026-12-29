@@ -19,8 +19,8 @@ import { Label } from "@/components/ui/label";
 const normalize = (value: string) => value.trim().toLowerCase();
 
 /**
- * Lets a Super Admin reset someone else's two-step verification (a lost or
- * replaced phone), after typing their email address.
+ * Lets a DAP officer or the Super Administrator reset someone else's two-step
+ * verification (a lost or replaced phone), after typing their email address.
  */
 export function ResetTwoStepDialog({
   user,
@@ -78,8 +78,9 @@ export function ResetTwoStepDialog({
           <DialogTitle>Reset two-step verification</DialogTitle>
           <DialogDescription>
             Do this only when {name} has lost or replaced their phone and has no
-            recovery codes left. Their authenticator app and recovery codes stop
-            working, they&apos;re signed out of admin work straight away, and at
+            recovery codes left. Call them on a number you already have to make
+            sure it&apos;s them; an email or a message asking for this isn&apos;t enough. Their authenticator app and recovery codes stop
+            working, they&apos;re signed out straight away, and at
             their next sign-in they set up the app again. They get an email
             about it, and the reset is recorded in the Activity Log.
           </DialogDescription>

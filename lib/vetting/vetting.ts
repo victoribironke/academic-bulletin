@@ -19,7 +19,7 @@ export const CHECKLIST_ITEMS = [
   { key: "policy", label: "Academic Policy", hint: "Credits, semester loads, length and graduation rules" },
   { key: "grace", label: "GRACE", hint: "Course descriptions and philosophy pass, or have a DAP exemption" },
   { key: "curriculum", label: "National curriculum", hint: "CCMAS courses and minimum content are covered" },
-  { key: "innovation", label: "Babcock innovation", hint: "Each Babcock course shows its innovation (decision 10)" },
+  { key: "innovation", label: "Babcock innovation", hint: "Each Babcock course shows its innovation" },
   { key: "local", label: "Local arrangements", hint: "Notes on arrangements particular to Babcock" },
   { key: "benchmarking", label: "Benchmarking", hint: "Compared with similar programmes elsewhere" },
 ] as const;

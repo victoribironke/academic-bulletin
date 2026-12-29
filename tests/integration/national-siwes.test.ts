@@ -129,7 +129,7 @@ describe("the 70/30 check", () => {
     // 8 of 21 units are Babcock's (BU-): 13 national, 2 short of 70%.
     const share = results.find((result) => result.key.startsWith("N70:share"));
     expect(share?.level).toBe("CHECK");
-    expect(share?.message).toContain("62% national (CCMAS) and 38% Babcock, counted in credit units (13 of 21). NUC's rule is at least 70% national: 2 more credit units must come from NUC courses");
+    expect(share?.message).toContain("62% national (from NUC's curriculum, the CCMAS) and 38% Babcock, counted in credit units (13 of 21). NUC's rule is at least 70% national: 2 more credit units must come from NUC courses");
   });
 
   it("measures a programme DAP hasn't named a national list for, by course code (DAP, December 15, 2026)", async () => {

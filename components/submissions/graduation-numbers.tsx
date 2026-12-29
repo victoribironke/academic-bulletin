@@ -74,7 +74,7 @@ export function GraduationNumbers({
         </ul>
         <p className="text-xs text-muted-foreground">
           Each specialisation counts the courses common to the programme and its own. The bulletin prints these numbers for each one; add any
-          conditions of this programme in words above (rule W5).
+          conditions of this programme in words above.
         </p>
         {shared === null ? (
           <p className="text-xs text-amber-700 dark:text-amber-400">
@@ -126,7 +126,7 @@ export function GraduationNumbers({
         </div>
       </dl>
       <p className="text-xs text-muted-foreground">
-        The bulletin prints: &ldquo;{numbers.graduationText}&rdquo; Add any conditions of this programme in words above (rule W5).
+        The bulletin prints: &ldquo;{numbers.graduationText}&rdquo; Add any conditions of this programme in words above.
       </p>
       {differs && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-400">

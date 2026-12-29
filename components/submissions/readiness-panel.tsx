@@ -157,8 +157,7 @@ export function ReadinessPanel({
                           )}
                           <span>
                             <span className="sr-only">{result.level === "MUST" ? "Must fix: " : "Please check: "}</span>
-                            {result.message}{" "}
-                            <span className="text-xs text-muted-foreground">({result.rule === "Required" ? "required" : result.rule})</span>
+                            {result.message}
                             <PolicyLink rule={result.rule} />
                           </span>
                         </span>

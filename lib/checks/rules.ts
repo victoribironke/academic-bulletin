@@ -556,7 +556,7 @@ export function runRules(data: DraftData): Finding[] {
           level: "MUST",
           section: "courses",
           key: `N70:missing:${path.id ? `${path.id}:` : ""}${codes.join(",")}`,
-          message: `${pathPrefix(path)}${path.name ? "these" : "These"} national (CCMAS) core courses aren't in the programme yet: ${list(share.missing.map((course) => `${course.code} ${course.title}`))}. Add them, or ask DAP if a Babcock course already teaches one.`,
+          message: `${pathPrefix(path)}${path.name ? "these" : "These"} core courses of NUC's national curriculum (the CCMAS) aren't in the programme yet: ${list(share.missing.map((course) => `${course.code} ${course.title}`))}. Add them, or ask DAP if a Babcock course already teaches one.`,
           items: codes,
         });
       }
@@ -566,7 +566,7 @@ export function runRules(data: DraftData): Finding[] {
           level: "CHECK",
           section: "courses",
           key: `N70:share:${path.id ? `${path.id}:` : ""}${Math.round(share.share * 100)}`,
-          message: `${pathPrefix(path)}${path.name ? "the" : "The"} programme is ${percent(share.share)} national (CCMAS) and ${babcockPercent(share.share)} Babcock, counted in credit units (${share.national} of ${share.total}). NUC's rule is at least 70% national: ${share.unitsShort} more credit unit${share.unitsShort === 1 ? "" : "s"} must come from NUC courses in place of Babcock's BU- courses. If that can't be done, you'll be asked why when you submit.`,
+          message: `${pathPrefix(path)}${path.name ? "the" : "The"} programme is ${percent(share.share)} national (from NUC's curriculum, the CCMAS) and ${babcockPercent(share.share)} Babcock, counted in credit units (${share.national} of ${share.total}). NUC's rule is at least 70% national: ${share.unitsShort} more credit unit${share.unitsShort === 1 ? "" : "s"} must come from NUC courses in place of Babcock's BU- courses. If that can't be done, you'll be asked why when you submit.`,
         });
       }
     }

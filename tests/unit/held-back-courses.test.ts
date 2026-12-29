@@ -55,7 +55,7 @@ describe("held-back courses (B13)", () => {
     });
     expect(byCode.get("MEDI 301")).toMatchObject({ "Owner Department Code": "SBMS-MED" });
     expect(byCode.get("BU-PHS 416")).toMatchObject({ "Owner Department Code": "SAHS-PBH", Units: "12" });
-    expect(converted.notes.find((note) => note.code === "MEDI 301")?.note).toContain("DAP to confirm (B6)");
+    expect(converted.notes.find((note) => note.code === "MEDI 301")?.note).toContain("DAP to confirm");
   });
 
   it("makes Citizenship Orientation university-wide and lists names with no programme", () => {
@@ -102,7 +102,7 @@ describe("semesters and titles", () => {
     expect(semesterOf("ANAT 223")).toBe("");
     expect(semesterOf("IRM 107")).toBe("1");
     expect(semesterOf("IRM 204")).toBe("2");
-    expect(converted.notes.find((note) => note.code === "IRM 107")?.note).toContain("from the course number (W10)");
+    expect(converted.notes.find((note) => note.code === "IRM 107")?.note).toContain("from the course number");
   });
 
   it("tells the same course from a different one under the same code", () => {

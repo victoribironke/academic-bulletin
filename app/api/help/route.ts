@@ -1,7 +1,7 @@
 import { calendarNow } from "@/lib/clock";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireApiUser } from "@/lib/api-auth";
+import { LIMITED_ROLES, requireApiUser } from "@/lib/api-auth";
 import { dapOfficersForUser } from "@/lib/people/officers";
 import { formatOpeningDate } from "@/lib/submissions/submission-window";
 import { couldNot } from "@/lib/messages";
@@ -14,7 +14,7 @@ import { couldNot } from "@/lib/messages";
  */
 export async function GET() {
   try {
-    const auth = await requireApiUser();
+    const auth = await requireApiUser(undefined, { limitedRoles: LIMITED_ROLES });
     if (!auth.ok) return auth.response;
     const [officers, cycle] = await Promise.all([
       dapOfficersForUser(auth.user),

@@ -89,7 +89,7 @@ export function planCourseOwners(input: {
     if (rule && target) {
       const key = `${rule.school ? "school" : "dept"}:${target.id}`;
       owners.set(course.id, key);
-      changes.push({ courseId: course.id, code: course.code, title: course.title, owner: unit(key)!, rule: "WORK_ORDER", why: "The work order's default (B6); DAP can change it." });
+      changes.push({ courseId: course.id, code: course.code, title: course.title, owner: unit(key)!, rule: "WORK_ORDER", why: "The work order's default; DAP can change it." });
     } else {
       afterDefaults.push(course);
     }
@@ -218,7 +218,7 @@ export async function applyCourseOwners(db: PrismaClient, plan: OwnerPlan, optio
           action: "COURSE_OWNERS_FILLED",
           entityType: "MASTER_COURSE",
           entityId: "registry",
-          description: `Gave ${filled} Catalogue courses an owner (B6); ${plan.gaps.length} are left for DAP.`,
+          description: `Gave ${filled} Catalogue courses an owner; ${plan.gaps.length} are left for DAP.`,
           metadata: {
             byRule: Object.fromEntries(
               (["WORK_ORDER", "SAME_PREFIX", "PROGRAMMES"] as const).map((rule) => [rule, plan.changes.filter((change) => change.rule === rule).length]),
@@ -245,7 +245,7 @@ export function courseOwnersReport(plan: OwnerPlan, heading: string): string {
     `# ${heading}`,
     "",
     `- Courses Babcock offers: ${plan.counts.offered}`,
-    `- General Education (GST, BU-GST, ENT), owned by the General Education desk (DEC8): ${plan.counts.generalEducation}`,
+    `- General Education (GST, BU-GST, ENT), owned by the General Education desk: ${plan.counts.generalEducation}`,
     `- Already have an owner: ${plan.counts.owned}`,
     `- Owners to fill in: ${plan.counts.toFill}`,
     `- Left for DAP: ${plan.counts.gaps}`,

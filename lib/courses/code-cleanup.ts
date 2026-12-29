@@ -444,7 +444,7 @@ export async function applyCodeCleanup(
           action: "COURSE_CODES_CLEANED",
           entityType: "MASTER_COURSE",
           entityId: "registry",
-          description: `Put course codes in the standard format (B3): ${plan.renames.length} Catalogue codes tidied, ${merged} duplicate Catalogue courses merged into ${plan.merges.length}, ${plan.draftRenames.length} draft rows tidied${plan.archives.length ? `, ${plan.archives.length} unused records archived on DAP's decision` : ""}. ${plan.forDap.length} groups left for DAP to decide. Merged and archived courses are in the Archive.`,
+          description: `Put course codes in the standard format: ${plan.renames.length} Catalogue codes tidied, ${merged} duplicate Catalogue courses merged into ${plan.merges.length}, ${plan.draftRenames.length} draft rows tidied${plan.archives.length ? `, ${plan.archives.length} unused records archived on DAP's decision` : ""}. ${plan.forDap.length} groups left for DAP to decide. Merged and archived courses are in the Archive.`,
           metadata: {
             renamed: plan.renames.length,
             merged,

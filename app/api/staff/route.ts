@@ -44,8 +44,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // GET /api/staff - Get all staff (optionally filtered by department)
 export async function GET(request: Request) {
   try {
-    const auth = await requireApiUser();
+    const auth = await requireApiUser(undefined, { limitedRoles: ["COMMITTEE_MEMBER"] });
     if (!auth.ok) return auth.response;
+    const committee = auth.user.role === "COMMITTEE_MEMBER";
     if (
       ["HOD", "PROGRAMME_COORDINATOR"].includes(auth.user.role) &&
       !auth.user.departmentId
@@ -58,6 +59,17 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const requestedDepartmentId = searchParams.get("departmentId");
+    // A committee member reads the staff of the programmes named for them, as
+    // the bulletin prints it, and no other department's.
+    if (committee) {
+      const named = requestedDepartmentId
+        ? await prisma.userProgramme.findFirst({
+            where: { userId: auth.user.id, programme: { departmentId: requestedDepartmentId } },
+            select: { id: true },
+          })
+        : null;
+      if (!named) return NextResponse.json({ error: NO_ACCESS }, { status: 403 });
+    }
     // HODs browsing a bulletin in their school can read that department's staff.
     const hodReadingOther =
       auth.user.role === "HOD" &&
@@ -115,6 +127,8 @@ export async function GET(request: Request) {
     // Add formatted full name to response
     const staffWithFormattedNames = staff.map((s) => ({
       ...s,
+      // The bulletin doesn't print email addresses.
+      ...(committee && { email: null }),
       fullName: formatStaffName(s),
     }));
 

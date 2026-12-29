@@ -191,7 +191,7 @@ export default function CycleCalendarPage({ params }: { params: Promise<{ id: st
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Phases</CardTitle>
-          <CardDescription>Each phase&apos;s dates. Phases 7 to 9 follow the Senate vote (C7).</CardDescription>
+          <CardDescription>Each phase&apos;s dates. Phases 7 to 9 follow the Senate vote.</CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           <Table>
@@ -242,7 +242,7 @@ export default function CycleCalendarPage({ params }: { params: Promise<{ id: st
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Checkpoints and milestones</CardTitle>
-          <CardDescription>Moving &ldquo;Submissions open&rdquo; also moves when Submit to School switches on (F0).</CardDescription>
+          <CardDescription>Moving &ldquo;Submissions open&rdquo; also moves when Submit to School switches on.</CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           <Table>

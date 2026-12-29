@@ -56,7 +56,7 @@ describe("the Registry completeness report (B8)", () => {
       "ACC 113: No learning outcomes",
       "ACC 115: No owner department or school",
       "ACC 117: Same title as ACC 101",
-      'SEN401: Code not in the standard format ("ABC 123"); may duplicate another code (B3)',
+      'SEN401: Code not in the standard format ("ABC 123"); may duplicate another code',
     ]);
     expect(report.programmes[0]).toMatchObject({
       courses: 13,
