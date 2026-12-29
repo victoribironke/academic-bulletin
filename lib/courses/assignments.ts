@@ -10,6 +10,7 @@ import prisma from "@/lib/prisma";
 import { recordActivity } from "@/lib/activity-log";
 import { canWriteSubmission, type ApiUser } from "@/lib/api-auth";
 import { isGeneralEducationCourse } from "@/lib/courses/general-education";
+import { lecturerScopeBlock, revisionScopeBlock } from "@/lib/submissions/revision-scope";
 
 export class AssignmentError extends Error {
   constructor(
@@ -35,6 +36,7 @@ export async function lecturerAssignment(lecturerId: string, courseId: string) {
       id: true,
       status: true,
       lecturerId: true,
+      submissionId: true,
       submission: { select: { currentPhase: true, cycle: { select: { archivedAt: true } } } },
     },
   });
@@ -42,14 +44,29 @@ export async function lecturerAssignment(lecturerId: string, courseId: string) {
   return assignment;
 }
 
-export async function canLecturerEditCourse(lecturerId: string, courseId: string): Promise<boolean> {
+/**
+ * Why the lecturer can't change this course now, or null when they can: it is
+ * with them, at the department's phase, and any send-back flagged Course Details.
+ */
+export async function lecturerEditBlock(lecturerId: string, courseId: string): Promise<string | null> {
   const assignment = await lecturerAssignment(lecturerId, courseId);
-  return Boolean(
+  const withThem =
     assignment &&
-      (assignment.status === "ASSIGNED" || assignment.status === "RETURNED") &&
-      assignment.submission.currentPhase === 1 &&
-      !assignment.submission.cycle?.archivedAt,
-  );
+    (assignment.status === "ASSIGNED" || assignment.status === "RETURNED") &&
+    assignment.submission.currentPhase === 1 &&
+    !assignment.submission.cycle?.archivedAt;
+  if (!withThem) return "This course isn't with you to edit now.";
+  return lecturerScopeBlock(assignment.submissionId);
+}
+
+export async function canLecturerEditCourse(lecturerId: string, courseId: string): Promise<boolean> {
+  return (await lecturerEditBlock(lecturerId, courseId)) === null;
+}
+
+/** While a send-back leaves Course Details out, no course goes to a lecturer: they couldn't change it. */
+async function requireDescriptionsOpen(submissionId: string) {
+  const block = await revisionScopeBlock(submissionId, ["descriptions"]);
+  if (block) throw new AssignmentError(`A lecturer couldn't change this course now. ${block}`, 409);
 }
 
 /** The Head's lecturers, and the department's draft courses with who has each. */
@@ -131,6 +148,7 @@ export async function assignCourse(head: ApiUser, submissionId: string, courseId
     }
     return;
   }
+  await requireDescriptionsOpen(submissionId);
   const lecturer = await prisma.user.findFirst({
     where: { id: lecturerId, role: "LECTURER", isActive: true, departmentId: course.submission.programme.departmentId },
     select: { id: true, firstName: true, lastName: true },
@@ -167,6 +185,7 @@ export async function decideAssignment(head: ApiUser, submissionId: string, assi
   if (action === "return" && (text.length < 10 || text.length > 1000)) {
     throw new AssignmentError("Say what to change, in 10 to 1,000 characters.");
   }
+  if (action === "return") await requireDescriptionsOpen(submissionId);
   const status: AssignmentStatus = action === "accept" ? "ACCEPTED" : "RETURNED";
   await prisma.courseAssignment.update({ where: { id: assignmentId }, data: { status, note: action === "return" ? text : null } });
   await recordActivity({
@@ -205,13 +224,20 @@ export async function lecturerCourses(lecturerId: string) {
     },
     orderBy: [{ submission: { programme: { name: "asc" } } }, { course: { code: "asc" } }],
   });
+  // A Dean's return may leave Course Details out: the course can then be read only.
+  const drafts = [...new Set(assignments.map((assignment) => assignment.submission.id))];
+  const held = new Map(await Promise.all(drafts.map(async (id) => [id, await lecturerScopeBlock(id)] as const)));
+  const isWithLecturer = (assignment: (typeof assignments)[number]) =>
+    (assignment.status === "ASSIGNED" || assignment.status === "RETURNED") && assignment.submission.currentPhase === 1;
   return assignments.map((assignment) => ({
     id: assignment.id,
     status: assignment.status,
     note: assignment.note,
     updatedAt: assignment.updatedAt.toISOString(),
     programme: assignment.submission.programme.name,
-    canEdit: (assignment.status === "ASSIGNED" || assignment.status === "RETURNED") && assignment.submission.currentPhase === 1,
+    canEdit: isWithLecturer(assignment) && !held.get(assignment.submission.id),
+    /** Why a course still with the lecturer can only be read now. */
+    heldReason: isWithLecturer(assignment) ? (held.get(assignment.submission.id) ?? null) : null,
     course: {
       id: assignment.course.id,
       code: assignment.course.code,
@@ -242,7 +268,7 @@ export async function markReady(lecturer: ApiUser, assignmentId: string) {
   });
   if (!assignment) throw new AssignmentError("That course isn't one of yours.", 404);
   if (!(await canLecturerEditCourse(lecturer.id, assignment.course.id))) {
-    throw new AssignmentError("This course is with your Head now.", 409);
+    throw new AssignmentError((await lecturerScopeBlock(assignment.submissionId)) ?? "This course is with your Head now.", 409);
   }
   const outcomes = Array.isArray(assignment.course.description?.learningOutcomes)
     ? (assignment.course.description!.learningOutcomes as unknown[]).map(String).filter((item) => item.trim())

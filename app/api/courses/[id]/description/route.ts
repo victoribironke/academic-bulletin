@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { canLecturerEditCourse, lecturerAssignment } from "@/lib/courses/assignments";
+import { lecturerAssignment, lecturerEditBlock } from "@/lib/courses/assignments";
 import {
   canReadSubmission,
   getApiUser,
@@ -108,9 +108,8 @@ export async function PUT(
     const user = await getApiUser();
     // G2: a lecturer writes a course given to them, while it is with them.
     if (user?.role === "LECTURER") {
-      if (!(await canLecturerEditCourse(user.id, course.id))) {
-        return NextResponse.json({ error: "This course isn't with you to edit now." }, { status: 403 });
-      }
+      const block = await lecturerEditBlock(user.id, course.id);
+      if (block) return NextResponse.json({ error: block }, { status: 403 });
     } else {
       const gate = await requireSubmissionWriteAccess(user, course.submissionId, ["descriptions"]);
       if (!gate.ok) {

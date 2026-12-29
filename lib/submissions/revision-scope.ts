@@ -56,6 +56,17 @@ export async function revisionScopeBlock(submissionId: string, sections: string[
     .join(", ")} ${outside.length === 1 ? "isn't" : "aren't"} one of them; ask ${scope.by === "DEAN" ? "the Dean" : "DAP"} if it must change.`;
 }
 
+/**
+ * Why a lecturer can't change course descriptions now, or null when they can.
+ * Held to the flagged sections like the Head (DAP, December 29, 2026).
+ */
+export async function lecturerScopeBlock(submissionId: string): Promise<string | null> {
+  const scope = await flaggedScope(submissionId);
+  if (!scope || scope.sections.has("descriptions")) return null;
+  const by = scope.by === "DEAN" ? "Dean" : "DAP";
+  return `The programme was sent back by ${by === "Dean" ? "the Dean" : by} for changes to other sections, so ${SECTION_TITLES.descriptions} can be read but not changed. Ask your Head of Department if this course must change.`;
+}
+
 /** The draft sections a content save touches (programme fields, photos, regulations). */
 export function sectionsOfContent(content: unknown): string[] {
   if (!content || typeof content !== "object") return [];

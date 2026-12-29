@@ -103,7 +103,7 @@ export function quickStartFor(role: string, submitOpens: string | null = null): 
         "Your work saves as you type, and **Saved at** with the time shows when it has. If the connection drops, your text stays on this device and is sent when you're back online.",
         "**Check with GRACE** reads the course content for its five pillars and says what to add. You can check as often as you like.",
         "When the course is finished, use **Ready for my Head**. Your Head accepts it, or returns it with a note that shows at the top of the course.",
-        "Once the programme has gone to the School, its courses can be read here but not changed.",
+        "Once the programme has gone to the School, its courses can be read here but not changed. If the Dean sends it back, you can change a course only when **Course Details** is one of the sections the Dean flagged and your Head returns the course to you.",
       ],
     };
   }

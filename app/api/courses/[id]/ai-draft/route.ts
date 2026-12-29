@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import { getApiUser, isAdministrator, requireSubmissionWriteAccess } from "@/lib/api-auth";
 import { aiRateLimitResponse } from "@/lib/rate-limit";
 import { AI_DRAFT_LABEL, draftCourseDescription } from "@/lib/assistant";
-import { canLecturerEditCourse } from "@/lib/courses/assignments";
+import { lecturerEditBlock } from "@/lib/courses/assignments";
 import { COURSE_OWNER_SELECT, PROGRAMME_PLACE_SELECT, descriptionAccess, programmePlace, sharedCourseLockedMessage } from "@/lib/courses/shared-courses";
 import { NOT_SIGNED_IN, couldNot } from "@/lib/messages";
 
@@ -34,9 +34,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     const user = await getApiUser();
     if (!user) return NextResponse.json({ error: NOT_SIGNED_IN }, { status: 401 });
     if (user.role === "LECTURER") {
-      if (!(await canLecturerEditCourse(user.id, course.id))) {
-        return NextResponse.json({ error: "This course isn't with you to edit now." }, { status: 403 });
-      }
+      const block = await lecturerEditBlock(user.id, course.id);
+      if (block) return NextResponse.json({ error: block }, { status: 403 });
     } else {
       const gate = await requireSubmissionWriteAccess(user, course.submissionId);
       if (!gate.ok) return NextResponse.json({ error: gate.message }, { status: gate.status });

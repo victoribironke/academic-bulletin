@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { canLecturerEditCourse, lecturerAssignment } from "@/lib/courses/assignments";
+import { lecturerAssignment, lecturerEditBlock } from "@/lib/courses/assignments";
 import { GraceServiceError, runGraceCheck } from "@/lib/grace";
 import {
   currentCourseGraceState,
@@ -43,9 +43,10 @@ export async function POST(request: NextRequest) {
 
     const user = await getApiUser();
     // G2: a lecturer checks a course given to them, while it is with them.
-    const lecturerOwnCourse =
-      user?.role === "LECTURER" && type === "course" && typeof courseId === "string" && (await canLecturerEditCourse(user.id, courseId));
-    if (!lecturerOwnCourse) {
+    if (user?.role === "LECTURER" && type === "course" && typeof courseId === "string") {
+      const block = await lecturerEditBlock(user.id, courseId);
+      if (block) return NextResponse.json({ error: block }, { status: 403 });
+    } else {
       const gate = await requireSubmissionWriteAccess(user, targetSubmissionId);
       if (!gate.ok) {
         return NextResponse.json({ error: gate.message }, { status: gate.status });

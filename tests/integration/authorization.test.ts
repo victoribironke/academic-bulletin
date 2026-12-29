@@ -7749,6 +7749,64 @@ describe("lecturers and committee members (G2)", () => {
     expect(after.some((result) => result.rule === "V20")).toBe(false);
   });
 
+  it("holds a lecturer to the sections the Dean flagged, like the Head (DAP, December 29, 2026)", async () => {
+    const course = await prisma.course.findFirstOrThrow({ where: { submissionId, code: "RDY 211" } });
+    const spare = await prisma.course.findFirstOrThrow({ where: { submissionId, code: "RDY 212" } });
+    const { id: assignmentId } = await prisma.courseAssignment.findUniqueOrThrow({ where: { courseId: course.id } });
+    const place = { params: Promise.resolve({ id: course.id }) };
+    const write = () => saveCourseDescription(json("PUT", { learningOutcomes: ["Explain one", "Apply two", "Evaluate three"], courseContent: "Topics of the course, revised." }), place);
+    const text = () => prisma.courseDescription.findUniqueOrThrow({ where: { courseId: course.id }, select: { courseContent: true } });
+    const state = (status: "ASSIGNED" | "RETURNED" | "ACCEPTED") => prisma.courseAssignment.update({ where: { id: assignmentId }, data: { status } });
+    const before = await text();
+
+    // The Dean returns the programme for Programme Overview only, while a course is with the lecturer.
+    await state("RETURNED");
+    const sentBack = await prisma.phaseTransition.create({ data: { submissionId, fromPhase: 2, toPhase: 1, action: "RETURN", performedById: ids.dean } });
+    const flag = (section: string) =>
+      prisma.comment.create({ data: { submissionId, authorId: ids.dean, content: "Please revise this.", phase: 1, section, type: "REVISION", transitionId: sentBack.id } });
+    await flag("overview");
+    await prisma.submission.update({ where: { id: submissionId }, data: { status: "CORRECTIONS_REQUIRED" } });
+
+    await signIn(lecturerId);
+    const refused = await write();
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).error).toMatch(/^The programme was sent back by the Dean for changes to other sections, so Course Details can be read but not changed\./);
+    expect(await text()).toEqual(before);
+    expect((await aiFirstDraft(new Request("http://localhost", { method: "POST" }), place)).status).toBe(403);
+    const graced = await checkGrace(
+      new NextRequest("http://localhost/api/grace-check", {
+        method: "POST",
+        body: JSON.stringify({ type: "course", courseId: course.id, title: course.title, content: "Topics of the course, revised." }),
+      }),
+    );
+    expect(graced.status).toBe(403);
+    expect((await graced.json()).error).toContain("Course Details can be read but not changed");
+    expect((await markCourseReady(new Request("http://localhost", { method: "POST" }), { params: Promise.resolve({ assignmentId }) })).status).toBe(409);
+    expect((await (await myCourses()).json()).courses[0]).toMatchObject({ canEdit: false, heldReason: expect.stringContaining("sent back by the Dean") });
+
+    // The Head can't hand over a course the lecturer couldn't change, but can still accept the work or take a course back.
+    authState.userId = ids.hod;
+    const given = await assignCourseRoute(json("POST", { courseId: spare.id, lecturerId }), context);
+    expect(given.status).toBe(409);
+    expect((await given.json()).error).toContain("only the sections the Dean flagged can change (Programme Overview)");
+    expect(await prisma.courseAssignment.count({ where: { courseId: spare.id } })).toBe(0);
+    expect((await decideAssignmentRoute(json("PATCH", { assignmentId, action: "return", note: "Add the practical sessions." }), context)).status).toBe(409);
+    expect((await decideAssignmentRoute(json("PATCH", { assignmentId, action: "accept" }), context)).status).toBe(200);
+    expect((await assignCourseRoute(json("POST", { courseId: spare.id, lecturerId: null }), context)).status).toBe(200);
+
+    // Once Course Details is flagged too, the lecturer works as usual.
+    await flag("descriptions");
+    expect((await decideAssignmentRoute(json("PATCH", { assignmentId, action: "return", note: "Add the practical sessions." }), context)).status).toBe(200);
+    await signIn(lecturerId);
+    expect((await (await myCourses()).json()).courses[0]).toMatchObject({ canEdit: true, heldReason: null });
+    expect((await write()).status).toBe(200);
+
+    await state("ACCEPTED");
+    await prisma.comment.deleteMany({ where: { transitionId: sentBack.id } });
+    await prisma.phaseTransition.delete({ where: { id: sentBack.id } });
+    await prisma.submission.update({ where: { id: submissionId }, data: { status: "DRAFT" } });
+  });
+
   it("offers an AI first draft only to whoever may write the course (B11)", async () => {
     const course = await prisma.course.findFirstOrThrow({ where: { submissionId, code: "RDY 212" } });
     const draft = () => aiFirstDraft(new Request("http://localhost", { method: "POST" }), { params: Promise.resolve({ id: course.id }) });

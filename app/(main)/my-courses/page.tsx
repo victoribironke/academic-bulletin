@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, Send, Sparkles } from "lucide-react";
+import { CheckCircle2, Loader2, Lock, Send, Sparkles } from "lucide-react";
 import { useUser } from "@/contexts/user-context";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
@@ -41,6 +41,7 @@ type Item = {
   note: string | null;
   programme: string;
   canEdit: boolean;
+  heldReason: string | null;
   course: {
     id: string;
     code: string;
@@ -160,10 +161,16 @@ function CourseCard({ item, userId, onChanged }: { item: Item; userId: string; o
           {item.course.code}: {item.course.title}
         </CardTitle>
         <CardDescription>
-          {item.programme} · {item.course.level} level · {item.course.units} unit{item.course.units === 1 ? "" : "s"} · <span className="font-medium">{STATUS_WORDS[item.status]}</span>
+          {item.programme} · {item.course.level} level · {item.course.units} unit{item.course.units === 1 ? "" : "s"} · <span className="font-medium">{item.heldReason ? "Read only for now" : STATUS_WORDS[item.status]}</span>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        {item.heldReason && (
+          <p className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
+            <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {item.heldReason}
+          </p>
+        )}
         {item.status === "RETURNED" && item.note && (
           <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
             Your Head&apos;s note: {item.note}
@@ -267,9 +274,9 @@ function CourseCard({ item, userId, onChanged }: { item: Item; userId: string; o
               </p>
             )}
           </div>
-        ) : (
+        ) : item.heldReason ? null : (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CheckCircle2 className="size-4" aria-hidden="true" />
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
             {item.status === "ACCEPTED"
               ? "Your Head accepted it. Nothing more to do."
               : item.status === "READY"
