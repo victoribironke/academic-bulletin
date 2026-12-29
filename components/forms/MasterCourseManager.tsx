@@ -809,7 +809,7 @@ export function MasterCourseManager({
               Add course
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
               <DialogTitle>Add a course to the {REGISTRY_NAME}</DialogTitle>
             </DialogHeader>
@@ -1044,7 +1044,7 @@ export function MasterCourseManager({
         {/* Shared GST details editor. Hosting HoDs can maintain the learning
             details; Academic Planning can also assign the hosting department. */}
         <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
                 Edit {selectedCourse?.code || "Catalogue Course"}

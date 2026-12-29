@@ -9,7 +9,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, Eye, Printer, Download, FileText, BookOpen } from "lucide-react";
 import { BulletinData } from "@/lib/bulletin/generation";
 import { BulletinProgrammeView } from "@/components/preview/bulletin-programme-view";
@@ -185,11 +184,11 @@ export function BulletinPreview({ submission }: BulletinPreviewProps) {
           Preview Bulletin
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-4xl max-h-[90vh]">
+      <DialogContent className="sm:max-w-4xl max-h-[90vh]">
         <DialogHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
             <DialogTitle>Bulletin Preview</DialogTitle>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => void openPages()} disabled={openingPages}>
                 {openingPages ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <BookOpen className="h-4 w-4 mr-1" />}
                 A4 pages, as printed
@@ -233,13 +232,13 @@ export function BulletinPreview({ submission }: BulletinPreviewProps) {
             <Loader2 className="h-8 w-8 animate-spin" />
           </div>
         ) : (
-          <ScrollArea className="h-[70vh] pr-4">
+          <div className="h-[70vh] min-w-0 overflow-auto pr-4">
             <div id="bulletin-preview">
               {programmeData && (
                 <BulletinProgrammeView programme={programmeData} />
               )}
             </div>
-          </ScrollArea>
+          </div>
         )}
       </DialogContent>
     </Dialog>

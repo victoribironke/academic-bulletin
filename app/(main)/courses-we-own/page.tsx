@@ -377,7 +377,7 @@ function CoursesWeOwn() {
       )}
 
       <Dialog open={editing !== null} onOpenChange={(next) => !saving && !next && setEditing(null)}>
-        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[85vh] sm:max-w-2xl overflow-y-auto">
           {editing && (
             <form
               className="space-y-4"

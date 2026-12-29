@@ -855,7 +855,7 @@ export function CourseDescriptionForm({
                               {readOnly ? "View Details" : "Edit Details"}
                             </Button>
                           </DialogTrigger>
-                          <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+                          <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
                             <DialogHeader>
                               <DialogTitle className="flex items-center gap-2 text-xl">
                                 <Badge variant="outline">{course.code}</Badge>

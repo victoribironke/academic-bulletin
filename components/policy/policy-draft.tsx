@@ -338,7 +338,7 @@ function CommentDialog({ section, onClose, onSaved }: { section: Section; onClos
   const [busy, setBusy] = useState(false);
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Comment on &quot;{section.title}&quot;</DialogTitle>
           <DialogDescription>
@@ -391,7 +391,7 @@ function SectionDialog({
   const [busy, setBusy] = useState(false);
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] sm:max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {isEdit ? `Edit "${editing.section!.title}"` : editing.section ? `Add a section after "${editing.section.title}"` : "Add a section at the end"}

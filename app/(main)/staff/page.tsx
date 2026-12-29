@@ -494,7 +494,7 @@ export default function StaffPage() {
       {tableFooter}
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {editingStaff ? "Edit Staff Member" : "Add Staff Member"}

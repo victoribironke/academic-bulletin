@@ -1335,7 +1335,7 @@ export function CourseTable({
 
       {/* Import from Catalogue Dialog */}
       <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
-        <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
+        <DialogContent className="sm:max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
           <DialogHeader className="shrink-0">
             <DialogTitle>Select Courses from Catalogue</DialogTitle>
           </DialogHeader>
@@ -1587,7 +1587,7 @@ export function CourseTable({
 
       {/* Import from Previous Bulletin Dialog */}
       <Dialog open={bulletinDialogOpen} onOpenChange={setBulletinDialogOpen}>
-        <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
+        <DialogContent className="sm:max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
           <DialogHeader className="shrink-0">
             <DialogTitle>Import from Previous Bulletin</DialogTitle>
           </DialogHeader>

@@ -86,7 +86,7 @@ export function CarriedTextProvider({
     <Context.Provider value={value}>
       {children}
       <Dialog open={comparing !== null} onOpenChange={(open) => !open && setComparing(null)}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{field?.label}: compare with 2023-2027</DialogTitle>
             <DialogDescription>
@@ -213,7 +213,7 @@ export function DraftSummaryButton({
         {loading ? <Loader2 className="animate-spin" /> : <Wand2 />} Draft from the differences with 2023-2027
       </Button>
       <Dialog open={draft !== null} onOpenChange={(isOpen) => !isOpen && setDraft(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Summary of Changes: a first draft</DialogTitle>
             <DialogDescription>

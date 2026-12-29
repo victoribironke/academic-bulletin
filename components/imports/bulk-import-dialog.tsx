@@ -136,7 +136,7 @@ export function BulkImportDialog<T>({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className={`max-w-5xl overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] ${
+        className={`sm:max-w-5xl overflow-hidden grid grid-rows-[auto_auto_minmax(0,1fr)_auto] ${
           rows.length > 0
             ? "h-[calc(100dvh-2rem)] max-h-[56rem] sm:h-[90vh]"
             : "max-h-[90vh]"

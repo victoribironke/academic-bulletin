@@ -342,7 +342,7 @@ export default function AgentPage() {
       </Card>
 
       <Dialog open={editing !== null} onOpenChange={(next) => !next && setEditing(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           {editing && (
             <form
               className="space-y-3"
