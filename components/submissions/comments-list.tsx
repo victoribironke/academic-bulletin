@@ -119,11 +119,11 @@ export function CommentsList({
         </Button>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
           <Label className="text-xs">Status</Label>
           <Select value={status} onValueChange={(value) => setStatus(value as typeof status)}>
-            <SelectTrigger className="h-8" aria-label="Filter by status">
+            <SelectTrigger className="h-8 w-full" aria-label="Filter by status">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -137,7 +137,7 @@ export function CommentsList({
           <div className="space-y-1">
             <Label className="text-xs">Section</Label>
             <Select value={section} onValueChange={setSection}>
-              <SelectTrigger className="h-8" aria-label="Filter by section">
+              <SelectTrigger className="h-8 w-full" aria-label="Filter by section">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -154,7 +154,7 @@ export function CommentsList({
         <div className="space-y-1">
           <Label className="text-xs">Author</Label>
           <Select value={author} onValueChange={setAuthor}>
-            <SelectTrigger className="h-8" aria-label="Filter by author">
+            <SelectTrigger className="h-8 w-full" aria-label="Filter by author">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

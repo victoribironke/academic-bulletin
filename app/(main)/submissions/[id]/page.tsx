@@ -1,5 +1,6 @@
 "use client";
 
+import { commentTypeHint } from "@/lib/submissions/blocking-comments";
 import { AskDap } from "@/components/submissions/ask-dap";
 import { SectionVideoLink } from "@/components/help/section-video-link";
 import { rememberLastPlace } from "@/components/desk/continue-where-stopped";
@@ -1439,7 +1440,7 @@ export default function SubmissionDetailPage({
                               <SelectItem value="SUGGESTION">
                                 Suggestion
                               </SelectItem>
-                              <SelectItem value="ISSUE">Issue</SelectItem>
+                              <SelectItem value="ISSUE">Concern</SelectItem>
                               <SelectItem value="QUESTION">Question</SelectItem>
                             </SelectContent>
                           </Select>
@@ -1456,6 +1457,7 @@ export default function SubmissionDetailPage({
                             Add comment
                           </Button>
                         </div>
+                        <p className="text-xs text-muted-foreground" aria-live="polite">{commentTypeHint(commentType)}</p>
                       </div>
                     )}
 
@@ -1532,7 +1534,7 @@ export default function SubmissionDetailPage({
                         </span>
                         <Icon className="size-4 shrink-0" />
                         <span className="min-w-0 flex-1 leading-snug">{section.title}</span>
-                        {/* G4: a tick, an amber dot, or a red number (to fix plus open comments). */}
+                        {/* G4: a tick, an amber dot, or a red number (to fix plus open concerns). */}
                         <SectionMarkIcon mark={sectionMarks?.[section.key]} />
                       </button>
                     </li>

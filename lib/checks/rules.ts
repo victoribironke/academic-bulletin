@@ -7,6 +7,7 @@
  *
  * The limits come from config/academic-policy.json (task F6), not from code.
  */
+import { blocksSubmit } from "@/lib/submissions/blocking-comments";
 import policy from "@/config/academic-policy.json";
 import { generalEducationBlockFor, isGeneralEducationFamily, programmeLevels, siwesLevelFor } from "@/lib/courses/general-education";
 import { type NationalList, NATIONAL_SHARE_MIN, babcockCourses, babcockPercent, hasInnovation, isOrdinaryCourseNamedSiwes, nationalShare, percent, siwesPlaceLabel, siwesProblems, siwesSemesterFor } from "@/lib/checks/national-share";
@@ -332,19 +333,21 @@ export function runRules(data: DraftData): Finding[] {
     add({ rule: "V12", level: "MUST", section: "descriptions", key: "V12", message: `These courses haven't passed GRACE yet: ${list(data.graceBlocked)}.`, items: data.graceBlocked });
   }
 
-  // V13: no open comments, and (D7) no open revision items from the Dean.
-  const bySection = new Map<string, { comments: number; revisions: number }>();
+  // V13: no open concerns, and (D7) no open revision items from the Dean.
+  // Suggestions and questions don't hold up Submit (DAP, December 29, 2026).
+  const bySection = new Map<string, { concerns: number; revisions: number }>();
   for (const comment of data.openComments) {
+    if (!blocksSubmit(comment.type)) continue;
     const section = comment.section ?? "overview";
-    const counts = bySection.get(section) ?? { comments: 0, revisions: 0 };
+    const counts = bySection.get(section) ?? { concerns: 0, revisions: 0 };
     if (comment.type === "REVISION") counts.revisions += 1;
-    else counts.comments += 1;
+    else counts.concerns += 1;
     bySection.set(section, counts);
   }
-  for (const [section, { comments, revisions }] of bySection) {
+  for (const [section, { concerns, revisions }] of bySection) {
     const parts = [
       revisions ? `${revisions} revision item${revisions === 1 ? "" : "s"} from the Dean to make and mark done` : "",
-      comments ? `${comments} open comment${comments === 1 ? "" : "s"} to answer and resolve` : "",
+      concerns ? `${concerns} open concern${concerns === 1 ? "" : "s"} to answer and resolve` : "",
     ].filter(Boolean);
     add({
       rule: "V13",

@@ -5,6 +5,7 @@
  * right screen; the first is "Do this next". Scoped like the dashboard, so
  * nobody sees another desk's work.
  */
+import { blocksSubmit } from "@/lib/submissions/blocking-comments";
 import { calendarNow } from "@/lib/clock";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
@@ -78,6 +79,18 @@ export function orderWaiting(items: WaitingItem[]): WaitingItem[] {
 }
 
 const lastTransition = { orderBy: { transitionedAt: "desc" as const }, take: 1, select: { action: true, remarks: true, transitionedAt: true } };
+
+/** "1 concern to resolve before Submit, 2 comments to read": what holds Submit up comes first. */
+export function commentsToAnswer(comments: { type: string }[]): string {
+  const concerns = comments.filter((comment) => blocksSubmit(comment.type)).length;
+  const others = comments.length - concerns;
+  return [
+    concerns ? `${plural(concerns, "concern", "concerns")} to resolve before Submit` : "",
+    others ? `${plural(others, "comment", "comments")} to read` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
 
 export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<WaitingItem[]> {
   // By default as of the test site's pretend clock, if a tester set one.
@@ -169,7 +182,7 @@ export async function waitingWorkFor(user: ApiUser, nowArg?: Date): Promise<Wait
             key: `${draft.id}:comments`,
             kind: "OPEN_COMMENTS",
             programme,
-            text: `${comments.length} open ${comments.length === 1 ? "comment" : "comments"} to answer`,
+            text: commentsToAnswer(comments),
             href,
             since: comments[0].createdAt,
           }),

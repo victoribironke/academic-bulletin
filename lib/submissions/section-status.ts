@@ -1,15 +1,17 @@
 /**
  * Task G4: what each section of a draft shows in the left-hand list.
  *
- * - a tick: complete and correct, with no open comments;
+ * - a tick: complete and correct, with no open comments (a suggestion or a
+ *   question left to read makes it an amber dot, never a red number);
  * - an amber dot: started but something needs checking (not finished, the
  *   course list not confirmed, a description GRACE sent back);
  * - a red number: things that must be fixed before Submit, plus open
- *   comments on the section.
+ *   concerns and revision items on the section.
  *
  * A section nobody has started shows nothing, so a fresh draft isn't a wall
  * of red: "missing" problems count once the section has been started.
  */
+import { blocksSubmit } from "@/lib/submissions/blocking-comments";
 import prisma from "@/lib/prisma";
 import { isGeneralEducationCourse } from "@/lib/courses/general-education";
 import { isOwnedElsewhere, programmePlace } from "@/lib/courses/shared-courses";
@@ -38,7 +40,7 @@ function onlyEmpty(finding: MarkFinding): boolean {
 
 export type SectionMark = {
   state: "done" | "check" | "fix" | "none";
-  /** Things to fix plus open comments (the red number). */
+  /** Things to fix plus open concerns and revision items (the red number). */
   count: number;
   /** In words, for the tooltip and screen readers. */
   label: string;
@@ -47,23 +49,29 @@ export type SectionMark = {
 export function sectionMarks(
   progress: SubmissionProgress,
   findings: MarkFinding[],
-  openComments: Record<string, number>,
+  /** Open concerns and revision items by section: they hold up Submit. */
+  openConcerns: Record<string, number>,
+  /** Open suggestions and questions by section: to read, holding nothing up. */
+  toRead: Record<string, number> = {},
 ): Record<string, SectionMark> {
   const marks: Record<string, SectionMark> = {};
   for (const section of progress.sections) {
     const started = section.percentage > 0;
-    // Open comments are counted below, once (V13 is the same thing).
+    // Open concerns are counted below, once (V13 is the same thing).
     const relevant = findings.filter((finding) => finding.section === section.key && finding.rule !== "V13");
     const problems = relevant.filter((finding) => finding.level === "MUST" && (started || !onlyEmpty(finding)));
     const toCheck = relevant.filter((finding) => finding.level === "CHECK" && !finding.accepted && started);
-    const comments = openComments[section.key] ?? 0;
-    const count = problems.length + comments;
+    const concerns = openConcerns[section.key] ?? 0;
+    const reading = toRead[section.key] ?? 0;
+    const count = problems.length + concerns;
     if (count > 0) {
       const parts = [
         ...problems.map((problem) => problem.message),
-        ...(comments > 0 ? [`${comments} open comment${comments === 1 ? "" : "s"}`] : []),
+        ...(concerns > 0 ? [`${concerns} open concern${concerns === 1 ? "" : "s"} or revision item${concerns === 1 ? "" : "s"}`] : []),
       ];
       marks[section.key] = { state: "fix", count, label: `${count} to fix: ${parts.join(" ")}` };
+    } else if (section.complete && toCheck.length === 0 && reading > 0) {
+      marks[section.key] = { state: "check", count: 0, label: `Complete, with ${reading} comment${reading === 1 ? "" : "s"} to read` };
     } else if (section.complete && toCheck.length === 0) {
       marks[section.key] = { state: "done", count: 0, label: "Complete" };
     } else if (started || section.hint || toCheck.length) {
@@ -159,13 +167,17 @@ export async function getSectionMarks(submissionId: string) {
     draftProgress(submissionId),
     runChecks(submissionId),
     prisma.comment.groupBy({
-      by: ["section"],
+      by: ["section", "type"],
       where: { submissionId, status: "OPEN" },
       _count: { _all: true },
     }),
   ]);
-  const openComments = Object.fromEntries(
-    comments.filter((row) => row.section).map((row) => [row.section as string, row._count._all]),
-  );
-  return { percentage: progress.percentage, marks: sectionMarks(progress, findings, openComments) };
+  const openConcerns: Record<string, number> = {};
+  const toRead: Record<string, number> = {};
+  for (const row of comments) {
+    if (!row.section) continue;
+    const counts = blocksSubmit(row.type) ? openConcerns : toRead;
+    counts[row.section] = (counts[row.section] ?? 0) + row._count._all;
+  }
+  return { percentage: progress.percentage, marks: sectionMarks(progress, findings, openConcerns, toRead) };
 }

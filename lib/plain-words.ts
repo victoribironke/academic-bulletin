@@ -32,7 +32,7 @@ export const COURSE_STATUS_LABELS: Record<CourseStatus, string> = {
 
 export const COMMENT_TYPE_LABELS: Record<CommentType, string> = {
   SUGGESTION: "Suggestion",
-  ISSUE: "Issue",
+  ISSUE: "Concern",
   QUESTION: "Question",
   APPROVAL: "Approval",
   REVISION: "Revision item",

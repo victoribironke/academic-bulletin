@@ -3,7 +3,7 @@ import { calculateSubmissionProgress } from "@/lib/submissions/progress";
 import { sectionMarks } from "@/lib/submissions/section-status";
 
 // Task G4: a tick when complete and correct, an amber dot when something
-// needs checking, a red number for things to fix plus open comments.
+// needs checking, a red number for things to fix plus open concerns.
 describe("section marks (G4)", () => {
   const fresh = calculateSubmissionProgress({ content: null, activeStaffCount: 0, courses: [] });
 
@@ -20,7 +20,7 @@ describe("section marks (G4)", () => {
     expect(marks.graduation).toMatchObject({ state: "none" });
   });
 
-  it("counts real problems and open comments in red", () => {
+  it("counts real problems and open concerns in red", () => {
     const marks = sectionMarks(
       fresh,
       [{ rule: "Required", level: "MUST", section: "overview", key: "PHILOSOPHY_LENGTH", message: "The programme philosophy has 90 words; it must have 150 to 250." }],
@@ -28,7 +28,7 @@ describe("section marks (G4)", () => {
     );
     expect(marks.overview).toMatchObject({ state: "fix", count: 3 });
     expect(marks.overview.label).toContain("90 words");
-    expect(marks.overview.label).toContain("2 open comments");
+    expect(marks.overview.label).toContain("2 open concerns");
     expect(marks.admission).toMatchObject({ state: "fix", count: 1 });
   });
 
@@ -50,7 +50,13 @@ describe("section marks (G4)", () => {
     const load = { rule: "V3", level: "CHECK" as const, section: "staff", key: "V3:100:1", message: "100 level carries 12 units." };
     expect(sectionMarks(progress, [load], {}).staff).toMatchObject({ state: "check", label: "Please check: 100 level carries 12 units." });
     expect(sectionMarks(progress, [{ ...load, accepted: { reason: "Approved" } }], {}).staff).toMatchObject({ state: "done" });
-    const comment = { rule: "V13", level: "MUST" as const, section: "staff", key: "V13:staff", message: "1 open comment" };
+    const comment = { rule: "V13", level: "MUST" as const, section: "staff", key: "V13:staff", message: "1 open concern" };
     expect(sectionMarks(progress, [comment], { staff: 1 }).staff).toMatchObject({ state: "fix", count: 1 });
+  });
+
+  it("shows a suggestion or question left to read in amber, never in red", () => {
+    const progress = calculateSubmissionProgress({ content: null, activeStaffCount: 3, courses: [] });
+    expect(sectionMarks(progress, [], {}, { staff: 2 }).staff).toEqual({ state: "check", count: 0, label: "Complete, with 2 comments to read" });
+    expect(sectionMarks(progress, [], { staff: 1 }, { staff: 2 }).staff).toMatchObject({ state: "fix", count: 1 });
   });
 });

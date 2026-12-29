@@ -7,6 +7,7 @@
  * would happen and goes nowhere.
  */
 import type { SubmissionStatus, UserRole } from "@prisma/client";
+import { blocksSubmit } from "@/lib/submissions/blocking-comments";
 import { DEFAULT_PHASE_OWNERS, canEditSubmissionAtStage, getWorkflowAccess, resolveWorkflowTransition } from "@/lib/submissions/workflow";
 import { GENERAL_EDUCATION_LOCKED_MESSAGE } from "@/lib/courses/general-education";
 import { calculateSubmissionProgress } from "@/lib/submissions/progress";
@@ -502,8 +503,8 @@ function practiceSections(state: PracticeState) {
   });
   const marks: Record<string, { state: "done" | "check" | "fix" | "none"; count: number; label: string }> = {};
   for (const section of progress.sections) {
-    const comments = state.comments.filter((comment) => comment.status === "OPEN" && comment.section === section.key).length;
-    if (comments > 0) marks[section.key] = { state: "fix", count: comments, label: `${comments} to fix: ${comments} open comment${comments === 1 ? "" : "s"}` };
+    const concerns = state.comments.filter((comment) => comment.status === "OPEN" && comment.section === section.key && blocksSubmit(comment.type)).length;
+    if (concerns > 0) marks[section.key] = { state: "fix", count: concerns, label: `${concerns} to fix: ${concerns} open concern${concerns === 1 ? "" : "s"}` };
     else if (section.complete) marks[section.key] = { state: "done", count: 0, label: "Complete" };
     else if (section.percentage > 0 || section.hint) {
       marks[section.key] = { state: "check", count: 0, label: section.hint ? `Needs checking: ${section.hint}` : `Needs checking: ${section.percentage}% done` };
@@ -650,7 +651,7 @@ function practiceChecks(state: PracticeState) {
         customJobTitle: member.customJobTitle,
         name: `${member.firstName} ${member.surname}`.trim(),
       })),
-    openComments: state.comments.filter((comment) => comment.status === "OPEN").map((comment) => ({ section: comment.section })),
+    openComments: state.comments.filter((comment) => comment.status === "OPEN").map((comment) => ({ section: comment.section, type: comment.type })),
     courseListConfirmed: confirmed,
     graceBlocked: [],
   }).map((finding) => ({ ...finding, accepted: null }));

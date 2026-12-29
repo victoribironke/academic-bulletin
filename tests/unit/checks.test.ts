@@ -94,15 +94,24 @@ describe("the rules engine (F1)", () => {
     expect(rules({ ...data, content: { ...data.content, graduationRequirements: "A minimum of 152 credits is required." } })).toContain("V4:MUST");
   });
 
-  it("counts open comments, unconfirmed lists, unknown codes, staff and levels beyond the length", () => {
+  it("counts open concerns, unconfirmed lists, unknown codes, staff and levels beyond the length", () => {
     const data = draft({
-      openComments: [{ section: "overview" }, { section: "overview" }],
+      openComments: [{ section: "overview", type: "ISSUE" }, { section: "overview", type: "ISSUE" }],
       courseListConfirmed: false,
       staff: [],
       courses: [...draft().courses, course("ECO 501", 500, 1, 3), course("XYZ 999", 400, 1, 3, { inRegistry: false })],
     });
     expect(rules(data)).toEqual(expect.arrayContaining(["V13:MUST", "V17:MUST", "V19:MUST", "V21:MUST", "V16:MUST"]));
-    expect(runRules(data).find((finding) => finding.rule === "V13")?.message).toBe("2 open comments to answer and resolve.");
+    expect(runRules(data).find((finding) => finding.rule === "V13")?.message).toBe("2 open concerns to answer and resolve.");
+  });
+
+  // DAP, December 29, 2026: only concerns and revision items hold up Submit.
+  it("lets suggestions, questions and approvals stay open without holding up Submit", () => {
+    const open = (...types: string[]) =>
+      runRules(draft({ openComments: types.map((type) => ({ section: "overview", type })) })).filter((finding) => finding.rule === "V13");
+    expect(open("SUGGESTION", "QUESTION", "APPROVAL")).toEqual([]);
+    expect(open("SUGGESTION", "ISSUE", "QUESTION")).toMatchObject([{ level: "MUST", message: "1 open concern to answer and resolve." }]);
+    expect(open("REVISION", "SUGGESTION")).toMatchObject([{ level: "MUST", message: "1 revision item from the Dean to make and mark done." }]);
   });
 
   it("asks to check course numbers, the final project and a CGPA above 2.00", () => {

@@ -67,6 +67,7 @@ function departmentSteps(submitOpens: string | null, coordinator = false): strin
     coordinator
       ? "When every section is complete, tell your Head of Department: only the Head submits the programme to the School. Until then you can keep editing."
       : `When every section is complete, use **Submit to School**${submitOpens ? ` (it opens on ${submitOpens})` : ""}. Your Dean then reviews the programme at School Board Harmonisation.`,
+    "Comments show under **Comments** at the top of the programme. A **Concern** must be resolved before you can submit; a **Suggestion** or a **Question** holds nothing up.",
     `If the Dean sends it back, it shows **${STATUS_LABELS.CORRECTIONS_REQUIRED}**, with the Dean's remarks at the top of the programme.`,
     ...(coordinator
       ? []
@@ -85,7 +86,7 @@ export function quickStartFor(role: string, submitOpens: string | null = null): 
       title: "Quick start for Deans",
       steps: [
         "Your **Home** shows **Your deadline** for School Board Harmonisation and, under **Action required**, the programmes from your school waiting for you. **My School** lists every programme in your school.",
-        "Open a programme and read each section. Leave a comment where something needs to change.",
+        "Open a programme and read each section. Under **Comments**, choose **Concern** for something that must change: it has to be resolved before the programme can be submitted or approved. A **Suggestion** or a **Question** holds nothing up.",
         `When it is ready, use **${approveActionLabel(2)}**. To send it back to the department, use **${returnActionLabel(2)}** and list what to change; the Head of Department gets an email at once and sees a countdown.`,
         "Your **Home** also lists every department and programme in your school with its Head, its progress, its 70/30 share and whether its SIWES semester is set.",
         "Under **Academic Policy**, **New policy**, endorse or decline each suggestion from your school for the new Academic Policy, with a note, and add the school's own.",
@@ -112,7 +113,7 @@ export function quickStartFor(role: string, submitOpens: string | null = null): 
       steps: [
         "**Programmes to Review** lists the programmes your Head of Department asked you to read.",
         "Open one and read its eight sections. You can read everything in it, and you can't change the text.",
-        "To say what should change, choose the section, open **Comments** at the top of the page, write it and use **Add comment**. The Head and the programme's coordinators see your comments.",
+        "To say what should change, choose the section, open **Comments** at the top of the page, write it and use **Add comment**. Choose **Concern** only for something that must change: it has to be resolved before the programme can be submitted. A **Suggestion** or a **Question** holds nothing up. The Head and the programme's coordinators see your comments.",
         "Only the Head of Department submits the programme, so tell them when you have finished reading.",
       ],
     };

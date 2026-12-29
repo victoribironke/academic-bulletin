@@ -6370,7 +6370,7 @@ describe("what is waiting on each desk (T1)", () => {
     const items = await waiting(ids.hod);
     expect(items.map((item) => item.kind)).toEqual(["REVISION_REQUESTED", "OPEN_COMMENTS", "SECTIONS_TO_FINISH"]);
     expect(items[0]).toMatchObject({ text: "Revision requested: Add the employability list.", href: "/submissions/t1-draft", waited: "waiting 2 days" });
-    expect(items[1].text).toBe("1 open comment to answer");
+    expect(items[1].text).toBe("1 comment to read");
     expect(items[2].text).toMatch(/^[78] of 8 sections to finish: Deans & HODs, /);
     expect(items[2].href).toBe("/submissions/t1-draft?section=deans_hods");
     expect(items[2].waited).toBe("waiting 5 days");
@@ -7214,15 +7214,18 @@ describe("readiness checks and firm gates (F1 to F3)", () => {
     await content({ minimumCGPA: 2.0 });
   });
 
-  it("refuses approval while a comment is open, unless a Super Administrator overrides with a reason", async () => {
+  it("refuses approval while a concern is open, but not for a suggestion, unless a Super Administrator overrides with a reason", async () => {
     expect((await act(ids.hod, "SUBMIT")).status).toBe(200);
     await prisma.comment.create({
-      data: { submissionId, authorId: ids.dean, content: "Please say more about the project.", phase: 2, section: "courses" },
+      data: { submissionId, authorId: ids.dean, content: "You could also mention the workshop.", phase: 2, section: "overview", type: "SUGGESTION" },
+    });
+    await prisma.comment.create({
+      data: { submissionId, authorId: ids.dean, content: "Please say more about the project.", phase: 2, section: "courses", type: "ISSUE" },
     });
 
     const refused = await act(ids.dean, "APPROVE");
     expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({ code: "CHECKS_OPEN", issues: ["1 open comment to answer and resolve."] });
+    expect(await refused.json()).toMatchObject({ code: "CHECKS_OPEN", issues: ["1 open concern to answer and resolve."] });
 
     const reason = "The Dean answered this comment in the School Board minutes of 3 December.";
     expect((await act(ids.dean, "APPROVE", { checksOverride: { reason } })).status).toBe(403);

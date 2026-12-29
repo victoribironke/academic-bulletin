@@ -304,7 +304,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       }
       graceOverride = decision.override;
 
-      // F3: approving needs the checks to pass and no open comments (GRACE
+      // F3: approving needs the checks to pass and no open concerns (GRACE
       // has its own gate just above, with its override). D4: only a Super
       // Administrator gets past, with a written reason kept on the ledger.
       const stillOpen = blocking(await runChecks(id)).filter(
@@ -318,7 +318,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           return NextResponse.json(
             {
               error: !asked
-                ? "This bulletin can't be approved yet: resolve the open comments and the checks that must be fixed."
+                ? "This bulletin can't be approved yet: resolve what is listed as Must fix, open concerns included."
                 : !canOverrideGrace(user.role)
                   ? "Only a Super Administrator can approve a bulletin past checks that must be fixed."
                   : `Give the reason for approving past the open checks (${min} to ${max} characters).`,
