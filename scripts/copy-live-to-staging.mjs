@@ -18,6 +18,10 @@
  *   transaction, so a failed copy leaves the test site as it was.
  * - Short-lived rows (rate-limit counters, two-step checks) are not copied;
  *   with --replace the test site's own are cleared.
+ * - A uniqueness rule the test site has and the live site doesn't (the
+ *   integrity migration leaves one off while duplicates exist) is lifted for
+ *   the copy, then put back if the copied records allow it; the output names
+ *   any that stay off. All inside the same transaction.
  */
 import { readFileSync } from "node:fs";
 import pg from "pg";
@@ -80,6 +84,18 @@ async function columnsByTable(client) {
   return map;
 }
 
+/** Unique indexes that are not part of a constraint, by name. */
+async function uniqueIndexes(client) {
+  const { rows } = await client.query(`
+    SELECT i.relname AS name, pg_get_indexdef(x.indexrelid) AS definition
+    FROM pg_index x
+    JOIN pg_class i ON i.oid = x.indexrelid
+    JOIN pg_namespace n ON n.oid = i.relnamespace
+    WHERE n.nspname = 'public' AND x.indisunique
+      AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = x.indexrelid)`);
+  return new Map(rows.map((row) => [row.name, row.definition]));
+}
+
 const quote = (identifier) => `"${identifier.replaceAll('"', '""')}"`;
 
 await source.connect();
@@ -100,6 +116,9 @@ try {
   const onlyInSource = [...sourceColumns.keys()].filter((t) => !SKIP_TABLES.has(t) && !targetColumns.has(t));
   if (onlyInSource.length) console.warn(`Not on the test site, skipped: ${onlyInSource.join(", ")}`);
 
+  const sourceUnique = await uniqueIndexes(source);
+  const extraRules = [...(await uniqueIndexes(target))].filter(([name]) => !sourceUnique.has(name));
+
   await target.query("BEGIN");
   // Skip foreign-key and ledger triggers while loading; the rows already
   // satisfied them on the live site.
@@ -115,6 +134,8 @@ try {
     const all = [...targetColumns.keys()].filter((t) => t !== "_prisma_migrations");
     await target.query(`TRUNCATE ${all.map(quote).join(", ")}`);
   }
+
+  for (const [name] of extraRules) await target.query(`DROP INDEX ${quote(name)}`);
 
   const summary = [];
   for (const table of tables) {
@@ -147,6 +168,18 @@ try {
       throw new Error(`${table}: copied ${rows.length} rows but the test site holds ${check[0].n}.`);
     }
     summary.push([table, rows.length]);
+  }
+
+  for (const [name, definition] of extraRules) {
+    await target.query("SAVEPOINT rule");
+    try {
+      await target.query(definition);
+      console.log(`Rule ${name}: put back.`);
+    } catch (error) {
+      if (error.code !== "23505") throw error;
+      await target.query("ROLLBACK TO SAVEPOINT rule");
+      console.warn(`Rule ${name}: left off, as on the live site, because the copied records hold duplicates.`);
+    }
   }
 
   await target.query("COMMIT");
